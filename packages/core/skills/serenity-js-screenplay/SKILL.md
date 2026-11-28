@@ -1,6 +1,6 @@
 ---
 name: serenity-js-screenplay
-description: "Writing Screenplay Pattern tasks, interactions, abilities and questions with Serenity/JS: which building block to use, naming actors, composing activities with Task.where, repeating them with List.of().forEach, waiting with Wait.until, interactions with Interaction.where, abilities retrieved with Ability.as, questions with Question.about, naming and grouping them, debugging a scenario with Log.the and StreamReporter, and growing the structure of tasks and questions as a project needs it. Use when adding or changing a task, an interaction, an ability or a question, a test step that does more than one thing, or when a test needs information about the system under test."
+description: "Writing Screenplay Pattern tasks, interactions, abilities and questions with Serenity/JS: which building block to use, naming actors, composing activities with Task.where, repeating them with List.of().forEach, waiting with Wait.until, interactions with Interaction.where, abilities retrieved with Ability.as, questions with Question.about, naming and grouping them, debugging a scenario with Log.the and StreamReporter, reusing the tasks and questions a project already has, and growing the structure of tasks and questions as a project needs it. Use when adding or changing a task, an interaction, an ability or a question, a test step that does more than one thing, or when a test needs information about the system under test."
 ---
 
 # Writing Screenplay tasks, interactions, abilities and questions
@@ -18,8 +18,8 @@ Serenity/JS tests are written with the Screenplay Pattern. Choose the building b
 
 ### [tasks.md](references/tasks.md)
 
-Tasks: composing activities into the goals of the business domain, describing them, waiting for their outcome, and
-growing and refactoring the tests they're part of.
+Tasks: composing activities into the goals of the business domain, describing them, waiting for their outcome,
+reusing the ones a project already has, and growing and refactoring the tests they're part of.
 
 - Write a task as a function that returns `Task.where`
 - Describe it with `the`
@@ -28,6 +28,7 @@ growing and refactoring the tests they're part of.
 - Leave a task pending until you can implement it
 - Make a task wait for its own outcome
 - Make a task check that it did what it should
+- Reuse what the project already has
 - Grow the structure as the project needs it
 - Refactor what's there
 - Avoid

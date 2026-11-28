@@ -346,6 +346,59 @@ await actorCalled(Role.Cardholder).attemptsTo(
 )
 ```
 
+## Reuse what the project already has
+
+Kent Beck describes two hats you can wear while you change code: adding behaviour, and refactoring. Wear one at a
+time:
+
+- **When you add behaviour, write new code to this skill's conventions, and reuse the existing code you can reach.**
+  Your tasks, questions and interactions follow the skill; the ones the project already has are yours to call.
+- **Change existing code only when the request asks for it, and then without changing what it does.** Refactoring
+  keeps the behaviour the same, so the scenarios that passed before still pass, and report the same activities.
+
+Before you write a task, a question, an interaction or a request builder, look for one in the project that does what
+you need, and reuse it:
+
+- **When it's poorly named, wrap it** in a well-named task, or rename a question with `.describedAs()`.
+- **When it misses a step, such as waiting for its outcome, wrap it**, and add the step to the wrapper.
+- **When it does something different, write your own**, and suggest consolidating the two.
+- **When it does what you need, but doesn't follow this skill's conventions, write your own**, and suggest
+  updating the existing one, so that both can share it. A request builder that takes plain values, where your task
+  takes `Answerable` parameters, is one: your task can't pass it a question.
+- **When nothing uses it, replace it** with your own.
+- **When it's local to another spec, reuse it there if you can, and suggest making it reusable**, as "An activity or
+  a question may start in the spec that needs it" describes.
+
+Say what you'd change in your reply, and leave the decision to the user. Here, the project has a task named after
+what it does with the phone, which doesn't wait for the call to connect, and a question described after the method
+it calls:
+
+```typescript
+import { Activity, Answerable, Expectation, QuestionAdapter, Task, the, Wait } from '@serenity-js/core'
+
+// what the project has, in src/phone.ts
+declare const DialBankNumber: () => Activity
+declare const getConnectedNumber: () => QuestionAdapter<string>
+
+// an expectation from @serenity-js/assertions
+declare const equals: (expected: Answerable<string>) => Expectation<string>
+
+// the existing question, described for the report
+export const ConnectedNumber = () =>
+    getConnectedNumber()
+        .describedAs('the connected number')
+
+// the existing task, wrapped in one named from the domain, which waits for its outcome
+export const CallBank = () =>
+    Task.where(the`#actor calls the bank`,
+        DialBankNumber(),
+        Wait.until(ConnectedNumber(), equals('0800 123 456')),
+    )
+```
+
+Your reply then suggests moving the wait into `DialBankNumber`, and renaming it, so that its other callers get the
+wait too.
+
 ## Grow the structure as the project needs it
 
 Where tasks and questions live, and how they're grouped, follows from how much of the system the tests cover:
@@ -418,9 +471,10 @@ it('blocks a card reported lost', () =>
 - **Group the tasks and questions about the same concept under one object, named with the concept's noun, as soon
   as there are two or more of them**: `Calculation.result()` and `Calculation.error()`, `Basket.addProduct()` and
   `Basket.totalPrice()`, or `Actions.trigger()` and `Actions.status(jobId)`, as [questions.md](questions.md) does with
-  `Line.connectedNumber()` and `Line.isConnected()`. A single one can stand alone. When several places would repeat
-  the same combined check, define a custom expectation instead, as `wentThrough` does in "Make a task check that it
-  did what it should".
+  `Line.connectedNumber()` and `Line.isConnected()`. A single one can stand alone. Next to existing standalone tasks
+  and questions about a concept, follow them, and suggest grouping them by concept in your reply. When several places
+  would repeat the same combined check, define a custom expectation instead, as `wentThrough` does in "Make a task
+  check that it did what it should".
 - **Use an interaction object once something has state and behaviour that more than one scenario uses**: a class
   whose fields hold the state, and whose methods return the tasks and questions about it. Any object that groups
   tasks and questions is an interaction object, so name it like one: a noun for the object, `Helpline`, verbs for
@@ -473,8 +527,9 @@ await actorCalled(Role.Cardholder).attemptsTo(
 ```
 
 Restructure, and improve abstractions, only when the request asks for it, such as removing duplication, following
-best practice or improving the design, as above. When the project would be easier to work with in another structure, or with better abstractions,
-suggest it in your reply, saying what to change, rather than changing code the request doesn't need.
+best practice or improving the design, as above. When the project would be easier to work with in another structure,
+or with better abstractions, suggest it in your reply, saying what to change, rather than changing code the request
+doesn't need.
 
 ## Refactor what's there
 
