@@ -1,6 +1,6 @@
 ---
 name: serenity-js-screenplay
-description: "Writing Screenplay Pattern tasks, interactions, abilities and questions with Serenity/JS: which building block to use, naming actors, composing activities with Task.where, repeating them with List.of().forEach, waiting with Wait.until, interactions with Interaction.where, abilities retrieved with Ability.as, questions with Question.about, naming them and grouping them by concept, debugging a scenario with Log.the and StreamReporter, and changing existing tests: reusing the tasks and questions a project already has, following its structure, and refactoring it. Use when adding or changing a task, an interaction, an ability or a question, a test step that does more than one thing, when adding to or refactoring existing tests, or when a test needs information about the system under test."
+description: "Writing Screenplay Pattern tasks, interactions, abilities and questions with Serenity/JS: which building block to use, naming actors, composing activities with Task.where, repeating them with List.of().forEach, waiting with Wait.until, interactions with Interaction.where, abilities retrieved with Ability.as, questions with Question.about, naming them and grouping them by concept, debugging a scenario with Log.the and StreamReporter, and changing existing code: reusing the tasks, questions and interactions a project already has, following its structure, and refactoring it. Use when adding or changing a task, an interaction, an ability or a question, a test step that does more than one thing, when changing, adding to or refactoring a project's existing tests, tasks, questions or interactions, such as making an existing task wait, or when a test needs information about the system under test."
 ---
 
 # Writing Screenplay tasks, interactions, abilities and questions
@@ -60,8 +60,8 @@ scenario by what it answers, read [questions.md](references/questions.md):
 - Debug a scenario with `Log.the` and `StreamReporter`
 - Avoid
 
-**Before changing or adding to existing tests, read
-[changing-existing-code.md](references/changing-existing-code.md)**, as well as the file for the building block:
+**Before changing or adding to existing code: tests, tasks, questions or interactions the project already has**,
+read [changing-existing-code.md](references/changing-existing-code.md), as well as the file for the building block:
 
 - Reuse what the project already has
 - Grow the structure as the project needs it
