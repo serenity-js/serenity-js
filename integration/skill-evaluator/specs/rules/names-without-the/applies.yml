@@ -1,0 +1,23 @@
+id: names-without-the.applies
+language: TypeScript
+rule:
+  matches: name-of-an-activity
+  not: {regex: "(^|[a-z0-9])The([A-Z0-9_]|$)|^the[A-Z0-9_]"}
+utils:
+  activity:
+    any:
+      - {kind: call_expression, has: {field: function, regex: '^(Task\.where|Interaction\.where|Question\.about)$'}}
+      - kind: call_expression
+        has: {field: function, kind: member_expression, has: {field: property, regex: "^(as|describedAs)$"}}
+        not: {matches: ability-retrieval}
+  ability-retrieval:
+    kind: call_expression
+    all:
+      - has: {field: function, kind: member_expression, all: [{has: {field: object, kind: identifier, regex: "^[A-Z]"}}, {has: {field: property, regex: ^as$}}]}
+      - has: {field: arguments, has: {nthChild: 1, kind: identifier, regex: "^[a-z]"}}
+  name-of-an-activity:
+    any:
+      - {kind: identifier, inside: {kind: variable_declarator, field: name, has: {field: value, stopBy: end, matches: activity}}}
+      - {any: [{kind: property_identifier}, {kind: private_property_identifier}, {kind: string}], inside: {kind: pair, field: key, has: {field: value, stopBy: end, matches: activity}}}
+      - {any: [{kind: property_identifier}, {kind: private_property_identifier}, {kind: string}], inside: {kind: public_field_definition, field: name, has: {field: value, stopBy: end, matches: activity}}}
+      - {any: [{kind: property_identifier}, {kind: private_property_identifier}, {kind: string}], inside: {kind: method_definition, field: name, has: {field: body, stopBy: end, matches: activity}}}

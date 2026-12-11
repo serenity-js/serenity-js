@@ -1,0 +1,7 @@
+id: expectations
+language: TypeScript
+rule:
+  kind: call_expression
+  has: {field: function, kind: member_expression, has: {field: property, regex: ^answer$}}
+  inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '^(it|describe|context|specify)(\.(only|skip))?$'}}
+  not: {inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '^(Task\.where|Interaction\.where|Question\.about)$'}}}

@@ -1,0 +1,9 @@
+id: waiting
+language: TypeScript
+rule:
+  any:
+    - kind: call_expression
+      has: {field: function, regex: ^setTimeout$}
+      inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '^((it|describe|context|specify)(\.(only|skip))?|Task\.where|Interaction\.where|Question\.about)$'}}
+    - kind: call_expression
+      has: {field: function, regex: '^Wait\.for$'}

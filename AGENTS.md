@@ -92,6 +92,7 @@ Read the documents that match your task. They're not loaded automatically.
 | [docs/agents/idiomatic-screenplay-tests.md](docs/agents/idiomatic-screenplay-tests.md) | Writing tests with Serenity/JS, or interaction objects: PEQL idioms and anti-patterns |
 | [docs/agents/web-testing.md](docs/agents/web-testing.md) | Working with `@serenity-js/web`: PEQL, web interactions, questions and expectations, what retries |
 | [docs/agents/maintaining-agent-guidance.md](docs/agents/maintaining-agent-guidance.md) | Changing this file, `docs/agents/` or a skill |
+| [docs/agents/skill-evaluator.md](docs/agents/skill-evaluator.md) | Changing `integration/skill-evaluator/`, which evaluates what agents do with the skills the packages ship |
 
 ## Contributor skills
 

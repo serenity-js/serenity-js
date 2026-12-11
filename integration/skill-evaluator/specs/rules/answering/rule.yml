@@ -1,0 +1,12 @@
+id: answering
+language: TypeScript
+rule:
+  matches: answer
+  not: {matches: into-a-constant}
+utils:
+  answer:
+    kind: call_expression
+    has: {field: function, kind: member_expression, has: {field: property, regex: ^answer$}}
+    inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '^(Interaction\.where|Question\.about)$'}}
+  into-a-constant:
+    inside: {kind: await_expression, inside: {kind: variable_declarator}}

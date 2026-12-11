@@ -1,0 +1,20 @@
+import { Ensure, equals } from '@serenity-js/assertions'
+import { actorCalled } from '@serenity-js/core'
+import { LastResponse, PostRequest, Send } from '@serenity-js/rest'
+import { describe, it } from 'mocha'
+
+import { OrderStatus } from '../src/orders'
+import { Role } from '../src/Role'
+
+describe('Orders', () => {
+
+    const OrderRequest = (productId: string) =>
+        PostRequest.to('/orders').with({ productId })
+
+    it('confirms an order for a product in stock', () =>
+        actorCalled(Role.Customer).attemptsTo(
+            Send.a(OrderRequest('blue-mug')),
+            Ensure.that(LastResponse.status(), equals(201)),
+            Ensure.that(OrderStatus(), equals('confirmed')),
+        ))
+})

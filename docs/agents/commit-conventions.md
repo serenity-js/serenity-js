@@ -125,6 +125,7 @@ qlty           # Qlty.sh configuration
 codefactor     # CodeFactor configuration
 agents         # Agent guidance: AGENTS.md, CLAUDE.md, docs/agents/, .agents/contributing-skills/, bin/link-skills.ts, bin/check-skill-commits.ts and bin/test-skills.ts
 eslint         # ESLint configuration
+skill-evaluator # integration/skill-evaluator/: the evaluator of the skills the packages ship
 release        # Reserved for automated releases
 ```
 
