@@ -1,0 +1,19 @@
+id: checks
+language: TypeScript
+rule:
+  # a wait that's an activity of its own, or starts the chain that is, such as Wait.until(…).pollingEvery(…)
+  matches: wait-until
+  any:
+    - matches: activity-before-an-ensure-that
+    - inside:
+        stopBy: {not: {any: [{kind: call_expression}, {kind: member_expression}]}}
+        matches: activity-before-an-ensure-that
+utils:
+  wait-until: {kind: call_expression, has: {field: function, regex: '^Wait(\.upTo\([\s\S]*\))?\.until$'}}
+  activity-before-an-ensure-that:
+    inside: {kind: arguments}
+    # the next node that isn't a comma: precedes on its own would only look at the comma after the activity
+    precedes:
+      stopBy: {not: {regex: "^,$"}}
+      kind: call_expression
+      has: {field: function, regex: '^Ensure\.that$'}

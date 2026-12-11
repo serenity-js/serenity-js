@@ -1,0 +1,458 @@
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { run } from '../src/child-processes.ts';
+import { validateSpecs } from '../src/commands/validate.ts';
+import { gitDirectoryDiff } from '../src/rules.ts';
+import { Specs } from '../src/specs.ts';
+import { hashOf } from '../src/tree.ts';
+import { Verdict } from '../src/verdict.ts';
+
+const FIXTURE = join(import.meta.dirname, 'fixtures', 'specs');
+const read = (directory: string) => Specs.read(directory, gitDirectoryDiff(run));
+
+describe('a specs directory', () => {
+
+    describe("its cases' requests", () => {
+
+        let copy: string;
+
+        beforeEach(() => {
+            copy = join(mkdtempSync(join(tmpdir(), 'skill-evaluator-requests-')), 'specs');
+            cpSync(FIXTURE, copy, { recursive: true });
+        });
+        afterEach(() => rmSync(dirname(copy), { recursive: true, force: true }));
+
+        const hashes = () => read(copy).requestHashes(hashOf);
+
+        it("hash each case's prompt, definition, reference solution and starting project, and nothing else of the specs", () => {
+            const before = hashes();
+            writeFileSync(join(copy, 'rules', 'strict-equality', 'README.md'), 'changed\n');
+
+            expect(Object.keys(before)).toEqual([ 'greet-a-visitor' ]);
+            expect(before['greet-a-visitor']).toMatch(/^sha256:[\da-f]{64}$/);
+            expect(hashes()).toEqual(before);
+        });
+
+        it.each([
+            [ 'its prompt', 'cases/greet-a-visitor/prompt.md' ],
+            [ 'its reference solution', 'cases/greet-a-visitor/expected/src/greeting.ts' ],
+            [ 'its project', 'projects/greeter/project.json' ],
+            [ 'its definition, such as the skill files it needs', 'cases/greet-a-visitor/case.json' ],
+        ])('change when %s changes', (_, file) => {
+            const before = hashes();
+            writeFileSync(join(copy, file), `${ readFileSync(join(copy, file), 'utf8') } `);
+
+            expect(hashes()['greet-a-visitor']).not.toBe(before['greet-a-visitor']);
+        });
+    });
+
+    describe('as the made-up one has it', () => {
+
+        const specs = read(FIXTURE);
+
+        it('has its cases, with their prompts and definitions', () => {
+            const greeting = specs.cases.get('greet-a-visitor')!;
+
+            expect([ ...specs.cases.keys() ]).toEqual([ 'greet-a-visitor' ]);
+            expect(greeting.prompt).toBe('Greet each visitor by name, and add a test for it.\n');
+            expect(greeting.definition).toEqual({
+                kind: 'new feature',
+                project: 'greeter',
+                rules: [ 'strict-equality', 'descriptive-names' ],
+                skills: [ '@example/greetings/writing-greetings/SKILL.md' ],
+                apis: [ 'mathjs' ],
+            });
+            expect(greeting.expected).toBe(join(FIXTURE, 'cases', 'greet-a-visitor', 'expected'));
+        });
+
+        it("names the skill files its case needs as the agents' streams name what they read: by the skill's directory and the file's path in it", () => {
+            const found = read(FIXTURE).cases.get('greet-a-visitor')!;
+            found.definition.skills = [ '@example/greetings/writing-greetings/SKILL.md', 'greetings/writing-farewells/references/tone.md' ];
+
+            expect(found.skillFiles()).toEqual([ 'writing-greetings/SKILL.md', 'writing-farewells/references/tone.md' ]);
+        });
+
+        it("names, of the skill files its case needs, those that aren't among the unshipped, by their package, as the streams name them", () => {
+            const found = read(FIXTURE).cases.get('greet-a-visitor')!;
+            // two packages with a skill of the same name, of which only one ships it
+            found.definition.skills = [ '@a/greetings/writing-greetings/SKILL.md', '@b/greetings/writing-greetings/SKILL.md', '@b/greetings/writing-greetings/tone.md' ];
+
+            expect(found.skillFilesExcept([ '@a/greetings/writing-greetings/SKILL.md', '@b/greetings/writing-greetings/tone.md' ])).toEqual([ 'writing-greetings/SKILL.md' ]);
+        });
+
+        it('has its projects, with the fixture copied over the template', () => {
+            const greeter = specs.projects.get('greeter')!;
+
+            expect(greeter.definition.template).toEqual({ repository: 'https://github.com/example/greeter-template', commit: '0123456789abcdef0123456789abcdef01234567' });
+            expect(greeter.definition.directories).toEqual({ VISITORS_DIR: 'visitors' });
+            expect(greeter.fixture).toBe(join(FIXTURE, 'projects', 'greeter', 'fixture'));
+        });
+
+        it('has its rules: those patterns score, and those without patterns', () => {
+            const rules = specs.rules;
+
+            expect([ ...rules.keys() ]).toEqual([ 'const-over-let', 'descriptive-names', 'strict-equality' ]);
+            expect(rules.get('strict-equality')!.frontmatter).toEqual({
+                title: 'values are compared with === and !==, not == and !=',
+                source: '@example/greetings/writing-greetings/SKILL.md#comparing-values',
+                followsTheProject: 'file',
+            });
+            expect(rules.get('strict-equality')!.patterns).toBeDefined();
+            expect(rules.get('descriptive-names')!.patterns).toBeUndefined();
+            expect(rules.get('descriptive-names')!.text).toMatch(/^A name of one or two letters/);
+        });
+
+        it("has each rule's examples, with the verdict each must get", () => {
+            const examples = (rule: string) => specs.rules.get(rule)!.examples.map(example => `${ example.path }: ${ example.expected }`);
+
+            expect(examples('strict-equality')).toEqual([
+                'rules/strict-equality/pass/compares-strictly.ts: pass',
+                'rules/strict-equality/fail/compares-loosely.ts: fail',
+                'rules/strict-equality/fail/in-another-file: fail',
+                'rules/strict-equality/n-a/compares-nothing.ts: n/a',
+                'rules/strict-equality/n-a/follows-the-file: n/a',
+            ]);
+            expect(specs.rules.get('descriptive-names')!.examples.map(example => example.expected)).toEqual([ Verdict.pass, Verdict.fail, Verdict.notApplicable ]);
+        });
+
+        it('is valid, with every pattern rule getting the verdict each of its examples says', () => {
+            expect(specs.validate()).toEqual([]);
+        });
+    });
+
+    describe('when something is wrong', () => {
+
+        let root: string;
+        const path = (file: string) => join(root, file);
+        const write = (file: string, content: string) => {
+            mkdirSync(dirname(path(file)), { recursive: true });
+            writeFileSync(path(file), content);
+        };
+        const edit = (file: string, change: (content: string) => string) => writeFileSync(path(file), change(readFileSync(path(file), 'utf8')));
+        const editJson = (file: string, change: (json: Record<string, unknown>) => void) => edit(file, content => {
+            const json = JSON.parse(content);
+            change(json);
+            return JSON.stringify(json);
+        });
+        const CASE = 'cases/greet-a-visitor';
+        const CASE_JSON = `${ CASE }/case.json`;
+
+        beforeEach(() => {
+            root = mkdtempSync(join(tmpdir(), 'skill-evaluator-specs-'));
+            cpSync(FIXTURE, root, { recursive: true });
+        });
+
+        afterEach(() => {
+            rmSync(root, { recursive: true, force: true });
+        });
+
+        it.each<[ string, () => void, string[] ]>([
+            [ 'a top-level directory is missing', () => rmSync(path('projects'), { recursive: true }), [
+                'projects/ is missing: a specs directory has cases/, rules/ and projects/',
+                `${ CASE_JSON }: project is "greeter", which isn't in projects/`,
+            ] ],
+            [ 'a top-level directory is a file', () => {
+                rmSync(path('projects'), { recursive: true });
+                write('projects', '');
+            }, [
+                'projects/ is missing: a specs directory has cases/, rules/ and projects/',
+                `${ CASE_JSON }: project is "greeter", which isn't in projects/`,
+            ] ],
+            [ 'a case has no prompt', () => rmSync(path(`${ CASE }/prompt.md`)), [
+                `${ CASE }/prompt.md is missing`,
+            ] ],
+            [ 'a case has something else', () => write(`${ CASE }/notes.md`, ''), [
+                `${ CASE }/notes.md isn't part of a case, which holds prompt.md, case.json and expected/`,
+            ] ],
+            [ "a case's expected/ is a file", () => {
+                rmSync(path(`${ CASE }/expected`), { recursive: true });
+                write(`${ CASE }/expected`, '');
+            }, [
+                `${ CASE }/expected is a file, not a directory`,
+            ] ],
+            [ "a case's prompt.md is a directory", () => {
+                rmSync(path(`${ CASE }/prompt.md`));
+                mkdirSync(path(`${ CASE }/prompt.md`));
+            }, [
+                `${ CASE }/prompt.md is a directory, not a file`,
+            ] ],
+            [ "a project's project.json is a directory", () => {
+                rmSync(path('projects/greeter/project.json'));
+                mkdirSync(path('projects/greeter/project.json'));
+            }, [
+                'projects/greeter/project.json is a directory, not a file',
+            ] ],
+            [ "a rule's README.md is a directory", () => {
+                rmSync(path('rules/descriptive-names/README.md'));
+                mkdirSync(path('rules/descriptive-names/README.md'));
+            }, [
+                'rules/descriptive-names/README.md is a directory, not a file',
+            ] ],
+            [ "a rule's rule.yml is a directory", () => {
+                rmSync(path('rules/strict-equality/rule.yml'));
+                mkdirSync(path('rules/strict-equality/rule.yml'));
+            }, [
+                'rules/strict-equality/rule.yml is a directory, not a file',
+            ] ],
+            [ "a rule's pass/ is a file", () => {
+                rmSync(path('rules/descriptive-names/pass'), { recursive: true });
+                write('rules/descriptive-names/pass', '');
+            }, [
+                'rules/descriptive-names/pass is a file, not a directory',
+                'rules/descriptive-names has no pass/ example: every rule has at least one pass/ and one fail/',
+            ] ],
+            [ "a rule without patterns' directory example has after as a file", () => {
+                rmSync(path('rules/descriptive-names/fail/one-letter-names/after'), { recursive: true });
+                write('rules/descriptive-names/fail/one-letter-names/after', '');
+            }, [
+                'rules/descriptive-names/fail/one-letter-names/after is a file, not a directory',
+            ] ],
+            [ "a directory example's reply.md is a directory", () => {
+                rmSync(path('rules/descriptive-names/fail/one-letter-names/reply.md'));
+                mkdirSync(path('rules/descriptive-names/fail/one-letter-names/reply.md'));
+            }, [
+                'rules/descriptive-names/fail/one-letter-names/reply.md is a directory, not a file',
+            ] ],
+            [ 'cases/ holds a file', () => write('cases/README.md', ''), [
+                "cases/README.md isn't a case: cases/ holds a directory for each",
+            ] ],
+            [ "case.json isn't JSON", () => write(CASE_JSON, '{ "kind": '), [
+                expect.stringMatching(new RegExp(`^${ CASE_JSON } isn't JSON: `)),
+            ] ],
+            [ 'case.json has wrong fields', () => editJson(CASE_JSON, json => {
+                json.kind = 7;
+                json.apis = [ 'weather' ];
+                json.skills = [ 'SKILL.md' ];
+                json.rule = 'strict-equality';
+            }), [
+                `${ CASE_JSON }: kind is 7, not a string`,
+                `${ CASE_JSON }: skills[0] is "SKILL.md", not a skill file, as <package>/<skill>/<path>`,
+                `${ CASE_JSON }: apis[0] is "weather", not one of mathjs, frankfurter`,
+                `${ CASE_JSON }: rule isn't a field it takes: kind, project, rules, skills, apis`,
+            ] ],
+            [ 'case.json names a project and a rule there are none of', () => editJson(CASE_JSON, json => {
+                json.project = 'shop';
+                json.rules = [ 'strict-equality', 'no-semicolons' ];
+            }), [
+                `${ CASE_JSON }: project is "shop", which isn't in projects/`,
+                `${ CASE_JSON }: rules[1] is "no-semicolons", which isn't in rules/`,
+            ] ],
+            [ 'a reference solution has two markers', () => edit(`${ CASE }/expected/src/greeting.ts`, content => content.replace("'Hello!'", "'Hello!'    // wrong: 'Hello!' => 'Hi!'")), [
+                `${ CASE }/expected has 2 markers of its expected value, and may have one at most`,
+            ] ],
+            [ "a marker's value isn't on its line", () => edit(`${ CASE }/expected/spec/greeting.spec.ts`, content => content.replace("wrong: 'Hello, Ada!'", "wrong: 'Hello, Alan!'")), [
+                `${ CASE }/expected/spec/greeting.spec.ts:7: the marker makes 'Hello, Alan!' wrong, but the code on its line doesn't have 'Hello, Alan!'`,
+            ] ],
+            [ "project.json's fields are wrong", () => editJson('projects/greeter/project.json', json => {
+                delete (json.template as Record<string, unknown>).commit;
+                json.directories = { VISITORS_DIR: 1, 'NOT A NAME': 2 };
+            }), [
+                'projects/greeter/project.json: template.commit is missing',
+                'projects/greeter/project.json: directories.VISITORS_DIR is 1, not a string',
+                'projects/greeter/project.json: directories["NOT A NAME"] is 2, not a string',
+            ] ],
+            [ "project.json's commit isn't a string, and a directory's key is __proto__", () => editJson('projects/greeter/project.json', json => {
+                (json.template as Record<string, unknown>).commit = 123;
+                json.directories = JSON.parse('{ "__proto__": 1 }');
+            }), [
+                'projects/greeter/project.json: template.commit is 123, not a commit SHA, as hexadecimal',
+                'projects/greeter/project.json: directories.__proto__ is 1, not a string',
+            ] ],
+            [ "project.json's directories are a list, whose entries would otherwise pass as an object's", () => editJson('projects/greeter/project.json', json => {
+                json.directories = [ 'visitors' ];
+            }), [
+                'projects/greeter/project.json: directories is ["visitors"], not an object',
+            ] ],
+            [ "project.json's directories aren't an object, and it has a field whose name a dot can't show", () => editJson('projects/greeter/project.json', json => {
+                json.directories = null;
+                json['ignored.paths'] = [];
+            }), [
+                'projects/greeter/project.json: directories is null, not an object',
+                `projects/greeter/project.json: ["ignored.paths"] isn't a field it takes: template, replacements, directories, ignored`,
+            ] ],
+            [ "project.json's paths aren't inside the project", () => editJson('projects/greeter/project.json', json => {
+                json.directories = { SHARED_DIR: '../shared', ROOT_DIR: '.', ABSOLUTE_DIR: '/tmp/visitors', EMPTY_DIR: '' };
+                json.replacements = [ { file: '../package.json', text: 'a', with: 'b' }, { file: 'src/../../outside.ts', text: 'a', with: 'b' } ];
+                json.ignored = [ 'reports/', './', '/', '../outside' ];
+            }), [
+                "projects/greeter/project.json: replacements[0].file is ../package.json, which isn't a path inside the project",
+                "projects/greeter/project.json: replacements[1].file is src/../../outside.ts, which isn't a path inside the project",
+                "projects/greeter/project.json: directories.SHARED_DIR is ../shared, which isn't a path inside the project",
+                'projects/greeter/project.json: directories.ROOT_DIR is ., which is the project itself, not a directory inside it',
+                "projects/greeter/project.json: directories.ABSOLUTE_DIR is /tmp/visitors, which isn't a path inside the project",
+                'projects/greeter/project.json: directories.EMPTY_DIR is "", which is the project itself, not a directory inside it',
+                'projects/greeter/project.json: ignored[1] is ./, which is the project itself, not a path inside it',
+                "projects/greeter/project.json: ignored[2] is /, which isn't a path inside the project",
+                "projects/greeter/project.json: ignored[3] is ../outside, which isn't a path inside the project",
+            ] ],
+            [ "project.json's directories are variables the harness's checks or the agents rely on", () => editJson('projects/greeter/project.json', json => {
+                json.directories = { HOME: 'home', PATH: 'bin', TMPDIR: 'tmp', npm_config_cache: 'cache', NPM_CONFIG_USERCONFIG: 'rc', LC_ALL: 'locale', NO_PROXY: 'proxy', KIRO_HOME: 'kiro', COPILOT_GITHUB_TOKEN: 'token', 'NOT A NAME': 'x' };
+            }), [
+                'projects/greeter/project.json: directories.HOME names HOME, which the harness, its checks or the agents rely on',
+                'projects/greeter/project.json: directories.PATH names PATH, which the harness, its checks or the agents rely on',
+                'projects/greeter/project.json: directories.TMPDIR names TMPDIR, which the harness, its checks or the agents rely on',
+                'projects/greeter/project.json: directories.npm_config_cache names npm_config_cache, which the harness, its checks or the agents rely on',
+                'projects/greeter/project.json: directories.NPM_CONFIG_USERCONFIG names NPM_CONFIG_USERCONFIG, which the harness, its checks or the agents rely on',
+                'projects/greeter/project.json: directories.LC_ALL names LC_ALL, which the harness, its checks or the agents rely on',
+                'projects/greeter/project.json: directories.NO_PROXY names NO_PROXY, which the harness, its checks or the agents rely on',
+                'projects/greeter/project.json: directories.KIRO_HOME names KIRO_HOME, which the harness, its checks or the agents rely on',
+                'projects/greeter/project.json: directories.COPILOT_GITHUB_TOKEN names COPILOT_GITHUB_TOKEN, which the harness, its checks or the agents rely on',
+                "projects/greeter/project.json: directories.NOT A NAME isn't an environment variable's name: letters, digits and _, not starting with a digit",
+            ] ],
+            [ "a replacement's text is empty", () => editJson('projects/greeter/project.json', json => {
+                json.replacements = [ { file: 'package.json', text: '', with: 'b' } ];
+            }), [
+                'projects/greeter/project.json: replacements[0].text is empty, which would match everywhere',
+            ] ],
+            [ "the template commit isn't a SHA", () => editJson('projects/greeter/project.json', json => {
+                (json.template as Record<string, unknown>).commit = '--output=/tmp/x';
+            }), [
+                'projects/greeter/project.json: template.commit is "--output=/tmp/x", not a commit SHA, as hexadecimal',
+            ] ],
+            [ 'a rule has a hidden symbolic link in an example', () => {
+                write('rules/descriptive-names/pass/dotfiles/after/greeting.ts', 'export const greeting = () => `Hello!`;\n');
+                symlinkSync('/etc/hosts', path('rules/descriptive-names/pass/dotfiles/after/.env'));
+            }, [
+                'rules/descriptive-names/pass/dotfiles/after/.env is a symbolic link, which a specs directory may not have',
+            ] ],
+            [ 'a case, a project or a rule has a symbolic link in it', () => {
+                symlinkSync('/etc', path('cases/greet-a-visitor/expected/secrets'));
+                symlinkSync('../../../outside', path('projects/greeter/fixture/escape'));
+                // an example is read too, as runs are scored
+                symlinkSync('/etc/hosts', path('rules/descriptive-names/pass/leak.ts'));
+                symlinkSync('/etc', path('rules/descriptive-names/fail/one-letter-names/after/secrets'));
+            }, [
+                'cases/greet-a-visitor/expected/secrets is a symbolic link, which a specs directory may not have',
+                'projects/greeter/fixture/escape is a symbolic link, which a specs directory may not have',
+                'rules/descriptive-names/fail/one-letter-names/after/secrets is a symbolic link, which a specs directory may not have',
+                'rules/descriptive-names/pass/leak.ts is a symbolic link, which a specs directory may not have',
+            ] ],
+            [ 'a project has no project.json', () => rmSync(path('projects/greeter/project.json')), [
+                'projects/greeter/project.json is missing',
+            ] ],
+            [ 'a rule has no README', () => rmSync(path('rules/descriptive-names/README.md')), [
+                'rules/descriptive-names/README.md is missing',
+            ] ],
+            [ 'a rule has something else', () => write('rules/descriptive-names/check.ts', ''), [
+                "rules/descriptive-names/check.ts isn't part of a rule, which holds README.md, rule.yml, applies.yml, pass/, fail/ and n-a/",
+            ] ],
+            [ 'a README has no frontmatter', () => write('rules/descriptive-names/README.md', 'Names say what a value is for.\n'), [
+                'rules/descriptive-names/README.md has no frontmatter: it starts with a line of ---, then the title and the source, then ---',
+            ] ],
+            [ "a README's frontmatter is wrong", () => edit('rules/strict-equality/README.md', content => content.replace('followsTheProject: file', 'followsTheProject: repository\nowner: me')), [
+                'rules/strict-equality/README.md: followsTheProject is "repository", not one of file, project',
+                "rules/strict-equality/README.md: owner isn't a field it takes: title, source, followsTheProject",
+            ] ],
+            [ "a README's source isn't a skill's section", () => edit('rules/strict-equality/README.md', content => content.replace('SKILL.md#comparing-values', 'SKILL.md')), [
+                'rules/strict-equality/README.md: source is "@example/greetings/writing-greetings/SKILL.md", not a section of a skill file, as <package>/<skill>/<path>#<section>',
+            ] ],
+            [ 'a rule without patterns follows the project', () => edit('rules/descriptive-names/README.md', content => content.replace('title:', 'followsTheProject: file\ntitle:')), [
+                "rules/descriptive-names/README.md: followsTheProject only applies to a rule.yml's violations, and the rule has no rule.yml",
+            ] ],
+            [ "rule.yml isn't what the harness takes", () => edit('rules/strict-equality/rule.yml', content => content
+                .replace('id: strict-equality', 'id: loose-equality')
+                .replace('language: TypeScript', 'language: JavaScript\nfix: $A === $B')), [
+                `rules/strict-equality/rule.yml: id is "loose-equality", not strict-equality, the rule's directory`,
+                'rules/strict-equality/rule.yml: language is "JavaScript", not TypeScript',
+                "rules/strict-equality/rule.yml: fix isn't allowed: a rule finds code, and changes none",
+            ] ],
+            [ "rule.yml isn't YAML", () => write('rules/strict-equality/rule.yml', 'id: [ strict-equality\n'), [
+                expect.stringMatching(/^rules\/strict-equality\/rule\.yml isn't YAML: /),
+            ] ],
+            [ "ast-grep can't use a rule", () => edit('rules/strict-equality/applies.yml', content => content.replace('kind: binary_expression', 'kind: binary_expresion')), [
+                expect.stringMatching(/^rules\/strict-equality\/applies\.yml: ast-grep can't use its rule: .*Kind `binary_expresion` is invalid/),
+            ] ],
+            [ "applies.yml's id isn't the rule's", () => edit('rules/strict-equality/applies.yml', content => content.replace('strict-equality.applies', 'strict-equality')), [
+                `rules/strict-equality/applies.yml: id is "strict-equality", not strict-equality.applies, the rule's directory and .applies`,
+            ] ],
+            [ 'a rule has applies.yml without rule.yml', () => write('rules/descriptive-names/applies.yml', 'id: descriptive-names.applies\nlanguage: TypeScript\nrule:\n  kind: identifier\n'), [
+                'rules/descriptive-names has applies.yml, but no rule.yml: a pattern rule has both, and a rule without patterns has README.md only',
+            ] ],
+            [ 'a rule has no fail/ example', () => rmSync(path('rules/descriptive-names/fail'), { recursive: true }), [
+                'rules/descriptive-names has no fail/ example: every rule has at least one pass/ and one fail/',
+            ] ],
+            [ "an example isn't one", () => write('rules/descriptive-names/pass/notes.md', ''), [
+                "rules/descriptive-names/pass/notes.md isn't an example: one is a .ts file, or a directory with after/",
+            ] ],
+            [ 'a directory example has no after/', () => rmSync(path('rules/descriptive-names/fail/one-letter-names/after'), { recursive: true }), [
+                'rules/descriptive-names/fail/one-letter-names/after is missing',
+            ] ],
+            [ 'a directory example has something else', () => write('rules/descriptive-names/fail/one-letter-names/notes.md', ''), [
+                "rules/descriptive-names/fail/one-letter-names/notes.md isn't part of an example, which holds before/, after/, request.md and reply.md",
+            ] ],
+            [ "a pattern rule's example gets another verdict", () => write('rules/strict-equality/pass/compares-strictly.ts', "export const isAnonymous = (name: string) => name != '';\n"), [
+                "rules/strict-equality/pass/compares-strictly.ts: the rule's verdict is fail, from compares-strictly.ts:1: name != '', not pass",
+            ] ],
+            [ 'a rule has rule.yml without applies.yml', () => rmSync(path('rules/strict-equality/applies.yml')), [
+                'rules/strict-equality has rule.yml, but no applies.yml: a pattern rule has both, and a rule without patterns has README.md only',
+            ] ],
+        ])('%s', (_, breakIt, problems) => {
+            breakIt();
+
+            expect(read(root).validate()).toEqual(problems);
+        });
+
+        it('lists every problem, in every file', () => {
+            editJson(CASE_JSON, json => {
+                json.kind = 7;
+            });
+            rmSync(path('rules/descriptive-names/README.md'));
+            renameSync(path('rules/const-over-let/fail'), path('rules/const-over-let/pass/more'));
+
+            expect(read(root).validate()).toEqual([
+                `${ CASE_JSON }: kind is 7, not a string`,
+                "rules/const-over-let/pass/more isn't an example: one is a .ts file, or a directory with after/",
+                'rules/const-over-let has no fail/ example: every rule has at least one pass/ and one fail/',
+                'rules/descriptive-names/README.md is missing',
+            ]);
+        });
+
+        it('reads a README with Windows line endings, as a checkout with core.autocrlf has it', () => {
+            edit('rules/strict-equality/README.md', content => content.replaceAll('\n', '\r\n'));
+
+            const specs = read(root);
+
+            expect(specs.validate()).toEqual([]);
+            expect(specs.rules.get('strict-equality')!.frontmatter?.followsTheProject).toBe('file');
+        });
+
+        it("isn't scored: the examples of a rule without patterns are only checked to be there", () => {
+            write('rules/descriptive-names/pass/one-letter.ts', 'export const g = 1;\n');
+
+            expect(read(root).validate()).toEqual([]);
+        });
+    });
+
+    describe('validate', () => {
+
+        it('says what it checked, when the specs are valid', () => {
+            const logged: string[] = [];
+
+            validateSpecs(FIXTURE, message => logged.push(message));
+
+            expect(logged).toEqual([ `${ FIXTURE } is valid: 1 case, 1 project and 3 rules, with the patterns' 8 examples checked` ]);
+        });
+
+        it('fails with every problem, each with its file', () => {
+            const root = mkdtempSync(join(tmpdir(), 'skill-evaluator-validate-'));
+            try {
+                cpSync(FIXTURE, root, { recursive: true });
+                rmSync(join(root, 'rules', 'descriptive-names', 'README.md'));
+                rmSync(join(root, 'cases', 'greet-a-visitor', 'prompt.md'));
+
+                expect(() => validateSpecs(root, () => undefined)).toThrow([
+                    `${ root } has 2 problems:`,
+                    '  cases/greet-a-visitor/prompt.md is missing',
+                    '  rules/descriptive-names/README.md is missing',
+                ].join('\n'));
+            }
+            finally {
+                rmSync(root, { recursive: true, force: true });
+            }
+        });
+    });
+});

@@ -1,0 +1,53 @@
+{
+  "name": "@integration/skill-evaluator",
+  "version": "3.0.0",
+  "description": "Evaluates what coding agents do with the skills Serenity/JS packages ship, from a specs directory's cases and rules",
+  "author": {
+    "name": "Jan Molak",
+    "email": "jan.molak@smartcodeltd.co.uk",
+    "url": "https://janmolak.com"
+  },
+  "homepage": "https://serenity-js.org",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "config": {
+    "access": "private"
+  },
+  "scripts": {
+    "clean": "rimraf target",
+    "test": "tsc --noEmit && vitest run --reporter=default --reporter=json --outputFile.json=target/vitest.json",
+    "check-skipped": "node bin/check-skipped-specs.ts target/vitest.json",
+    "eval": "node src/cli.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/serenity-js/serenity-js.git"
+  },
+  "bugs": {
+    "url": "https://github.com/serenity-js/serenity-js/issues"
+  },
+  "engines": {
+    "node": "^24.15.0"
+  },
+  "dependencies": {
+    "@ast-grep/napi": "0.51.3",
+    "fast-glob": "3.3.3",
+    "mathjs": "15.3.0",
+    "yaml": "2.9.1",
+    "yargs": "18.2.0",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@serenity-js/assertions": "workspace:*",
+    "@serenity-js/console-reporter": "workspace:*",
+    "@serenity-js/core": "workspace:*",
+    "@serenity-js/html-reporter": "workspace:*",
+    "@serenity-js/mocha": "workspace:*",
+    "@serenity-js/rest": "workspace:*",
+    "@types/yargs": "17.0.35",
+    "rimraf": "6.1.4",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

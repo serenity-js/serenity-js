@@ -41,6 +41,12 @@ module.exports.scopes = {
             'agents',
         ];
     },
+    evaluations() {
+        return [
+            // integration/skill-evaluator/: what coding agents do with the skills the packages ship
+            'skill-evaluator',
+        ];
+    },
     reservedForAutomatedCommits() {
         return [
             // Reserved for semantic release
@@ -54,6 +60,7 @@ module.exports.scopes = {
             ...this.dependencies(),
             ...this.ci(),
             ...this.agents(),
+            ...this.evaluations(),
             ...this.reservedForAutomatedCommits()
         ]
     }
