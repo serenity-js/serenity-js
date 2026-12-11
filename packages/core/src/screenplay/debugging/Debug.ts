@@ -65,7 +65,7 @@ import type { DebuggingResult } from './DebuggingResult.js';
  * ```
  *
  * ## Learn more
- * - [Node.js debugging - Getting started](https://nodejs.org/en/docs/guides/debugging-getting-started/)
+ * - [Node.js debugging - Getting started](https://nodejs.org/en/learn/getting-started/debugging)
  * - [Node.js debugging in VS Code](https://code.visualstudio.com/docs/nodejs/nodejs-debugging)
  * - [Running and debugging Node.js in WebStorm](https://www.jetbrains.com/help/webstorm/running-and-debugging-node-js.html)
  * - [Playwright Test for VSCode](https://marketplace.visualstudio.com/items?itemName=ms-playwright.playwright)

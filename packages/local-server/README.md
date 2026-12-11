@@ -22,7 +22,7 @@
   [Hapi](https://hapijs.com/),
   [Koa](https://koajs.com/),
   [Restify](http://restify.com/),
-  or raw [Node.js](https://nodejs.org/en/docs/guides/anatomy-of-an-http-transaction/).
+  or raw [Node.js](https://nodejs.org/en/learn/http/anatomy-of-an-http-transaction).
 - Use it to manage test doubles, mock APIs, or simulate backend services.
 - Works seamlessly with all Serenity/JS test runners
 
@@ -99,7 +99,7 @@ module.exports.requestListener = (request, response) => {
 }
 ```
 
-[Learn more about Node.js](https://nodejs.org/en/docs/guides/anatomy-of-an-http-transaction/).
+[Learn more about Node.js](https://nodejs.org/en/learn/http/anatomy-of-an-http-transaction).
 
 ### Express
 
