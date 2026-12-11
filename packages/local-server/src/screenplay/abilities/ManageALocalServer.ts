@@ -40,7 +40,7 @@ import { getPortPromise } from 'portfinder';
  * ```
  *
  * ## Learn more
- * - [Anatomy of an HTTP transaction](https://nodejs.org/en/docs/guides/anatomy-of-an-http-transaction/)
+ * - [Anatomy of an HTTP transaction](https://nodejs.org/en/learn/http/anatomy-of-an-http-transaction)
  * - [Node.js HTTP server](https://nodejs.org/api/http.html#http_class_http_server)
  *
  * @group Abilities
