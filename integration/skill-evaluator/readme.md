@@ -64,8 +64,9 @@ pnpm run eval run specs
   default, a directory in the system's temporary directory, outside any repository; for `run`, one of its own, named
   by when it started, so that another command doesn't replace what its runs start from
 
-`config.json` pins each agent's model, sets the port of the local API server, `apiServer.port`, and the runs' and the
-checks' timeouts.
+`config.json` pins each agent's model, sets the port of the local API server, `apiServer.port`, the runs' and the
+checks' timeouts, and the thresholds of the comparison's verdict, in `verdict`: `minPairs`, 10, `minLoadingPercent`, 80,
+and `conventionsAllowancePoints`, 5.
 
 ## Specs directories
 
@@ -325,8 +326,9 @@ is, so the results name nobody; and each package's integrity hash, as the saved 
 build apart even when the monorepo has changes it hasn't committed; whether
 the packages shipped their skills, and a hash of the skills they ship, the same in both; the specs' commit, if they're
 in a repository, and a hash of each case's request, its prompt, `case.json`, reference solution and project, and of the
-rules; the template's commit, in full; the saved lockfile's hash; the local API server's port; and each agent's pinned
-model and version. Once the runs have all been tried, or the evaluation stopped or failed, it saves each condition's
+rules; the template's commit, in full; the saved lockfile's hash; the local API server's port; each agent's pinned
+model and version; and the thresholds of the comparison's verdict. Once the runs have all been tried, or the evaluation
+stopped or failed, it saves each condition's
 `summary.json` and `summary.md`, the statistics of the runs it scored, agent by agent: among them, how many sent their
 tests to another host than the local API server, and how many of a case that needs no skill file read one, neither of
 which counts against a run. With both conditions, it saves their comparison too, in `comparison.json` and
@@ -336,6 +338,21 @@ loaded the right skills. The comparison flags an agent whose models or version d
 runs compared, as their records have them, since the difference would then be the model's as much as the skills'. It
 lists the runs whose pair in the other condition didn't run, as when the evaluation stopped between the two, apart,
 uncounted.
+
+The comparison ends with a verdict on each agent, and one overall, over every agent's paired runs together, their
+counts added up: `pass`, `fail` or `too small to decide`. It's too small to decide with fewer than `minPairs` pairs of
+runs, of the same case, agent and repeat in both conditions. Otherwise it passes when, over the paired runs:
+
+- **Loading** passes in at least `minLoadingPercent`% of the runs with skills it was scored on: those whose case needs a
+  skill file the packages ship, but for agent failures and runs whose stream couldn't be read. With no such run, as
+  when the packages ship none of the files the cases need, loading can't pass, and the verdict fails
+- **No fewer runs are correct** with skills than without, by count, so a network failure counts as a run that isn't
+- **The pattern rules pass**, as a share of the times they apply, no more than `conventionsAllowancePoints` points less
+  often with skills than without. Where none applied without skills, there's nothing to compare with, and this passes;
+  where none applied with skills, but some did without, it fails
+
+It fails otherwise, naming each criterion that failed, and by how much. `run` says the verdict once the runs are done,
+but it's a finding, not an error: `run`'s exit code doesn't depend on it.
 
 ## The local API server
 

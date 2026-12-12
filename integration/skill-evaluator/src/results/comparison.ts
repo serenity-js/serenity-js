@@ -1,9 +1,10 @@
 // The comparison of a run command's two conditions, the runs with the skills the packages ship and those without:
 // each agent's correct runs and conventions in both, the difference in points, and what of the agent drifted between
-// them, such as its model, which would make the difference the model's rather than the skills'.
+// them, such as its model, which would make the difference the model's rather than the skills'. It ends with a verdict
+// on each agent, and on all of them together: whether the skills did what they're for, which is a finding, not an error.
 import { type Agent, AGENTS } from '../agents/index.ts';
 import type { ProjectName } from '../work.ts';
-import type { RunRecord } from './schemas.ts';
+import type { RunRecord, VerdictThresholds } from './schemas.ts';
 import { points, type Share, shown, Summary } from './summary.ts';
 
 /**
@@ -16,13 +17,88 @@ export interface Compared {
     readonly points: number | null;
 }
 
+export type VerdictOutcome = 'pass' | 'fail' | 'too small to decide';
+
+/** A percentage as the verdict says it: to one decimal place, without a trailing .0 */
+const percent = (value: number) => `${ Number(value.toFixed(1)) }`;
+
+/** How far short of a threshold a share is, as the verdict says it: rounded up, so a share short of it never reads as 0 */
+const short = (value: number) => `${ Math.ceil(value * 10 - EPSILON) / 10 }`;
+
+/**
+ * How much two percentages of whole numbers may differ by floating point alone: a share exactly at a threshold, such as
+ * 10 of 300 against 25 of 300, 5 points apart, is at it, though 100 * 25 / 300 - 5 comes out below 100 * 10 / 300
+ */
+const EPSILON = 1e-9;
+
+/** A share as the verdict says it: its percentage, `how` it was had, and its counts */
+const said = (share: Share, how: string) => `${ percent(points(share)) }% ${ how } (${ share.count } of ${ share.of })`;
+
+/** Whether the skills did what they're for, over some paired runs: each criterion they failed, and by how much */
+export class ComparisonVerdict {
+
+    /** The verdict on `pairs` pairs of runs, with skills and without, whose shares are `compared`, by `thresholds` */
+    static of(pairs: number, compared: { correct: Compared, conventions: Compared, loading: Share | undefined }, thresholds: VerdictThresholds): ComparisonVerdict {
+        if (pairs < thresholds.minPairs) {
+            return new ComparisonVerdict('too small to decide', pairs, []);
+        }
+        const { correct, conventions, loading } = compared;
+        const failed: string[] = [];
+        if (loading === undefined || loading.of === 0) {
+            failed.push("loading can't pass: no run with skills was scored on it, as none needed a skill file the packages ship, or none could be scored");
+        }
+        else if (thresholds.minLoadingPercent - points(loading) > EPSILON) {
+            failed.push(`loading passed in ${ loading.count } of the ${ loading.of } runs whose case needs a skill file the packages ship, ${ percent(points(loading)) }%, ${ short(thresholds.minLoadingPercent - points(loading)) } points below the ${ thresholds.minLoadingPercent }% it needs`);
+        }
+        if (correct.withSkills.count < correct.withoutSkills.count) {
+            failed.push(`${ correct.withSkills.count } correct runs with skills, ${ correct.withoutSkills.count } without: ${ correct.withoutSkills.count - correct.withSkills.count } fewer`);
+        }
+        // where no rule applied without skills, there's nothing to compare with; where none applied with skills, but some
+        // did without, the runs with skills followed none of the conventions those without did
+        const { withSkills, withoutSkills } = conventions;
+        if (withSkills.of === 0 && withoutSkills.of > 0) {
+            failed.push(`no pattern rule applied to a run with skills, though they passed ${ said(withoutSkills, 'of the times they applied without') }`);
+        }
+        else if (withSkills.of > 0 && withoutSkills.of > 0) {
+            const lower = points(withoutSkills) - points(withSkills);
+            if (lower - thresholds.conventionsAllowancePoints > EPSILON) {
+                failed.push(`the pattern rules passed ${ said(withSkills, 'of the times they applied with skills') }, ${ said(withoutSkills, 'without') }: ${ percent(lower) } points lower, ${ short(lower - thresholds.conventionsAllowancePoints) } more than the ${ thresholds.conventionsAllowancePoints } it allows`);
+            }
+        }
+        return new ComparisonVerdict(failed.length === 0 ? 'pass' : 'fail', pairs, failed);
+    }
+
+    readonly verdict: VerdictOutcome;
+    /** The pairs of runs it's decided on */
+    readonly pairs: number;
+    /** Each criterion that failed, saying by how much; none unless the verdict is a fail */
+    readonly failed: readonly string[];
+
+    private constructor(verdict: VerdictOutcome, pairs: number, failed: readonly string[]) {
+        this.verdict = verdict;
+        this.pairs = pairs;
+        this.failed = failed;
+    }
+
+    toString(): string {
+        return this.verdict;
+    }
+
+    toJSON(): object {
+        return { verdict: this.verdict, pairs: this.pairs, failed: this.failed };
+    }
+}
+
 export interface AgentComparison {
+    /** The pairs of runs compared: of the same case, agent and repeat in both conditions */
+    readonly pairs: number;
     readonly correct: Compared;
     readonly conventions: Compared;
     /** Whether the runs with skills loaded the skill files their cases need; without skills there's nothing to load */
     readonly loading: Share | undefined;
     /** What of the agent differs between the conditions, such as its models or its version, each in a line; none when nothing does */
     readonly drift: readonly string[];
+    readonly verdict: ComparisonVerdict;
 }
 
 /** A run of one condition whose case, agent and repeat didn't run in the other */
@@ -34,8 +110,17 @@ export interface UnpairedRun {
     readonly condition: ProjectName;
 }
 
+/** A share of no runs */
+const NONE: Share = { count: 0, of: 0 };
+
 /** What an agent with no run to count has to compare */
 const NOTHING = { correct: { count: 0, of: 0 }, conventions: { count: 0, of: 0 }, loading: undefined } as const;
+
+/** The shares of several agents' runs, as one: their counts and their totals added up */
+const added = (shares: ReadonlyArray<Share | undefined>): Share | undefined => {
+    const counted = shares.filter((share): share is Share => share !== undefined);
+    return counted.length === 0 ? undefined : { count: counted.reduce((total, share) => total + share.count, 0), of: counted.reduce((total, share) => total + share.of, 0) };
+};
 
 const compared = (withSkills: Share, withoutSkills: Share): Compared => ({
     withSkills, withoutSkills,
@@ -49,8 +134,11 @@ const allOf = (records: readonly RunRecord[], of: (record: RunRecord) => readonl
 
 export class Comparison {
 
-    /** The comparison of `withSkills`, the runs of the condition with skills, and `withoutSkills`, those without */
-    static of(allWithSkills: readonly RunRecord[], allWithoutSkills: readonly RunRecord[]): Comparison {
+    /**
+     * The comparison of `withSkills`, the runs of the condition with skills, and `withoutSkills`, those without, with
+     * the verdicts `thresholds` decide
+     */
+    static of(allWithSkills: readonly RunRecord[], allWithoutSkills: readonly RunRecord[], thresholds: VerdictThresholds): Comparison {
         const ran = (records: readonly RunRecord[]) => new Set(records.map(record => record.agent));
         const inBoth = AGENTS.filter(agent => ran(allWithSkills).has(agent) && ran(allWithoutSkills).has(agent));
         const inOne = AGENTS.filter(agent => ! inBoth.includes(agent) && (ran(allWithSkills).has(agent) || ran(allWithoutSkills).has(agent)));
@@ -77,14 +165,20 @@ export class Comparison {
                 const [ inWith, inWithout ] = [ allOf(theirsWith, of), allOf(theirsWithout, of) ];
                 return inWith === inWithout ? [] : [ `${ what }: ${ inWith } with skills, ${ inWithout } without` ];
             });
-            return [ agent, {
+            const shares = {
                 correct: compared(withStats.correct, withoutStats.correct),
                 conventions: compared(withStats.conventions, withoutStats.conventions),
                 loading: withStats.loading,
-                drift,
-            } ] as const;
+            };
+            return [ agent, { pairs: theirsWith.length, ...shares, drift, verdict: ComparisonVerdict.of(theirsWith.length, shares, thresholds) } ] as const;
         }));
-        return new Comparison(byAgent, inOne, unpaired);
+        const agents = [ ...byAgent.values() ];
+        const overall = ComparisonVerdict.of(agents.reduce((total, { pairs }) => total + pairs, 0), {
+            correct: compared(added(agents.map(({ correct }) => correct.withSkills)) ?? NONE, added(agents.map(({ correct }) => correct.withoutSkills)) ?? NONE),
+            conventions: compared(added(agents.map(({ conventions }) => conventions.withSkills)) ?? NONE, added(agents.map(({ conventions }) => conventions.withoutSkills)) ?? NONE),
+            loading: added(agents.map(({ loading }) => loading)),
+        }, thresholds);
+        return new Comparison(byAgent, inOne, unpaired, overall, thresholds);
     }
 
     readonly byAgent: ReadonlyMap<Agent, AgentComparison>;
@@ -92,15 +186,20 @@ export class Comparison {
     readonly inOneCondition: readonly Agent[];
     /** The runs of the agents in both conditions whose case, agent and repeat didn't run in the other, which aren't counted */
     readonly unpaired: readonly UnpairedRun[];
+    /** The verdict on every agent's paired runs together */
+    readonly overall: ComparisonVerdict;
+    readonly thresholds: VerdictThresholds;
 
-    private constructor(byAgent: ReadonlyMap<Agent, AgentComparison>, inOneCondition: readonly Agent[], unpaired: readonly UnpairedRun[]) {
+    private constructor(byAgent: ReadonlyMap<Agent, AgentComparison>, inOneCondition: readonly Agent[], unpaired: readonly UnpairedRun[], overall: ComparisonVerdict, thresholds: VerdictThresholds) {
         this.byAgent = byAgent;
         this.inOneCondition = inOneCondition;
         this.unpaired = unpaired;
+        this.overall = overall;
+        this.thresholds = thresholds;
     }
 
     toJSON(): object {
-        return { byAgent: Object.fromEntries(this.byAgent), inOneCondition: this.inOneCondition, unpaired: this.unpaired };
+        return { byAgent: Object.fromEntries(this.byAgent), inOneCondition: this.inOneCondition, unpaired: this.unpaired, overall: this.overall, thresholds: this.thresholds };
     }
 
     toMarkdown(): string {
@@ -131,6 +230,24 @@ export class Comparison {
                 ...this.unpaired.map(run => `- ${ run.id }: ${ run.agent } on ${ run.case }, repeat ${ run.repeat }, ${ run.condition === 'with-skills' ? 'with skills' : 'without skills' }`),
             ],
             '',
+            ...this.verdictMarkdown(),
+            '',
         ].join('\n');
+    }
+
+    private verdictMarkdown(): string[] {
+        const verdicts = [ ...[ ...this.byAgent ].map(([ agent, { verdict } ]) => [ agent, verdict ] as const), [ 'overall', this.overall ] as const ];
+        const failures = verdicts.filter(([ , verdict ]) => verdict.failed.length > 0);
+        const { minPairs, minLoadingPercent, conventionsAllowancePoints } = this.thresholds;
+        return [
+            '## Verdict',
+            '',
+            '| | Paired runs | Verdict |',
+            '|---|---|---|',
+            ...verdicts.map(([ who, verdict ]) => `| ${ who } | ${ verdict.pairs } | ${ verdict } |`),
+            '',
+            ...failures.length === 0 ? [] : [ ...failures.map(([ who, verdict ]) => `- **${ who }** fails: ${ verdict.failed.join('; ') }.`), '' ],
+            `Each passes with at least ${ minPairs } pairs of runs, of the same case, agent and repeat in both conditions, when its runs with skills load the skill files their cases need that the packages ship in at least ${ minLoadingPercent }% of them, are correct no less often than without, and pass the pattern rules that apply no more than ${ conventionsAllowancePoints } points less often than without. The verdict is a finding, so run's exit code doesn't depend on it.`,
+        ];
     }
 }

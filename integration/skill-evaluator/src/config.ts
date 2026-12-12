@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { z } from 'zod';
 
 import { type Agent, AGENTS } from './agents/index.ts';
+import { VERDICT_THRESHOLDS, type VerdictThresholds } from './results/schemas.ts';
 import { read } from './schemas/problems.ts';
 
 /** The harness's own directory, integration/skill-evaluator/ */
@@ -19,6 +20,8 @@ export interface Config {
     apiServer: { port: number };
     runTimeoutMinutes: number;
     testTimeoutMinutes: number;
+    /** What the comparison's verdict needs to pass */
+    verdict: VerdictThresholds;
 }
 
 const aString = z.string({ error: 'a string' });
@@ -31,6 +34,7 @@ const CONFIG = z.looseObject({
     apiServer: z.looseObject({ port: aPort }, { error: 'an object' }),
     runTimeoutMinutes: minutes,
     testTimeoutMinutes: minutes,
+    verdict: z.looseObject(VERDICT_THRESHOLDS, { error: 'an object' }),
 }, { error: 'an object' });
 
 /** The harness's config.json, read and checked field by field */

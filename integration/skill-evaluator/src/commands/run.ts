@@ -156,6 +156,7 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
         root: workspaceRoot, commit: packedCommit, specs, cases: args.cases ?? names, template: { repository, commit: templateCommit }, lockfile,
         skillDirectories: shippedSkillDirectories(workspaceRoot), skillsShipped: condition === 'with-skills', port: config.apiServer.port,
         agents: Object.fromEntries(args.agents.map(agent => [ agent, { model: config.models[agent], version: versionOf(agent) } ])),
+        thresholds: config.verdict,
     }));
     const schedule = new Planner(randomness).plan({ cases: args.cases ?? names, agents: args.agents, repeats: args.repeats, conditions: args.conditions });
     for (const [ index, { condition, results } ] of projectsPrepared.entries()) {
@@ -298,11 +299,18 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
             }
         }
         if (scored.has('with-skills') && scored.has('without-skills')) {
+            let comparison: Comparison | undefined;
             try {
-                evaluation.saveComparison(Comparison.of(scored.get('with-skills')!, scored.get('without-skills')!));
+                comparison = Comparison.of(scored.get('with-skills')!, scored.get('without-skills')!, config.verdict);
+                evaluation.saveComparison(comparison);
             }
             catch (error) {
+                comparison = undefined;
                 problems.push(`couldn't save the comparison: ${ error instanceof Error ? error.message.split('\n')[0] : String(error) }`);
+            }
+            // a finding, not an error: whatever it is, it doesn't change how the command exits
+            if (comparison !== undefined) {
+                log(`the comparison's verdict, in ${ evaluation.comparisonFile }: ${ [ ...[ ...comparison.byAgent ].map(([ agent, { verdict } ]) => `${ agent } ${ verdict }`), `overall ${ comparison.overall }` ].join(', ') }`);
             }
         }
         problems.forEach(problem => log(problem));

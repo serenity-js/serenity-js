@@ -13,5 +13,6 @@ export function conditionsOf({ templateCommit, port }: { templateCommit: string,
         lockfiles: {},
         apiServer: { port },
         agents: {},
+        verdict: { minPairs: 10, minLoadingPercent: 80, conventionsAllowancePoints: 5 },
     };
 }

@@ -109,6 +109,17 @@ const integrities = z.record(aString, aString, { error: 'an object' });
 /** The packages the runs installed: the monorepo's commit they were packed at, and each installed tarball's npm integrity hash */
 export const PackagesRecord = z.strictObject({ commit, tarballs: integrities }, { error: 'an object' });
 
+/** What the comparison's verdict needs to pass, as config.json sets it, and conditions.json records it */
+export const VERDICT_THRESHOLDS = {
+    // the fewest pairs of runs, of the same case, agent and repeat in both conditions, a verdict is decided on
+    minPairs: z.number({ error: 'a whole number, 1 or more' }).refine(value => Number.isInteger(value) && value >= 1, { error: 'a whole number, 1 or more' }),
+    // the share of the runs with skills whose case needs a skill file the packages ship whose loading passes, in percent
+    minLoadingPercent: z.number({ error: 'a percentage, 0 to 100' }).refine(value => value >= 0 && value <= 100, { error: 'a percentage, 0 to 100' }),
+    // how many points less often the runs with skills may pass the pattern rules that apply than those without
+    conventionsAllowancePoints: z.number({ error: 'a number of points, 0 to 100' }).refine(value => value >= 0 && value <= 100, { error: 'a number of points, 0 to 100' }),
+};
+export type VerdictThresholds = z.infer<z.ZodObject<typeof VERDICT_THRESHOLDS>>;
+
 /** What the runs of a results directory evaluated */
 export const Conditions = z.strictObject({
     packages: PackagesRecord,
@@ -127,5 +138,6 @@ export const Conditions = z.strictObject({
     lockfiles: z.record(name, sha256, { error: 'an object' }),           // template → its saved lockfile's hash
     apiServer: z.strictObject({ port }, { error: 'an object' }),
     agents: z.partialRecord(agentId, z.strictObject({ model: aString, version: aString }, { error: 'an object' }), { error: 'an object' }),
+    verdict: z.strictObject(VERDICT_THRESHOLDS, { error: 'an object' }),    // what the comparison's verdict was decided by, as config.json set it
 }, { error: 'an object' });
 export type Conditions = z.infer<typeof Conditions>;

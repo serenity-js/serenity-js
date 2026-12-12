@@ -42,7 +42,10 @@ describe('the files the harness reads', () => {
 
     describe('loadConfig', () => {
 
-        const config = { models: { kiro: 'claude-sonnet-5.5', copilot: 'auto' }, apiServer: { port: 4170 }, runTimeoutMinutes: 30, testTimeoutMinutes: 10 };
+        const config = {
+            models: { kiro: 'claude-sonnet-5.5', copilot: 'auto' }, apiServer: { port: 4170 }, runTimeoutMinutes: 30, testTimeoutMinutes: 10,
+            verdict: { minPairs: 10, minLoadingPercent: 80, conventionsAllowancePoints: 5 },
+        };
 
         it('reads config.json', () => {
             write('config.json', config);
@@ -51,13 +54,21 @@ describe('the files the harness reads', () => {
         });
 
         it("reads the harness's own", () => {
-            expect(Object.keys(loadConfig())).toEqual([ 'models', 'apiServer', 'runTimeoutMinutes', 'testTimeoutMinutes' ]);
+            expect(Object.keys(loadConfig())).toEqual([ 'models', 'apiServer', 'runTimeoutMinutes', 'testTimeoutMinutes', 'verdict' ]);
+        });
+
+        it("sets the comparison's verdict's thresholds: 10 pairs of runs, loading in 80% of them, and conventions 5 points lower at most", () => {
+            expect(loadConfig().verdict).toEqual({ minPairs: 10, minLoadingPercent: 80, conventionsAllowancePoints: 5 });
         });
 
         it.each([
             [ "a missing agent's model", { ...config, models: { kiro: 'claude-sonnet-5.5' } }, 'models.copilot is missing' ],
             [ 'a port that is not one', { ...config, apiServer: { port: '4170' } }, 'apiServer.port is "4170", not a port, 1 to 65535' ],
             [ 'a timeout that is not a number of minutes', { ...config, runTimeoutMinutes: 0 }, 'runTimeoutMinutes is 0, not a number of minutes, more than 0' ],
+            [ 'a verdict decided on no pairs of runs', { ...config, verdict: { ...config.verdict, minPairs: 0 } }, 'verdict.minPairs is 0, not a whole number, 1 or more' ],
+            [ 'a share of the runs that is no percentage', { ...config, verdict: { ...config.verdict, minLoadingPercent: 120 } }, 'verdict.minLoadingPercent is 120, not a percentage, 0 to 100' ],
+            [ 'an allowance below none', { ...config, verdict: { ...config.verdict, conventionsAllowancePoints: -1 } }, 'verdict.conventionsAllowancePoints is -1, not a number of points, 0 to 100' ],
+            [ 'no thresholds', { ...config, verdict: undefined }, 'verdict is missing' ],
         ])('names the field and the file for %s', (_, content, problem) => {
             const file = write('config.json', content);
 

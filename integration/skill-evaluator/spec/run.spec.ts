@@ -21,7 +21,7 @@ import { fakeDaemons } from './fake-daemon.ts';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'specs');
 const template = { name: 'greeter', scripts: { test: 'cross-env GREETINGS_API=https://api.example.com mocha' } };
-const config: Config = { models: { kiro: 'claude-sonnet-5.5', copilot: 'auto' }, apiServer: { port: 4170 }, runTimeoutMinutes: 30, testTimeoutMinutes: 10 };
+const config: Config = { models: { kiro: 'claude-sonnet-5.5', copilot: 'auto' }, apiServer: { port: 4170 }, runTimeoutMinutes: 30, testTimeoutMinutes: 10, verdict: { minPairs: 10, minLoadingPercent: 80, conventionsAllowancePoints: 5 } };
 
 /** Randomness that gives the IDs it's given, in turn, and shuffles by reversing */
 const scripted = (ids: string[]): Randomness => {
@@ -252,6 +252,93 @@ describe('the run command', { timeout: 30_000 }, () => {
             'copilot aaaa0001', 'copilot aaaa0002', 'kiro-cli aaaa0003', 'kiro-cli aaaa0004',
         ]);
         expect(plan.every(({ id }) => existsSync(resultsOf().run(id).stream))).toBe(true);
+    });
+
+    describe("ends with the comparison's verdict, from an agent that behaves in each condition as a criterion needs", () => {
+
+        const shipped = join('node_modules', '@example', 'greetings', 'skills', 'writing-greetings', 'SKILL.md');
+        /** What the agent does in a condition: whether it reads the skill, its change passes the checks, and it compares strictly */
+        interface Behaviour { reads: boolean, correct: boolean, strict: boolean }
+        const good: Behaviour = { reads: true, correct: true, strict: true };
+        const unskilled: Behaviour = { ...good, reads: false };
+        const read = JSON.stringify({ type: 'sessionUpdate', data: { update: { sessionUpdate: 'tool_call', toolCallId: 'r', kind: 'read', status: 'completed', rawInput: { path: '.kiro/skills/writing-greetings/SKILL.md' } } } });
+
+        /** The runs' dependencies, the packages shipping the skill with skills only, and the agent and its checks behaving as given */
+        const behaving = (withSkills: Behaviour, withoutSkills: Behaviour, minPairs = 2) => {
+            // the condition with skills is the one whose packages ship it, in the run's copy of the project too
+            const inCondition = (cwd: string) => existsSync(join(cwd, shipped)) ? withSkills : withoutSkills;
+            return dependencies({
+                config: { ...config, verdict: { ...config.verdict, minPairs } },
+                prepare: (condition, from, lockfile) => {
+                    const project = dependencies().prepare(condition, from, lockfile);
+                    if (condition === 'with-skills') {
+                        mkdirSync(join(project, dirname(shipped)), { recursive: true });
+                        writeFileSync(join(project, shipped), '# Writing greetings\n');
+                    }
+                    return project;
+                },
+                startAgent: async (command, agentArgs, options) => {
+                    const finished = await agent(command, agentArgs, options);
+                    const behaviour = inCondition(options.cwd);
+                    writeFileSync(options.stdout, behaviour.reads ? `${ testedStream }${ read }\n` : testedStream);
+                    writeFileSync(join(options.cwd, 'greeting.ts'), `export const isAnonymous = (name: string) => name ${ behaviour.strict ? '===' : '==' } '';\n`);
+                    return finished;
+                },
+                checks: (command, checkArgs, { cwd, logFile }) => {
+                    writeFileSync(logFile, '');
+                    return { exitCode: inCondition(cwd).correct ? 0 : 1, log: '', sandboxed: true };
+                },
+            });
+        };
+        const both = (): RunArguments => ({ ...args, agents: [ 'kiro' ], repeats: 2, conditions: [ 'with-skills', 'without-skills' ] });
+        const comparison = () => JSON.parse(readFileSync(join(args.out, 'comparison.json'), 'utf8'));
+
+        it('passes when the runs with skills read the skill their case needs, and are as correct, and follow the conventions as well, as those without', async () => {
+            await runCases(both(), behaving(good, unskilled));
+
+            expect(comparison()).toMatchObject({
+                byAgent: { kiro: { pairs: 2, verdict: { verdict: 'pass', pairs: 2, failed: [] } } },
+                overall: { verdict: 'pass', pairs: 2, failed: [] },
+                thresholds: { minPairs: 2, minLoadingPercent: 80, conventionsAllowancePoints: 5 },
+            });
+            expect(readFileSync(join(args.out, 'comparison.md'), 'utf8')).toContain('| overall | 2 | pass |');
+        });
+
+        it("records the thresholds it decided by in both conditions' conditions.json, as config.json sets them", async () => {
+            await runCases(both(), behaving(good, unskilled));
+
+            expect([ resultsOf('with-skills').conditions()!.verdict, resultsOf('without-skills').conditions()!.verdict ])
+                .toEqual([ { minPairs: 2, minLoadingPercent: 80, conventionsAllowancePoints: 5 }, { minPairs: 2, minLoadingPercent: 80, conventionsAllowancePoints: 5 } ]);
+        });
+
+        it.each([
+            [ "the runs with skills don't read the skill their case needs", { ...good, reads: false }, unskilled,
+                'loading passed in 0 of the 2 runs whose case needs a skill file the packages ship, 0%, 80 points below the 80% it needs' ],
+            [ 'fewer of the runs with skills are correct', { ...good, correct: false }, unskilled, '0 correct runs with skills, 2 without: 2 fewer' ],
+            [ 'the runs with skills pass the pattern rules less often', { ...good, strict: false }, unskilled,
+                // of its two rules that apply, strict-equality fails and const-over-let passes
+                'the pattern rules passed 50% of the times they applied with skills (2 of 4), 100% without (4 of 4): 50 points lower, 45 more than the 5 it allows' ],
+        ])('fails when %s, naming the criterion, without failing the run command', async (_, withSkills, withoutSkills, failure) => {
+            await expect(runCases(both(), behaving(withSkills, withoutSkills))).resolves.toBeUndefined();
+
+            expect(comparison().overall).toEqual({ verdict: 'fail', pairs: 2, failed: [ failure ] });
+            expect([ existsSync(join(args.out, 'with-skills', 'summary.json')), existsSync(join(args.out, 'without-skills', 'summary.json')) ]).toEqual([ true, true ]);
+            expect(readFileSync(join(args.out, 'comparison.md'), 'utf8')).toContain(`- **overall** fails: ${ failure }.`);
+        });
+
+        it('is too small to decide with fewer pairs of runs than config.json asks for, whatever the runs did', async () => {
+            await expect(runCases(both(), behaving({ ...good, correct: false }, unskilled, 10))).resolves.toBeUndefined();
+
+            expect(comparison().overall).toEqual({ verdict: 'too small to decide', pairs: 2, failed: [] });
+        });
+
+        it("says the verdict once the runs are done, as a finding, where it's written", async () => {
+            const logged: string[] = [];
+
+            await runCases(both(), { ...behaving({ ...good, correct: false }, unskilled), log: message => logged.push(message) });
+
+            expect(logged).toContain(`the comparison's verdict, in ${ join(args.out, 'comparison.md') }: kiro fail, overall fail`);
+        });
     });
 
     describe('with both conditions, with skills and without', () => {
