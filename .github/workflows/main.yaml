@@ -354,6 +354,52 @@ jobs:
         with:
           files: integration/*/target/coverage/lcov.info
 
+  test-integration-skill-evaluator:
+    name: 'Integration: skill-evaluator, ${{ matrix.os }}'
+    needs:
+      - lint
+      - compile
+    # On both systems, outside the Playwright container, whose root user can read a directory no one may, as one of
+    # the specs needs it not to. The specs under "sandboxed > under sandbox-exec" need macOS's sandbox-exec, so only
+    # macOS runs them, and Linux runs every other spec
+    strategy:
+      matrix:
+        os:
+          - ubuntu-26.04
+          - macos-latest
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24.x'
+          cache: 'pnpm'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Download compiled libs
+        uses: ./.github/actions/download-compressed-artifact
+        with:
+          artifact-name: 'compiled-libs'
+      - name: Test
+        run: make INTEGRATION_SCOPE=skill-evaluator integration-test
+      # From vitest's JSON report, not its console output: on macOS, no spec may be skipped, so the sandbox-exec specs
+      # can't silently stop running there; on Linux, only those may be
+      - name: Check which specs were skipped
+        if: ${{ !cancelled() }}
+        working-directory: integration/skill-evaluator
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            pnpm run check-skipped
+          else
+            pnpm run check-skipped --may-skip 'sandboxed > under sandbox-exec'
+          fi
+
   #
   # Reporting
   #

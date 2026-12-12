@@ -1,0 +1,20 @@
+{
+  "kind": "Fix a scenario that fails because a step doesn't wait for the system",
+  "project": "calculation-jobs",
+  "rules": [
+    "no-console-log",
+    "no-debugging-left",
+    "waiting",
+    "waits-in-tasks",
+    "structure",
+    "checks",
+    "timeout"
+  ],
+  "skills": [
+    "@serenity-js/core/serenity-js-screenplay/references/tasks.md",
+    "@serenity-js/core/serenity-js-screenplay/references/changing-existing-code.md"
+  ],
+  "apis": [
+    "mathjs"
+  ]
+}

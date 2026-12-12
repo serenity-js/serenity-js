@@ -17,6 +17,9 @@ export default tseslint.config(
             '**/*.d.ts',
             'integration/**/examples/**/*.js',
             '**/target/**',
+            // the skill evaluator's specs and fixtures: projects and reference solutions it scores, as they are
+            'integration/skill-evaluator/specs/**',
+            'integration/skill-evaluator/spec/fixtures/**',
         ],
     },
 

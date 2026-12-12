@@ -1,0 +1,11 @@
+id: clients-through-abilities.applies
+language: TypeScript
+rule:
+  matches: ability-retrieval
+  inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '^(Interaction\.where|Question\.about)$'}}
+utils:
+  ability-retrieval:
+    kind: call_expression
+    all:
+      - has: {field: function, kind: member_expression, all: [{has: {field: object, kind: identifier, regex: "^[A-Z]"}}, {has: {field: property, regex: ^as$}}]}
+      - has: {field: arguments, has: {nthChild: 1, kind: identifier, regex: "^[a-z]"}}

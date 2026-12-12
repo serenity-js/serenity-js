@@ -1,0 +1,5 @@
+id: waiting.applies
+language: TypeScript
+rule:
+  kind: call_expression
+  has: {field: function, regex: '^Wait(\.upTo\([\s\S]*\))?\.until$'}

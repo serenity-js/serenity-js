@@ -1,0 +1,5 @@
+id: repeating.applies
+language: TypeScript
+rule:
+  kind: call_expression
+  has: {field: function, regex: '^List\.of\([\s\S]*\)\.forEach$'}

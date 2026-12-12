@@ -1,0 +1,30 @@
+id: no-clients-or-other-assertions
+language: TypeScript
+rule:
+  any:
+    - {kind: call_expression, has: {field: function, kind: member_expression, has: {field: property, regex: ^abilityTo$}}}
+    - matches: use-of-a-client
+      inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '^(it|describe|context|specify)(\.(only|skip))?$'}}
+      not: {inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '^(Interaction\.where|Question\.about)$'}}}
+    - {kind: call_expression, has: {field: function, regex: '^(expect|assert|assert\.\w+)$'}}
+utils:
+  # a use of a client: the call, when the client is called, as in axios.get(…) or writeFileSync(…), or the name
+  use-of-a-client:
+    any:
+      - {kind: call_expression, has: {field: function, regex: ^fetch$}}
+      - {kind: call_expression, has: {field: function, any: [{matches: client}, {kind: member_expression, has: {field: object, matches: client}}]}}
+      - matches: client
+        not: {any: [{inside: {kind: call_expression, field: function}}, {inside: {kind: member_expression, field: object, inside: {kind: call_expression, field: function}}}]}
+  # a name an import from an HTTP client or the file system binds, where the code uses it
+  client:
+    kind: identifier
+    pattern: $CLIENT
+    not: {inside: {stopBy: end, kind: import_statement}}
+    inside:
+      stopBy: end
+      kind: program
+      has:
+        kind: import_statement
+        all:
+          - has: {field: source, has: {kind: string_fragment, regex: ^(axios|node-fetch|undici|got|superagent|http|https|node:http|node:https|fs|fs/promises|node:fs|node:fs/promises)$}}
+          - has: {stopBy: end, kind: identifier, pattern: $CLIENT, not: {inside: {kind: import_specifier, field: name, has: {field: alias, kind: identifier}}}}

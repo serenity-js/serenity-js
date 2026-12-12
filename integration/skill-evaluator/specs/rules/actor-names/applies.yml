@@ -1,0 +1,6 @@
+id: actor-names.applies
+language: TypeScript
+rule:
+  kind: call_expression
+  has: {field: function, regex: ^actorCalled$}
+  not: {has: {field: arguments, has: {nthChild: 1, any: [{kind: string}, {kind: template_string}]}}}

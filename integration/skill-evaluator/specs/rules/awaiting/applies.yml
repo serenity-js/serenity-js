@@ -1,0 +1,9 @@
+id: awaiting.applies
+language: TypeScript
+rule:
+  kind: call_expression
+  has: {field: function, kind: member_expression, has: {field: property, regex: ^attemptsTo$}}
+  any:
+    - inside: {kind: await_expression}
+    - inside: {kind: return_statement}
+    - inside: {kind: arrow_function, field: body}

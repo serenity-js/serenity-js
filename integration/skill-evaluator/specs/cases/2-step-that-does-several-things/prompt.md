@@ -1,0 +1,1 @@
+Our scenarios keep sending an expression to the API and then checking the request succeeded before they check the result. Add a step that sends the expression and makes sure the calculation succeeded, and use it in the scenario that calculates a single expression.
