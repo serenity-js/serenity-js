@@ -121,8 +121,9 @@ of it added, or a directory with `after/`, and optionally `before/`, whose added
 verdict that isn't its directory's, with the code it came from.
 
 `specs/` is the framework's own: the cases, the projects they start from, and the rules the skills of
-`@serenity-js/core` and `@serenity-js/mocha` teach. `spec/fixtures/specs/` is a made-up specs directory, which the
-harness's own specs check.
+`@serenity-js/core` and `@serenity-js/mocha` teach. `spec/framework-specs.spec.ts` validates it, as `validate` does,
+so every pull request checks each case, project and rule, and each pattern rule against its examples.
+`spec/fixtures/specs/` is a made-up specs directory, which the harness's own specs check.
 
 ## Checking the references
 
