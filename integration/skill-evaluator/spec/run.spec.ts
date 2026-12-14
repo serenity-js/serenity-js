@@ -30,10 +30,10 @@ const scripted = (ids: string[]): Randomness => {
 describe("a run's temporary directory", () => {
 
     it("is in the system's, named by the run, short enough that a socket in it is too, as macOS needs its 104 bytes at most", () => {
-        const system = '/var/folders/rp/93prf52n7hg86t938y7sr_f00000gn/T/';
+        const system = '/var/folders/xx/0123456789abcdefghijklmnopqrst/T/';
         const directory = runTemporaryDirectory(system, 'aaaa0001');
 
-        expect(directory).toBe('/var/folders/rp/93prf52n7hg86t938y7sr_f00000gn/T/skill-evaluator-aaaa0001');
+        expect(directory).toBe('/var/folders/xx/0123456789abcdefghijklmnopqrst/T/skill-evaluator-aaaa0001');
         // as tsx names its pipe, in <TMPDIR>/tsx-<uid>/<pid>.pipe
         expect(`${ directory }/tsx-501/12345.pipe`.length).toBeLessThanOrEqual(104);
     });
