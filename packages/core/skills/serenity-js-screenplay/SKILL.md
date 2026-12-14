@@ -8,9 +8,43 @@ description: "Writing Screenplay Pattern tasks, interactions, abilities and ques
 Serenity/JS tests are written with the Screenplay Pattern. An actor uses **abilities** to perform **interactions**
 and to answer **questions**, and **tasks** compose interactions and other tasks into goals of the business domain.
 
-## Before you change any code
+## Read the files for your change before you start
 
-These rules apply to every change:
+The detail is in the files below: before you write or change any code, read each file your change needs. Most changes
+need more than one.
+
+- **Before changing a scenario or adding one**, such as fixing it, adding a step or a check to it, removing
+  duplication across scenarios, or adding one to a new spec or an existing one, read
+  [changing-existing-code.md](references/changing-existing-code.md), [tasks.md](references/tasks.md) and
+  [questions.md](references/questions.md): a scenario's steps are tasks, and what it checks, or waits for, is a
+  question
+- **Before changing or adding to the tasks, questions or interactions the project already has**, such as renaming a
+  concept, read [changing-existing-code.md](references/changing-existing-code.md), and the file below for each
+  building block your change writes or changes
+- **Before writing or changing a task**, for a goal of the business domain, a step that does several things, or a
+  step that waits for the system, read [tasks.md](references/tasks.md)
+- **Before writing or changing a question**, for what a scenario checks with `Ensure`, or waits for with
+  `Wait.until`, or what a task reads from the system, read [questions.md](references/questions.md)
+- **Before writing or changing an interaction**, which does one thing with the system under test, **or an ability**,
+  for an interface that no Serenity/JS integration covers, read
+  [interactions-and-abilities.md](references/interactions-and-abilities.md)
+
+What each file covers:
+
+- [changing-existing-code.md](references/changing-existing-code.md): reuse what the project already has, grow the
+  structure as the project needs it, and refactor what's there
+- [tasks.md](references/tasks.md): write a task with `Task.where`, describe it with `the`, accept `Answerable`
+  parameters, repeat activities with `List.of(…).forEach`, leave a task pending, make a task wait for its own
+  outcome, and check that it did what it should
+- [questions.md](references/questions.md): write a question with `Question.about`, transform answers, ask about part
+  of something with `.of()`, define a missing expectation, and debug a scenario with `Log.the` and `StreamReporter`
+- [interactions-and-abilities.md](references/interactions-and-abilities.md): check whether you need a new ability,
+  wrap the client in one, retrieve it with `as`, write an interaction with `Interaction.where`, initialise and discard
+  its resources, and make implementations interchangeable
+
+## Rules for every change
+
+These rules apply to every change, and the files above explain each:
 
 - Add behaviour without changing existing code, unless the request asks for it, as
   [changing-existing-code.md](references/changing-existing-code.md#reuse-what-the-project-already-has) explains
@@ -23,49 +57,6 @@ These rules apply to every change:
   [changing-existing-code.md](references/changing-existing-code.md#grow-the-structure-as-the-project-needs-it) explains
 - Name tasks after goals of the business domain, and give them `Answerable` parameters, as
   [tasks.md](references/tasks.md#write-a-task-as-a-function-that-returns-taskwhere) explains
-
-## Read the file for what you're doing
-
-**Before writing or changing a task**, for a goal of the business domain or a step that does several things, read
-[tasks.md](references/tasks.md):
-
-- Write a task as a function that returns `Task.where`
-- Describe it with `the`
-- Accept `Answerable` parameters
-- Repeat activities with `List.of(…).forEach`
-- Leave a task pending until you can implement it
-- Make a task wait for its own outcome
-- Make a task check that it did what it should
-- Avoid
-
-**Before writing or changing an interaction**, which does one thing with the system under test, **or an ability**,
-for an interface that no Serenity/JS integration covers, read
-[interactions-and-abilities.md](references/interactions-and-abilities.md):
-
-- Check whether you need a new ability
-- Wrap the client in an ability
-- Retrieve it with `as`
-- Write an interaction with `Interaction.where`
-- Initialise and discard the resources the ability uses
-- Make implementations interchangeable
-- Avoid
-
-**Before writing or changing a question**, to check the system under test or to wait for it, or to debug a
-scenario by what it answers, read [questions.md](references/questions.md):
-
-- Write a question with `Question.about`
-- Transform answers instead of writing new questions
-- Ask about part of something with `.of()`
-- Define an expectation for a comparison that's missing
-- Debug a scenario with `Log.the` and `StreamReporter`
-- Avoid
-
-**Before changing or adding to existing code: tests, tasks, questions or interactions the project already has**,
-read [changing-existing-code.md](references/changing-existing-code.md), as well as the file for the building block:
-
-- Reuse what the project already has
-- Grow the structure as the project needs it
-- Refactor what's there
 
 ## How the building blocks fit together
 
