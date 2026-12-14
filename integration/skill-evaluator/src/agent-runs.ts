@@ -10,11 +10,11 @@ import type { CaseProjects } from './case-references.ts';
 import type { Finished } from './child-processes.ts';
 import { type Filesystem, writeJsonTo } from './filesystem.ts';
 import type { ResultsDirectory } from './results/results-directory.ts';
-import type { PlannedRun } from './results/schemas.ts';
+import type { PlannedRun, ShellRecord } from './results/schemas.ts';
 import type { Change } from './rules.ts';
 import { RunEnvironment } from './run-environment.ts';
 import { exclusionsOf, type RunRepository } from './run-repository.ts';
-import { blocksTheLocalServer, hostsBlockedIn, runsTheTests, type SandboxDenial } from './sandbox-denials.ts';
+import { hostsBlockedIn, localServerUnreachableIn, runsTheTests, type SandboxDenial } from './sandbox-denials.ts';
 import type { Case, Project } from './specs.ts';
 import { showsTestResults } from './test-results.ts';
 import type { Work } from './work.ts';
@@ -61,12 +61,12 @@ export interface PerformedRun extends Finished {
     readonly sandboxDenials: readonly SandboxDenial[];
     /** The shell calls that ran, or tried to run, the project's tests, none when the agent didn't, as its results save them */
     readonly testCommands: readonly string[];
-    /** Whether a shell call that ran the tests printed mocha's or Serenity/JS's results, as evidence its tests ran, as its results save it */
+    /** Whether a shell call that ran the tests printed mocha's or Serenity/JS's results, even of none, as evidence the runner ran, as its results save it */
     readonly testsRan: boolean;
     /** The requests the agent's commands made of the local API server during the run, but the harness's probes, as its results save them */
     readonly apiRequests: number;
-    /** Whether the tests' output says the agent's sandbox blocked the local API server, which is the environment's doing */
-    readonly localServerBlocked: boolean;
+    /** The line of the tests' output that says they couldn't reach the local API server, which is the environment's doing, or undefined */
+    readonly localServerUnreachable: string | undefined;
     /** The hosts other than the local API server the tests were sent to, which the sandbox blocked, as its results save them */
     readonly testsSentTo: readonly string[];
     /** The run's working copy */
@@ -182,8 +182,8 @@ export class AgentRuns {
         const testsSentTo = hostsBlockedIn(testCalls.flatMap(({ output }) => output));
         const testsRan = testCalls.some(({ output }) => showsTestResults(output));
         const apiRequests = agentRequestsOf(server) - before;
-        const localServerBlocked = blocksTheLocalServer(testCalls.flatMap(({ output }) => output));
-        writeJsonTo(filesystem, files.shell, { testCommands, testsRan, apiRequests, testsSentTo, sandboxDenials });
-        return { id: planned.id, ...finished, environment: Object.keys(env).sort(), sandboxDenials, testCommands, testsRan, apiRequests, localServerBlocked, testsSentTo, workingCopy, changed, change };
+        const localServerUnreachable = localServerUnreachableIn(testCalls.flatMap(({ output }) => output), Number(new URL(server.urls.mathjs).port));
+        writeJsonTo(filesystem, files.shell, { testCommands, testsRan, apiRequests, testsSentTo, sandboxDenials: sandboxDenials.map(denial => denial.toJSON()) } satisfies ShellRecord);
+        return { id: planned.id, ...finished, environment: Object.keys(env).sort(), sandboxDenials, testCommands, testsRan, apiRequests, localServerUnreachable, testsSentTo, workingCopy, changed, change };
     }
 }

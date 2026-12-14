@@ -269,6 +269,15 @@ describe("the comparison's verdict", () => {
         });
     });
 
+    it('names what drifted, too, when it is too small to decide with too few pairs of runs', () => {
+        const comparison = verdictOf(answeredBy(runs('kiro', { correct: 9, of: 9 }), 'claude-sonnet-5.5'), answeredBy(runs('kiro', { correct: 9, of: 9, skills: false }), 'claude-sonnet-5.6'));
+
+        expect(comparison.overall.undecided).toEqual([
+            '9 pairs of runs, fewer than the 10 it needs',
+            "kiro's models differ between the conditions: claude-sonnet-5.5 with skills, claude-sonnet-5.6 without",
+        ]);
+    });
+
     it('says why it is too small to decide with too few pairs of runs', () => {
         const comparison = verdictOf(runs('kiro', { correct: 9, of: 9 }), runs('kiro', { correct: 9, of: 9, skills: false }));
 

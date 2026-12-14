@@ -310,13 +310,25 @@ const isLocal = (host: string) => ALLOWED_HOSTS.includes(host.toLowerCase());
  * says it: `Blocked by Kiro sandbox network policy: api.mathjs.org`, which mocha's test prints when its request is
  * answered with it. Such a run sent its tests to another host than the local API server, as the sandbox kept it from
  * doing, which isn't an environment problem. The local API server's hosts are left out, in any case: the sandbox is to
- * let the tests reach it, so a block of it is the environment's doing, as blocksTheLocalServer says
+ * let the tests reach it, so a block of it is the environment's doing, as localServerUnreachableIn says
  */
 export function hostsBlockedIn(lines: readonly string[]): string[] {
     return [ ...new Set(blockedHostsIn(lines).filter(host => ! isLocal(host))) ];
 }
 
-/** Whether the lines the tests printed say the agent's sandbox blocked the local API server, which is the environment's doing */
-export function blocksTheLocalServer(lines: readonly string[]): boolean {
-    return blockedHostsIn(lines).some(isLocal);
+/** The local API server's hosts, as node names them in a connection's error, with the server's `port` */
+const localAddresses = (port: number) => new RegExp(`(?:127\\.0\\.0\\.1|localhost|\\[?::1\\]?):${ port }\\b`, 'i');
+
+/** The errors with which node says a connection failed, or a sandbox refused it */
+const CONNECTION_FAILURES = /\b(?:ECONNREFUSED|ECONNRESET|EPERM|EACCES|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH)\b/;
+
+/**
+ * The first of the lines the tests printed that says they couldn't reach the local API server, listening on `port`, or
+ * undefined: a block of it by the agent's sandbox, as Kiro's network policy says it, or a connection to it that failed,
+ * as node says it, such as `Error: connect EPERM 127.0.0.1:4170`, whatever the sandbox's wording. Either is the
+ * environment's doing, though the tests ran, and printed their results
+ */
+export function localServerUnreachableIn(lines: readonly string[], port: number): string | undefined {
+    return lines.find(line => blockedHostsIn([ line ]).some(isLocal)
+        || (CONNECTION_FAILURES.test(line) && localAddresses(port).test(line)));
 }

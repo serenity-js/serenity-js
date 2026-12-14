@@ -33,8 +33,8 @@ describe("a run's environment", () => {
     // the directories a project's code reads and writes, as its project.json names them, such as the calculation jobs'
     const directories = { JOBS_DIR: 'jobs', RESULTS_DIR: 'job-results' };
     const results = { JOBS_DIR: '/work/runs/3f9c2a1e/jobs', RESULTS_DIR: '/work/runs/3f9c2a1e/job-results' };
-    // the run's own commands, such as its mktemp, in its HOME, first on its agent's PATH
-    const commands = '/work/homes/x/home/.local/bin';
+    // the run's own commands, such as its mktemp, next to its HOME, first on its agent's PATH
+    const commands = '/work/homes/x/bin';
 
     it("gives a Kiro run the basics, its homes, Kiro's credential, and no proxy for the local API server, and nothing of Copilot's or anyone else's", () => {
         expect(RunEnvironment.of(directory, directories).forAgent('kiro', homes, env, tools)).toEqual({ ...basics, PATH: `${ commands }:/usr/bin:/bin`, ...homes, ...local, ...results, KIRO_API_KEY: 'kiro-key' });

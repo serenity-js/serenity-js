@@ -925,7 +925,24 @@ describe('the run command', { timeout: 30_000 }, () => {
 
         // its tests printed their results, which failed, so only what the block says tells it apart from a run of tests that call no API
         await expect(runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ startAgent: blocked }))).rejects.toThrow(
-            "aaaa0001 (kiro on greet-a-visitor, with skills: its sandbox blocked the tests' requests of the local API server)",
+            "aaaa0001 (kiro on greet-a-visitor, with skills: its tests couldn't reach the local API server: Received string: Blocked by Kiro sandbox network policy: 127.0.0.1)",
+        );
+    });
+
+    it("fails on a run whose tests printed their results, but couldn't connect to the local API server, whatever the sandbox's wording", async () => {
+        const refused: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            writeFileSync(options.stdout, `${ [
+                { type: 'tool.execution_start', data: { toolCallId: 't', toolName: 'bash', arguments: { command: 'npm test' } } },
+                { type: 'tool.execution_complete', data: { toolCallId: 't', success: true, result: { content: '1 failing\n\n  Error: connect EPERM 127.0.0.1:4170 - Local (0.0.0.0:0)' } } },
+                { type: 'result', usage: { premiumRequests: 1 } },
+            ].map(event => JSON.stringify(event)).join('\n') }\n`);
+            requests.pop();
+            return finished;
+        };
+
+        await expect(runCases({ ...args, agents: [ 'copilot' ], repeats: 1 }, dependencies({ startAgent: refused }))).rejects.toThrow(
+            "aaaa0001 (copilot on greet-a-visitor, with skills: its tests couldn't reach the local API server: Error: connect EPERM 127.0.0.1:4170 - Local (0.0.0.0:0))",
         );
     });
 
@@ -994,7 +1011,7 @@ describe('the run command', { timeout: 30_000 }, () => {
         await runCases(args, dependencies({ host, locate: command => `/no-such-home/user/.local/bin/${ command }` }));
 
         expect(started.map(({ command }) => command)).toEqual([ 'copilot', 'copilot', 'kiro-cli', 'kiro-cli' ].map(command => `/no-such-home/user/.local/bin/${ command }`));
-        expect(started.map(({ env }) => env.PATH)).toEqual(started.map(({ env }) => `${ join(env.HOME!, '.local', 'bin') }:/usr/bin:/bin`));
+        expect(started.map(({ env }) => env.PATH)).toEqual(started.map(({ env }) => `${ join(dirname(env.HOME!), 'bin') }:/usr/bin:/bin`));
     });
 
     it("lets Kiro's and Copilot's sandboxed commands read the tools it finds, and gives every agent a PATH of only the run's own commands, the system's directories and the tools'", async () => {
@@ -1002,12 +1019,12 @@ describe('the run command', { timeout: 30_000 }, () => {
 
         await runCases(args, dependencies({ host }));
 
-        expect(started.map(({ env }) => env.PATH)).toEqual(started.map(({ env }) => `${ join(env.HOME!, '.local', 'bin') }:/no-such-home/user/.nvm/versions/node/v24.11.0/bin:/usr/bin:/bin`));
+        expect(started.map(({ env }) => env.PATH)).toEqual(started.map(({ env }) => `${ join(dirname(env.HOME!), 'bin') }:/no-such-home/user/.nvm/versions/node/v24.11.0/bin:/usr/bin:/bin`));
         expect(started.map(({ env }) => env.TMPDIR)).toEqual([ 'aaaa0001', 'aaaa0002', 'aaaa0003', 'aaaa0004' ].map(id => join(root, 'tmp', id)));
         const kiroHome = started.find(({ command }) => command === 'kiro-cli')!.env.KIRO_HOME!;
-        expect(readFileSync(join(kiroHome, 'settings', 'permissions.yaml'), 'utf8')).toContain('match: ["/no-such-home/user/.nvm/versions/node/v24.11.0/**"]');
+        expect(readFileSync(join(kiroHome, 'settings', 'permissions.yaml'), 'utf8')).toContain('match: ["/no-such-home/user/.nvm/versions/node/v24.11.0/**", ');
         const copilotHome = started.find(({ command }) => command === 'copilot')!.env.COPILOT_HOME!;
-        expect(JSON.parse(readFileSync(join(copilotHome, 'settings.json'), 'utf8')).sandbox.userPolicy.filesystem.readonlyPaths).toEqual([ '/no-such-home/user/.nvm/versions/node/v24.11.0' ]);
+        expect(JSON.parse(readFileSync(join(copilotHome, 'settings.json'), 'utf8')).sandbox.userPolicy.filesystem.readonlyPaths[0]).toBe('/no-such-home/user/.nvm/versions/node/v24.11.0');
     });
 
     it("prepares the project once, from the template at the projects' commit, with its lockfile in the results", async () => {

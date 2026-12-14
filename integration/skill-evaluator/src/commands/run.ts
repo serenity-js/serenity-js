@@ -440,7 +440,7 @@ const said = (denials: readonly SandboxDenial[]) => `${ denials.slice(0, SAID_DE
  * Why a run couldn't run the project's tests, which its results wouldn't show: it ran them, or tried to, but none of
  * them made any of the `requests` of the local API server a case that names an API expects of them, and none of its
  * test calls printed mocha's or Serenity/JS's results, as evidence its tests ran, so its environment kept them from
- * running, or from reaching the server; its sandbox blocked the local API server, as its tests said; or its sandbox
+ * running, or from reaching the server; its tests couldn't reach the local API server, as they said; or its sandbox
  * refused its tests or type check, such as a read of node's installation. A run whose agent didn't run the tests isn't
  * one: it's the agent's choice. Nor is one whose tests ran, but called no API, as a run of one scenario that calls none
  * does, nor one whose agent sent its tests to another host, which the sandbox blocked, as it should. `requests` is
@@ -449,10 +449,10 @@ const said = (denials: readonly SandboxDenial[]) => `${ denials.slice(0, SAID_DE
 function untestedBecause(performed: PerformedRun, requests: number | undefined): string[] {
     const checks = performed.sandboxDenials.filter(denial => denial.keepsChecksFromRunning());
     return [
-        ...requests === 0 && performed.testCommands.length > 0 && ! performed.testsRan && performed.testsSentTo.length === 0 && ! performed.localServerBlocked
+        ...requests === 0 && performed.testCommands.length > 0 && ! performed.testsRan && performed.testsSentTo.length === 0 && performed.localServerUnreachable === undefined
             ? [ "it ran, or tried to run, the project's tests, and they made no request of the local API server, nor printed any results" ]
             : [],
-        ...performed.localServerBlocked ? [ "its sandbox blocked the tests' requests of the local API server" ] : [],
+        ...performed.localServerUnreachable === undefined ? [] : [ `its tests couldn't reach the local API server: ${ performed.localServerUnreachable }` ],
         ...checks.length === 0 ? [] : [ `its sandbox refused the project's tests or type check: ${ said(checks) }` ],
     ];
 }

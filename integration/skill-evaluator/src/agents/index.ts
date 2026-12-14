@@ -1,7 +1,7 @@
 // The agents the evaluation runs, in the order compare.md shows their runs. A third agent is a module of its own, like
 // kiro.ts, and two lines here: its id in AGENTS, and its adapter in ADAPTERS.
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type { ToolDirectories } from '../agent-tools.ts';
 import { run, type RunOptions } from '../child-processes.ts';
@@ -46,7 +46,9 @@ export type AgentHomes = { HOME: string, TMPDIR: string, TMPPREFIX: string, npm_
  * into Library/Caches/copilot. Its TMPDIR is `temporary`, emptied too, which is to be short, since a socket's path
  * can't be longer than 104 bytes on macOS. Both agents' settings let its shell commands read `tools`, which their
  * sandboxes would close, and write in its HOME, its TMPDIR and npm's cache, as they're spelled and as they resolve.
- * Its HOME has a mktemp that makes its files in its TMPDIR, in `commandsIn` it, which is first on its agent's PATH.
+ * Next to its HOME, in `commandsIn(HOME)`, first on its agent's PATH, is a mktemp that makes its files in its TMPDIR,
+ * which both agents' settings let its shell commands read, but not write, so that nothing they do can replace a command
+ * the agent's CLI runs by its name.
  */
 export function prepareAgentHomes(directory: string, npmCache: string, tools: ToolDirectories, temporary: string): AgentHomes {
     rmSync(directory, { recursive: true, force: true });
@@ -55,37 +57,48 @@ export function prepareAgentHomes(directory: string, npmCache: string, tools: To
     mkdirSync(homes.HOME, { recursive: true });
     mkdirSync(homes.TMPDIR, { recursive: true });
     mkdirSync(homes.npm_config_cache, { recursive: true });
-    mkdirSync(commandsIn(homes.HOME), { recursive: true });
-    writeFileSync(join(commandsIn(homes.HOME), 'mktemp'), MKTEMP, { mode: 0o755 });
+    const commands = commandsIn(homes.HOME);
+    rmSync(commands, { recursive: true, force: true });
+    mkdirSync(commands, { recursive: true });
+    writeFileSync(join(commands, 'mktemp'), MKTEMP, { mode: 0o755 });
     // where the run's shell commands write, but its working copy: its own HOME and TMPDIR, so that /tmp stays closed,
     // and npm's cache. The sandboxes may match a path as it resolves, such as /var/folders as /private/var/folders
     const given = [ homes.HOME, homes.TMPDIR, homes.npm_config_cache ];
     const writable = [ ...new Set([ ...given, ...given.map(path => realpathSync(path)) ]) ];
+    const readable = [ ...tools.directories, ...new Set([ commands, realpathSync(commands) ]) ];
     for (const agent of AGENTS) {
         const adapter = adapterOf(agent);
         mkdirSync(homes[adapter.homeVariable], { recursive: true });
-        adapter.prepareHome(homes[adapter.homeVariable], tools, writable);
+        adapter.prepareHome(homes[adapter.homeVariable], readable, writable);
     }
     return homes;
 }
 
-/** Where in a run's HOME its own commands are, which are first on its agent's PATH */
-const COMMANDS = join('.local', 'bin');
-
-/** The directory of a run's own commands, in its HOME, `home` */
-export const commandsIn = (home: string) => join(home, COMMANDS);
+/** The directory of a run's own commands, such as its mktemp, next to its HOME, `home`, first on its agent's PATH */
+export const commandsIn = (home: string) => join(dirname(home), 'bin');
 
 /**
  * A mktemp that makes its files in TMPDIR, as GNU's does, where macOS's makes them in the user's temporary directory,
  * as confstr's _CS_DARWIN_USER_TEMP_DIR names it, whatever TMPDIR says, which the agents' sandboxes refuse, since it
  * holds the default --work and every run's TMPDIR. It passes the system's mktemp -p "$TMPDIR" when it's given no
  * template and no -p of its own, and its arguments as they are otherwise, or when they're options it doesn't know, so a
- * relative template is still made in the working directory.
+ * relative template is still made in the working directory. It reads --directory, --quiet and --dry-run as -d, -q and
+ * -u. Given -t with a template too, the -t file is made where the system's mktemp makes it, since -p would move the
+ * template.
  */
 const MKTEMP = `#!/bin/sh
 # made by the skill evaluator: makes mktemp's files in TMPDIR, as GNU's mktemp does, rather than in the user's
 # temporary directory, which macOS's mktemp uses whatever TMPDIR says
 if [ -n "$TMPDIR" ]; then
+    for argument do
+        shift
+        case $argument in
+            --directory) set -- "$@" -d ;;
+            --quiet) set -- "$@" -q ;;
+            --dry-run) set -- "$@" -u ;;
+            *) set -- "$@" "$argument" ;;
+        esac
+    done
     while getopts ':dp:qt:u' option; do
         case $option in
             p|:|\\?) exec /usr/bin/mktemp "$@" ;;

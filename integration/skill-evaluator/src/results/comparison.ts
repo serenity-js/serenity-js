@@ -44,7 +44,7 @@ export class ComparisonVerdict {
      */
     static of(pairs: number, compared: { correct: Compared, conventions: Compared, loading: Share | undefined }, thresholds: VerdictThresholds, drifted: readonly string[] = []): ComparisonVerdict {
         if (pairs < thresholds.minPairs) {
-            return new ComparisonVerdict('too small to decide', pairs, [], [ `${ pairs } ${ pairs === 1 ? 'pair' : 'pairs' } of runs, fewer than the ${ thresholds.minPairs } it needs` ]);
+            return new ComparisonVerdict('too small to decide', pairs, [], [ `${ pairs } ${ pairs === 1 ? 'pair' : 'pairs' } of runs, fewer than the ${ thresholds.minPairs } it needs`, ...drifted ]);
         }
         const { correct, conventions, loading } = compared;
         const failed: string[] = [];
@@ -127,6 +127,9 @@ interface Drifted {
     readonly withoutSkills: string;
 }
 
+/** What drifted, as the comparison's drift says it */
+const driftShown = ({ what, withSkills, withoutSkills }: Drifted) => `${ what }: ${ withSkills } with skills, ${ withoutSkills } without`;
+
 /** How a verdict says what drifted, for `whose`, such as "its" or "copilot's" */
 const driftSaid = (whose: string, { what, withSkills, withoutSkills }: Drifted) => `${ whose } ${ what } differ between the conditions: ${ withSkills } with skills, ${ withoutSkills } without`;
 
@@ -188,7 +191,7 @@ export class Comparison {
                 return inWith === inWithout ? [] : [ { what, withSkills: inWith, withoutSkills: inWithout } ];
             });
             driftedBy.set(agent, drifted);
-            const drift = drifted.map(({ what, withSkills: inWith, withoutSkills: inWithout }) => `${ what }: ${ inWith } with skills, ${ inWithout } without`);
+            const drift = drifted.map(driftShown);
             const shares = {
                 correct: compared(withStats.correct, withoutStats.correct),
                 conventions: compared(withStats.conventions, withoutStats.conventions),

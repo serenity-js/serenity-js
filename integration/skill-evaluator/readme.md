@@ -199,28 +199,31 @@ yours from `~/.npmrc`.
 
 Each run gets a copy of the project, with its links and modes as they are, with its case's project laid over it, as
 `check-references` lays it, in `<work>/runs/<id>/`, and homes of its own, in `<work>/homes/<id>/`, with a `TMPDIR` of its own,
-`skill-evaluator-<id>` in the system's temporary directory, whose path is short enough for a socket's, which macOS limits
-to 104 bytes, and which is removed once the agent is done. macOS's `mktemp` makes its files in the user's temporary
-directory, as `confstr`'s `_CS_DARWIN_USER_TEMP_DIR` names it, whatever `TMPDIR` says, which the agents' sandboxes
-refuse, as they should, since it holds the default `<work>` and every run's `TMPDIR`; so the run's `HOME` has a `mktemp`
-of its own, in `.local/bin`, first on the agent's `PATH`, which runs the system's with `-p "$TMPDIR"` when it's given
-no template and no `-p`, and as it is otherwise, so a relative template is still made in the working directory. Its
-`TMPPREFIX` is `<TMPDIR>/zsh`: zsh names the files of its
-here-documents and `=(…)` process substitutions with the prefix `TMPPREFIX`, `/tmp/zsh` unless it's set, so they're
-`<TMPDIR>/zsh…`, in a directory that's there. bash, sh, dash and ksh don't need either for a here-document, and tcsh
-writes its in `TMPDIR`. The copy is committed twice: in a repository of its own, in it, as a user's project has, which
-the agent may use as it likes, and in the harness's, outside it, in `<work>/repositories/`. An agent's sandbox may let
-it write there, as Copilot's defaults may, and as Kiro's did while each run's `TMPDIR` was the system's, which holds the
-default `<work>`, so the harness refuses the run's diff when the agent left a repository of its own in the working
-copy, which would hide its files, and refuses to start a run whose working copy has a `.git` already. The agent starts there with the case's prompt, the model `config.json` pins, and the
-environment the checks get too: the project's `directories`, each in the working copy. When it's done, or its time is
-up, the run saves the agent's stream and log, and `diff.patch`: what changed since the harness's commit, what the agent
-committed itself included, and none of what the harness installed or the project's code and tests write, with a file
-the agent moved as one it deleted and one it added, as the rules' examples are diffed. The harness's git reads none of
-the agent's `.git`, `.gitignore` or `.gitattributes`. What the pattern rules score is read from the harness's
-repository then, before any of the checks runs the agent's code. When the agent exits, whatever it left in its
-process group is stopped. A run that can't be run, such as an agent that won't start, doesn't stop the others; `run`
-names the runs that couldn't be run once it has tried them all.
+`skill-evaluator-<id>` in the system's temporary directory, whose path is short enough for a socket's, which macOS
+limits to 104 bytes, and which is removed once the agent is done. macOS's `mktemp` makes its files in the user's
+temporary directory, as `confstr`'s `_CS_DARWIN_USER_TEMP_DIR` names it, whatever `TMPDIR` says, which the agents'
+sandboxes refuse, as they should, since it holds the default `<work>` and every run's `TMPDIR`; so the run has a
+`mktemp` of its own, in `<work>/homes/<id>/bin`, next to its `HOME`, first on the agent's `PATH`, which both agents'
+settings let its shell commands read, but not write, so nothing they do can replace a command the agent's CLI runs by
+its name. It runs the system's with `-p "$TMPDIR"` when it's given no template and no `-p`, reading `--directory`,
+`--quiet` and `--dry-run` as `-d`, `-q` and `-u`, and as it is otherwise, so a relative template is still made in the
+working directory. Given `-t` with a template too, the `-t` file goes where the system's `mktemp` puts it. Its
+`TMPPREFIX` is `<TMPDIR>/zsh`: zsh names the files of its here-documents and `=(…)` process substitutions with the
+prefix `TMPPREFIX`, `/tmp/zsh` unless it's set, so they're `<TMPDIR>/zsh…`, in a directory that's there. bash, sh, dash
+and ksh don't need either for a here-document, and tcsh writes its in `TMPDIR`. The copy is committed twice: in a
+repository of its own, in it, as a user's project has, which the agent may use as it likes, and in the harness's,
+outside it, in `<work>/repositories/`. An agent's sandbox may let it write there, as Copilot's defaults may, and as
+Kiro's did while each run's `TMPDIR` was the system's, which holds the default `<work>`, so the harness refuses the
+run's diff when the agent left a repository of its own in the working copy, which would hide its files, and refuses to start a run whose working copy has a `.git` already. The agent
+starts there with the case's prompt, the model `config.json` pins, and the environment the checks get too: the project's
+`directories`, each in the working copy. When it's done, or its time is up, the run saves the agent's stream and log,
+and `diff.patch`: what changed since the harness's commit, what the agent committed itself included, and none of what
+the harness installed or the project's code and tests write, with a file the agent moved as one it deleted and one it
+added, as the rules' examples are diffed. The harness's git reads none of the agent's `.git`, `.gitignore` or
+`.gitattributes`. What the pattern rules score is read from the harness's repository then, before any of the checks runs
+the agent's code. When the agent exits, whatever it left in its process group is stopped. A run that can't be run, such
+as an agent that won't start, doesn't stop the others; `run` names the runs that couldn't be run once it has tried them
+all.
 
 The agents' shell commands need the tools the project's scripts run, such as `node` for `npm test` and `tsc`, which are
 often in your home directory, as nvm installs them. `run` finds `node`, `npm` and `npx` on your `PATH`, and takes the
@@ -234,11 +237,10 @@ sandbox lets them read the directories on your `PATH`, by default, but not where
 `bin/npm` to `lib/node_modules/npm`, so the run's Copilot settings name the same directories, as
 `sandbox.userPolicy.filesystem.readonlyPaths`. The tool directories never include `/`, nor your home directory itself,
 or a directory it's in, as `HOME` names it or as your account has it, nor a directory that resolves to one of them
-through links. Each agent gets its run's own commands, in its `HOME`, then only the directories of your `PATH` its
-sandbox lets it read: the system's,
-`/usr/local/bin`, `/usr/local/sbin`, `/System/Cryptexes/App/usr/bin`, `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, and
-the tools', as they resolve, where your `PATH` reaches them through a link, as fnm's does. Node.js gives up looking a
-command up, with `spawn EPERM`, at an entry the sandbox refuses, such as sdkman's
+through links. Each agent gets its run's own commands, then only the directories of your `PATH` its sandbox lets it
+read: the system's, `/usr/local/bin`, `/usr/local/sbin`, `/System/Cryptexes/App/usr/bin`, `/usr/bin`, `/bin`,
+`/usr/sbin` and `/sbin`, and the tools', as they resolve, where your `PATH` reaches them through a link, as fnm's does.
+Node.js gives up looking a command up, with `spawn EPERM`, at an entry the sandbox refuses, such as sdkman's
 `~/.sdkman/candidates/java/current/bin`, whose `current` is a link, and zsh says a command it can't find is `operation
 not permitted`, rather than `command not found`, when one is closed, as `/pkg/env/global/bin`, which macOS's
 `/etc/paths.d` may name, is. The agents themselves are started from where your `PATH` has them.
@@ -246,42 +248,44 @@ not permitted`, rather than `command not found`, when one is closed, as `/pkg/en
 A run that couldn't run the project's tests is still saved, but `run` names it once it has tried them all, and fails, as
 it does for a run that couldn't be run: a run whose case names an API, which ran, or tried to run, the project's tests,
 but whose tests made no request of the local API server, and printed no results, most likely because they couldn't
-start, or reach it; a run whose tests said the agent's sandbox blocked the local API server, as `Blocked by Kiro sandbox
-network policy: 127.0.0.1`; and a run whose agent's sandbox refused the
-project's tests or type check, in a shell call that runs them: a package manager's `test` script, or another whose name
-says it tests or type checks, such as `test:unit` or `typecheck`, or `tsc` or `mocha`, as themselves, or run by `npx`,
-`cross-env`, `node`, a shell's `-c` or a package manager. A refusal in such a call is taken for the tests', unless
-another command in the call names the path that was refused, such as a mock server the agent wrote to `/tmp` before
-running the tests, and none of the tests' commands mentions it, or a directory it's in, in their words or the variables
-they're given. A command names a path wherever the path starts a word, as in a redirection, in code it's given to run,
-or in an option's value, and a command that makes what it names, such as `mkdir` or `cp`, names what's in it too. A
-command that only says where, or with what, the others work, such as `cd` or `export`, names nothing, and a refusal in
-the directory the call last moves to before the tests run is the tests'. A refusal in a call whose command the stream
-doesn't give is taken for the tests' too. Any other refusal, such as of a mock server the agent wrote to `/tmp`, is
-named once they've all been tried, and doesn't fail `run`. Every refusal is saved, with its command, in the run's
-`shell.json`, for its scoring. A refusal is a line of a shell command's output that says so, or a command the agent's
-stream marks as refused: a process that couldn't be started for want of permission, as Node.js says it, such as `Error:
-spawn EPERM`, a line that says an operation wasn't permitted, whatever the order of the reason and what was refused,
-such as `npm error Cannot read package config …: operation not permitted`, `zsh:1: operation not permitted:
-/tmp/mock.js` and `zsh:1: can't create temp file for here document: operation not permitted`, with a path or without,
-but not one whose paths are all in the working copy, nor zsh's `nice(5) failed: operation not permitted`, which it says
-of a background job it starts all the same, nor a `kill`, `renice` or `ulimit` of what the sandbox doesn't let a command
-change, such as the harness's own server. A refusal that says no path was refused, as the shell, node, npm, git and
-python say one, is the tests' only when it stops the shell call it's in, as a here-document's or a process
-substitution's does, or a process that couldn't be started; any other, such as of a relative path, or a test's title
-that names a route, is only named, and a command Copilot's telemetry says its sandbox denied, as its
-`shell_error_category` of `sandbox_denied`, which `run` names by the last line the command printed, whatever it says, or
-else by the command, unless every line it printed that says an operation wasn't permitted names only paths in the
-working copy.
+start, or reach it; a run whose tests said they couldn't reach the local API server, though they printed results, as the
+sandbox's block of it, `Blocked by Kiro sandbox network policy: 127.0.0.1`, or a connection to its port that failed,
+`Error: connect EPERM 127.0.0.1:4170`, with `ECONNREFUSED`, `ECONNRESET`, `EPERM`, `EACCES`, `ETIMEDOUT`, `EHOSTUNREACH`
+or `ENETUNREACH`, say; and a run whose agent's sandbox refused the project's tests or type check, in a shell call that
+runs them: a package manager's `test` script, or another whose name says it tests or type checks, such as `test:unit` or
+`typecheck`, or `tsc` or `mocha`, as themselves, or run by `npx`, `cross-env`, `node`, a shell's `-c` or a package
+manager. A refusal in such a call is taken for the tests', unless another command in the call names the path that was
+refused, such as a mock server the agent wrote to `/tmp` before running the tests, and none of the tests' commands
+mentions it, or a directory it's in, in their words or the variables they're given. A command names a path wherever the
+path starts a word, as in a redirection, in code it's given to run, or in an option's value, and a command that makes
+what it names, such as `mkdir` or `cp`, names what's in it too. A command that only says where, or with what, the others
+work, such as `cd` or `export`, names nothing, and a refusal in the directory the call last moves to before the tests
+run is the tests'. A refusal in a call whose command the stream doesn't give is taken for the tests' too. Any other
+refusal, such as of a mock server the agent wrote to `/tmp`, is named once they've all been tried, and doesn't fail
+`run`. Every refusal is saved, with its command, in the run's `shell.json`, for its scoring. A refusal is a line of a
+shell command's output that says so, or a command the agent's stream marks as refused: a process that couldn't be
+started for want of permission, as Node.js says it, such as `Error: spawn EPERM`, a line that says an operation wasn't
+permitted, whatever the order of the reason and what was refused, such as `npm error Cannot read package config …:
+operation not permitted`, `zsh:1: operation not permitted: /tmp/mock.js` and `zsh:1: can't create temp file for here
+document: operation not permitted`, with a path or without, but not one whose paths are all in the working copy, nor
+zsh's `nice(5) failed: operation not permitted`, which it says of a background job it starts all the same, nor a `kill`,
+`renice` or `ulimit` of what the sandbox doesn't let a command change, such as the harness's own server. A refusal that
+says no path was refused, as the shell, node, npm, git and python say one, is the tests' only when it stops the shell
+call it's in, as a here-document's or a process substitution's does, or a process that couldn't be started; any other,
+such as of a relative path, or a test's title that names a route, is only named, and a command Copilot's telemetry says
+its sandbox denied, as its `shell_error_category` of `sandbox_denied`, which `run` names by the last line the command
+printed, whatever it says, or else by the command, unless every line it printed that says an operation wasn't permitted
+names only paths in the working copy.
 
 The results of tests that ran are what mocha and Serenity/JS print of them, in the output of a shell call that runs the
 tests: mocha's counts, such as `2 passing (44ms)` or `1 failing`, its mark of a test that passed, `✔`, Serenity/JS's
 outcome of a scenario or an activity, such as `✓ Execution successful (554ms)`, and the line of its execution summary
-for a category, such as `Calculation jobs: 1 failed, 1 total (27ms)`. A run whose tests printed results, but made no
-request of the local API server, though its case names an API, ran tests that don't call it, such as
-`npm test -- --grep "Calculation jobs"`, for a scenario that calls none, which is the agent's choice, not its
-environment's doing. `run` names it once it has tried them all, and doesn't fail, and the run's `shell.json` says the
-tests ran, as `testsRan`, and how many requests the agent's commands made of the local API server, as `apiRequests`.
+for a category, such as `Calculation jobs: 1 failed, 1 total (27ms)`. Mocha's `0 passing`, after a `--grep` that matched
+nothing, counts too: the runner ran, though no test did, as the agent chose. A run whose tests printed results, but made
+no request of the local API server, though its case names an API, ran tests that don't call it, such as `npm test --
+--grep "Calculation jobs"`, for a scenario that calls none, which is the agent's choice, not its environment's doing.
+`run` names it once it has tried them all, and doesn't fail, and the run's `shell.json` says the tests ran, as
+`testsRan`, and how many requests the agent's commands made of the local API server, as `apiRequests`.
 
 A run whose agent didn't run the project's tests, as the commands its shell calls ran say, such as one that only type
 checked and linted, isn't its environment's doing: it's the agent's choice, which its results are scored by. `run` names

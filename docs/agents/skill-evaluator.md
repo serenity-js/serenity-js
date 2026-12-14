@@ -51,12 +51,13 @@ ways it has gone wrong, each with what keeps it from going wrong again.
 
 - **An evaluation needs positive evidence that what it measures happened**, not only exit codes and the absence of
   errors. A run whose tests never ran exits 0 and prints no error, as does one whose tests couldn't reach the local API
-  server, or whose sandbox refused the command that runs them. So `run` looks in each run's stream for a shell call
-  that ran the project's tests, and for their results in its output, counts the requests the local API server got
-  during the run, for a case that names an API, and names the commands each agent's sandbox refused. It fails when the
-  environment kept the tests from running: they made no request and printed no results, or the sandbox refused them,
-  or blocked the local API server. It reports a run whose agent didn't run them, or ran only tests that call no API,
-  rather than scoring either as if it had worked, or blaming its environment
+  server, or whose sandbox refused the command that runs them. So `run` looks in each run's stream for a shell call that
+  ran the project's tests, and for their results in its output, counts the requests the local API server got during the
+  run, for a case that names an API, and names the commands each agent's sandbox refused. It fails when the environment
+  kept the tests from running: they made no request and printed no results, or the sandbox refused them, or they said
+  they couldn't reach the local API server, as a block of it, or a failed connection to its port. It reports a run whose
+  agent didn't run them, or ran only tests that call no API, rather than scoring either as if it had worked, or blaming
+  its environment
 - **git runs with explicit settings on content the harness doesn't own**, so that only its arguments decide what it
   does: not a `.git` in the content or around it, nor the configuration or `GIT_*` variables of whoever runs the
   harness. That means no user or system configuration, no `GIT_*` variables, no hooks or fsmonitor, no attributes,
@@ -81,8 +82,10 @@ ways it has gone wrong, each with what keeps it from going wrong again.
   commands, the system's directories and the tools': Node.js stops looking a command up at the first entry a sandbox
   refuses, with EPERM, so a command installed further along isn't found, and zsh says a command it can't find there is
   "operation not permitted". zsh's here-documents use `TMPPREFIX` rather than `TMPDIR`, and macOS's `mktemp` the user's
-  temporary directory, whatever `TMPDIR` says, so each run's `HOME` has a `mktemp` that passes it `-p "$TMPDIR"`, first
-  on the agent's `PATH`. Each agent's adapter, in `agents/`, writes its settings, and `agent-tools.ts` finds the tools
+  temporary directory, whatever `TMPDIR` says, so each run has a `mktemp` that passes it `-p "$TMPDIR"`, first on the
+  agent's `PATH`, next to its `HOME`, which the sandboxes let it read, but not write: a directory on the `PATH` that the
+  agent's commands can write would let them replace a command the agent's CLI runs by its name. Each agent's adapter, in
+  `agents/`, writes its settings, and `agent-tools.ts` finds the tools
 
 ## How the code is designed
 

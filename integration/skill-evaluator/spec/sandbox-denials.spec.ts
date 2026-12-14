@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { hostsBlockedIn, runsTheTests, SandboxDenial } from '../src/sandbox-denials.ts';
+import { hostsBlockedIn, localServerUnreachableIn, runsTheTests, SandboxDenial } from '../src/sandbox-denials.ts';
 
 describe('a refusal of the sandbox', () => {
 
@@ -205,5 +205,27 @@ describe('the hosts a sandbox blocked', () => {
 
     it('are none of a run whose tests reached only the local API server', () => {
         expect(hostsBlockedIn([ '  ✔ supports calculating a single expression', '  2 passing' ])).toEqual([]);
+    });
+});
+
+describe("a test call's failure to reach the local API server", () => {
+
+    it.each([
+        [ 'Blocked by Kiro sandbox network policy: 127.0.0.1' ],
+        [ 'Error: connect EPERM 127.0.0.1:4170 - Local (0.0.0.0:0)' ],
+        [ 'Error: connect ECONNREFUSED 127.0.0.1:4170' ],
+        [ 'FetchError: request to http://localhost:4170/v4/ failed, reason: connect ETIMEDOUT' ],
+        [ 'Error: connect EACCES ::1:4170' ],
+    ])('is what node, or a sandbox, says of it: %s', line => {
+        expect(localServerUnreachableIn([ '1 failing', line ], 4170)).toBe(line);
+    });
+
+    it.each([
+        [ 'Error: connect ECONNREFUSED 127.0.0.1:5432', 'another port' ],
+        [ 'Error: getaddrinfo ENOTFOUND api.mathjs.org', 'another host' ],
+        [ 'Blocked by Kiro sandbox network policy: api.mathjs.org', "another host, which the sandbox blocked, as it's to" ],
+        [ '✓ Apisitt sends a request to http://127.0.0.1:4170/v4/ (2ms)', 'a request that reached it' ],
+    ])("isn't what's said of %s: %s", line => {
+        expect(localServerUnreachableIn([ line ], 4170)).toBeUndefined();
     });
 });
