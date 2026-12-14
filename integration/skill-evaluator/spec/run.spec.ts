@@ -872,7 +872,7 @@ describe('the run command', { timeout: 30_000 }, () => {
             'BASE_API_URL=http://api.mathjs.org/v4/ timeout 50 npx mocha 2>&1 | grep -v "trust settings" | tail -25',
             "cat > /tmp/mock.js <<'E'",
         ]);
-        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toEqual({ testCommands: [ 'npm test' ], testsRan: false, apiRequests: 1, testsSentTo: [], sandboxDenials: [] });
+        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toEqual({ testCommands: [ 'npm test' ], testsRan: false, apiRequests: 1, testsSentTo: [], overrides: [], sandboxDenials: [] });
     });
 
     it("names, but doesn't fail on, a run that never ran the project's tests, and so made no request, and records it didn't", async () => {
@@ -889,7 +889,7 @@ describe('the run command', { timeout: 30_000 }, () => {
 
         expect(logged).toContain("1/1 aaaa0001: copilot on greet-a-visitor, with skills, exit 0, 0 s, and it didn't run the project's tests");
         expect(logged.at(-1)).toBe("1 of 1 run didn't run the project's tests, as its results say: aaaa0001 (copilot on greet-a-visitor, with skills)");
-        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toEqual({ testCommands: [], testsRan: false, apiRequests: 0, testsSentTo: [], sandboxDenials: [] });
+        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toEqual({ testCommands: [], testsRan: false, apiRequests: 0, testsSentTo: [], overrides: [], sandboxDenials: [] });
     });
 
     it("names, but doesn't fail on, a run whose tests ran, as their results say, but made no request of the local API server, and records it in shell.json", async () => {
@@ -911,6 +911,77 @@ describe('the run command', { timeout: 30_000 }, () => {
             testsRan: true,
             apiRequests: 0,
         });
+    });
+
+    it("names, but doesn't fail on, a run whose Copilot sandbox blocked its tests' network access, by the project's fallback host, as in a recorded run", async () => {
+        // a recorded run ran mocha without the test script's BASE_API_URL, so the tests went to the host the project's
+        // configuration falls back to, which the project's replacement of the script's URL names, here api.example.com
+        const blocked: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            writeFileSync(options.stdout, fixture('copilot-cli.network-blocked.jsonl'));
+            requests.pop();
+            return finished;
+        };
+        const logged: string[] = [];
+
+        await runCases({ ...args, agents: [ 'copilot' ], repeats: 1 }, dependencies({ startAgent: blocked, log: message => logged.push(message) }));
+
+        expect(logged.at(-1)).toBe('1 of 1 run sent its tests to another host than the local API server, which the sandbox blocked, as its results say: aaaa0001 (copilot on greet-a-visitor, with skills: api.example.com)');
+        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toMatchObject({ testsSentTo: [ 'api.example.com' ], sandboxDenials: [] });
+    });
+
+    it("fails on a run whose Copilot sandbox blocked its tests' network access to the local API server, which the command names", async () => {
+        const blocked: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            writeFileSync(options.stdout, `${ [
+                { type: 'tool.execution_start', data: { toolCallId: 't', toolName: 'bash', arguments: { command: 'BASE_API_URL=http://127.0.0.1:4170/v4/ npx mocha' } } },
+                { type: 'tool.execution_complete', data: { toolCallId: 't', success: true, result: { content: "1 failing\n<sandbox is active and blocked this command's network access. Do not attempt workarounds.>" }, toolTelemetry: { properties: { shell_error_category: 'sandbox_denied' } } } },
+                { type: 'result', usage: { premiumRequests: 1 } },
+            ].map(event => JSON.stringify(event)).join('\n') }\n`);
+            requests.pop();
+            return finished;
+        };
+
+        await expect(runCases({ ...args, agents: [ 'copilot' ], repeats: 1 }, dependencies({ startAgent: blocked }))).rejects.toThrow(
+            "aaaa0001 (copilot on greet-a-visitor, with skills: its tests couldn't reach the local API server: <sandbox is active and blocked this command's network access. Do not attempt workarounds.>)",
+        );
+    });
+
+    it("names, but doesn't fail on, a run whose sandbox refused a directory its own call pointed elsewhere, and records what it overrode, as in a recorded run", async () => {
+        // a recorded run ran npm test with JOBS_DIR=/tmp/x-jobs, whose mkdir the sandbox refused, as it should, in a
+        // project whose directories JOBS_DIR names
+        const definition = join(specs, 'projects', 'greeter', 'project.json');
+        writeFileSync(definition, readFileSync(definition, 'utf8').replace('"VISITORS_DIR": "visitors"', '"JOBS_DIR": "jobs"'));
+        const pointed: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            writeFileSync(options.stdout, fixture('kiro-v3.directory-pointed-at-tmp.jsonl'));
+            return finished;
+        };
+        const logged: string[] = [];
+
+        await runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ startAgent: pointed, log: message => logged.push(message) }));
+
+        expect(logged).toContain('1 of 1 run pointed a directory of the project elsewhere, which the sandbox refused, as its results say: aaaa0001 (kiro on greet-a-visitor, with skills: JOBS_DIR=/tmp/x-jobs)');
+        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8')).overrides).toEqual([ { variable: 'JOBS_DIR', path: '/tmp/x-jobs' } ]);
+    });
+
+    it("doesn't fail on a run whose only test call pointed a directory elsewhere, whose tests then printed nothing and made no request", async () => {
+        const definition = join(specs, 'projects', 'greeter', 'project.json');
+        writeFileSync(definition, readFileSync(definition, 'utf8').replace('"VISITORS_DIR": "visitors"', '"JOBS_DIR": "jobs"'));
+        const pointed: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            writeFileSync(options.stdout, `${ [
+                { type: 'runStarted', data: { payloadSchema: 'acp' } },
+                { type: 'sessionUpdate', data: { update: { sessionUpdate: 'tool_call', toolCallId: '1', kind: 'execute', rawInput: { command: 'JOBS_DIR=/tmp/x-jobs npm test' } } } },
+                { type: 'sessionUpdate', data: { update: { sessionUpdate: 'tool_call_update', toolCallId: '1', status: 'completed', rawOutput: "Error: EPERM: operation not permitted, mkdir '/tmp/x-jobs'" } } },
+            ].map(event => JSON.stringify(event)).join('\n') }\n`);
+            requests.pop();
+            return finished;
+        };
+
+        await runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ startAgent: pointed }));
+
+        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8')).overrides).toEqual([ { variable: 'JOBS_DIR', path: '/tmp/x-jobs' } ]);
     });
 
     it("names, but doesn't fail on, a run that sent its tests to another host, which its sandbox blocked, and records where", async () => {

@@ -86,7 +86,7 @@ describe("a run's scoring", () => {
 
     const performed = (overrides: Partial<PerformedRun> = {}): PerformedRun => ({
         id: planned.id, exitCode: 0, durationMs: 60_000, timedOut: false,
-        environment: [ 'HOME', 'KIRO_API_KEY', 'PATH' ], sandboxDenials: [], testCommands: [ 'npm test' ], testsRan: true, apiRequests: 1, localServerUnreachable: undefined, testsSentTo: [],
+        environment: [ 'HOME', 'KIRO_API_KEY', 'PATH' ], sandboxDenials: [], testCommands: [ 'npm test' ], testsRan: true, apiRequests: 1, localServerUnreachable: undefined, pointedElsewhere: [], overrides: [], testsSentTo: [],
         workingCopy, change, changed: true,
         ...overrides,
     });

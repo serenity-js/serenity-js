@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { hostsBlockedIn, localServerUnreachableIn, runsTheTests, SandboxDenial } from '../src/sandbox-denials.ts';
+import { hostsBlockedBy, hostsBlockedIn, localServerUnreachableIn, overridesBehind, runsTheTests, SandboxDenial } from '../src/sandbox-denials.ts';
 
 describe('a refusal of the sandbox', () => {
 
@@ -233,5 +233,147 @@ describe("a test call's failure to reach the local API server", () => {
         [ '✓ Apisitt sends a request to http://127.0.0.1:4170/v4/ (2ms)', 'a request that reached it' ],
     ])("isn't what's said of %s: %s", line => {
         expect(localServerUnreachableIn([ line ], 4170)).toBeUndefined();
+    });
+});
+
+describe('the hosts a sandbox blocked a test call from reaching', () => {
+
+    const copilot = "<sandbox is active and blocked this command's network access. Do not attempt workarounds.>";
+    // as a project's replacements name the hosts the tests reach when the local API server's URL isn't given
+    const fallbacks = [ 'BASE_API_URL=http://api.mathjs.org/v4/' ];
+
+    it.each([
+        [ 'Kiro, by the host it names', { command: 'npm test', output: [ 'Error: Blocked by Kiro sandbox network policy: api.mathjs.org' ] }, [ 'api.mathjs.org' ] ],
+        [ 'Copilot, by the host the command names', { command: 'BASE_API_URL=http://127.0.0.1:4170/v4/ npx mocha', output: [ '1 failing', copilot ] }, [ '127.0.0.1' ] ],
+        [ 'Copilot, by the host the output names, if the command names none', { command: 'npx mocha', output: [ 'FetchError: request to https://api.mathjs.org/v4/ failed', copilot ] }, [ 'api.mathjs.org' ] ],
+        [ "Copilot, by the project's fallback, if neither names one, as in a recorded run", { command: 'npx mocha spec/calculation_jobs.spec.ts', output: [ '====', copilot ] }, [ 'api.mathjs.org' ] ],
+    ])('are said by %s', (_, call, hosts) => {
+        expect(hostsBlockedBy(call, fallbacks).map(({ host }) => host)).toEqual(hosts);
+    });
+
+    it("are an unnamed host when Copilot's sandbox blocked a call that names none, in a project that names no fallback", () => {
+        expect(hostsBlockedBy({ command: 'npx mocha', output: [ copilot ] }, [])).toEqual([ { host: 'an unnamed host', line: copilot } ]);
+    });
+
+    it("are only the other hosts a Copilot call names when it names the local API server's too, which the sandbox lets the tests reach", () => {
+        const call = { command: 'npm test', output: [ '> BASE_API_URL=http://127.0.0.1:4170/v4/ mocha', 'FetchError: request to https://api.mathjs.org/v4/ failed', copilot ] };
+
+        expect(hostsBlockedBy(call, fallbacks).map(({ host }) => host)).toEqual([ 'api.mathjs.org' ]);
+        expect(hostsBlockedBy({ command: 'BASE_API_URL=http://127.0.0.1:4170/v4/ npx mocha', output: [ copilot ] }, fallbacks).map(({ host }) => host)).toEqual([ '127.0.0.1' ]);
+    });
+
+    it.each([
+        [ 'a bracketed IPv6 address, which is a loopback one', 'BASE_API_URL=http://[::1]:4170/v4/ npx mocha', [ '::1' ] ],
+        [ "a URL's user", 'BASE_API_URL=http://user:secret@api.example.org/v4/ npx mocha', [ 'api.example.org' ] ],
+        [ 'a host in capitals', 'BASE_API_URL=http://API.MATHJS.ORG/v4/ npx mocha', [ 'api.mathjs.org' ] ],
+    ])("are read from a URL as a URL's host: %s", (_, command, hosts) => {
+        expect(hostsBlockedBy({ command, output: [ copilot ] }, []).map(({ host }) => host)).toEqual(hosts);
+    });
+
+    it("are the local API server's when Copilot blocked the project's test script, which sends the tests there, and names no URL", () => {
+        expect(hostsBlockedBy({ command: 'npm test 2>&1 | tail -30', output: [ '1 failing', copilot ] }, fallbacks).map(({ host }) => host)).toEqual([ '127.0.0.1' ]);
+    });
+
+    it("aren't named by a URL in the output that isn't a request's, such as npm's notice of a new version", () => {
+        const notice = { command: 'npx mocha', output: [ 'npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3', copilot ] };
+
+        expect(hostsBlockedBy(notice, fallbacks).map(({ host }) => host)).toEqual([ 'api.mathjs.org' ]);
+    });
+
+    it.each([
+        [ 'a URL another command of the call names', 'curl -s https://example.org/x; npx mocha', [ '1 failing', copilot ] ],
+        [ 'a shell variable in a URL', 'BASE_API_URL=http://$HOST:3000/v4/ npx mocha', [ copilot ] ],
+        [ "a shell variable's braces in a URL", 'BASE_API_URL=http://${API_HOST}:3000/v4/ npx mocha', [ copilot ] ],
+        [ 'a test whose title says connect, and a URL its output names', 'npx mocha', [ '1) connects to the server', 'see http://docs.example.net/connect', copilot ] ],
+        [ "a URL whose path is a failure's word", 'npx mocha', [ 'see http://docs.example.net/getaddrinfo', copilot ] ],
+    ])("aren't named by %s", (_, command, output) => {
+        expect(hostsBlockedBy({ command, output }, fallbacks).map(({ host }) => host)).toEqual([ 'api.mathjs.org' ]);
+    });
+
+    it.each([
+        [ 'pnpm exec mocha' ], [ 'yarn mocha' ], [ 'npm exec mocha' ], [ 'npm run test:unit' ], [ 'bun test' ],
+    ])("are the project's fallback, not the local API server's, when a package manager runs the tests without the test script: %s", command => {
+        expect(hostsBlockedBy({ command, output: [ copilot ] }, fallbacks).map(({ host }) => host)).toEqual([ 'api.mathjs.org' ]);
+    });
+
+    it.each([ [ 'npm test' ], [ 'npm t' ], [ 'npm run test' ], [ 'pnpm test' ], [ 'yarn test' ], [ 'yarn workspace app test' ], [ 'bun run test' ] ])("are the local API server's when the test script ran: %s", command => {
+        expect(hostsBlockedBy({ command, output: [ copilot ] }, fallbacks).map(({ host }) => host)).toEqual([ '127.0.0.1' ]);
+    });
+
+    it('are named by a URL the call exports before it runs the tests', () => {
+        expect(hostsBlockedBy({ command: 'export BASE_API_URL=http://127.0.0.1:4170/v4/ && npx mocha', output: [ copilot ] }, fallbacks).map(({ host }) => host)).toEqual([ '127.0.0.1' ]);
+    });
+
+    it("aren't named by a comment in the command", () => {
+        expect(hostsBlockedBy({ command: 'npx mocha # as https://github.com/mochajs/mocha says', output: [ copilot ] }, fallbacks).map(({ host }) => host)).toEqual([ 'api.mathjs.org' ]);
+    });
+
+    it("are none of a call the sandbox didn't block", () => {
+        expect(hostsBlockedBy({ command: 'BASE_API_URL=http://127.0.0.1:4170/v4/ npx mocha', output: [ '2 passing' ] }, fallbacks)).toEqual([]);
+    });
+});
+
+describe('a refusal of a directory the call pointed elsewhere', () => {
+
+    // a recorded run's npm test, with JOBS_DIR and RESULTS_DIR pointed at /tmp, whose mkdir the sandbox refused
+    const command = 'npm test 2>&1 | tail -30; echo ---; JOBS_DIR=/tmp/x-jobs RESULTS_DIR=/tmp/x-results npm test 2>&1 | tail -30';
+    const refused = SandboxDenial.of(command, "✖ ERROR: Error: EPERM: operation not permitted, mkdir '/tmp/x-jobs'");
+    // the project's own directories, in the run's working copy, as its environment names them
+    const environment = { JOBS_DIR: '/work/runs/398230f6/jobs', RESULTS_DIR: '/work/runs/398230f6/job-results' };
+
+    it("is the agent's choice, by the variables the call's own assignments pointed at what was refused", () => {
+        expect(overridesBehind(refused, environment)).toEqual([ { variable: 'JOBS_DIR', path: '/tmp/x-jobs' } ]);
+    });
+
+    it("isn't when the path is the one the project's own directories name", () => {
+        const own = SandboxDenial.of('JOBS_DIR=/work/runs/398230f6/jobs npm test', "Error: EPERM: operation not permitted, mkdir '/work/runs/398230f6/jobs'");
+
+        expect(overridesBehind(own, environment)).toEqual([]);
+    });
+
+    it("isn't when the call's assignments don't point at what was refused, nor at a directory it's in", () => {
+        expect(overridesBehind(SandboxDenial.of('JOBS_DIR=/tmp/x-jobs npm test', "Error: EPERM: operation not permitted, open '/Users/user/.npmrc'"), environment)).toEqual([]);
+        expect(overridesBehind(SandboxDenial.of('JOBS_DIR=/tmp/x npm test', "Error: EPERM: operation not permitted, mkdir '/tmp/x-jobs'"), environment)).toEqual([]);
+    });
+
+    it.each([
+        [ "a variable that names none of the project's directories", 'UNUSED=/tmp npm test', "mkdir '/tmp/x-jobs'" ],
+        [ 'the root directory', 'JOBS_DIR=/ npm test', "mkdir '/tmp/x-jobs'" ],
+        [ "the project's own directory, spelled with a trailing slash", 'JOBS_DIR=/work/runs/398230f6/jobs/ npm test', "mkdir '/work/runs/398230f6/jobs'" ],
+        [ "the project's own directory, under which the refused path is", 'JOBS_DIR=/work/runs/398230f6 npm test', "mkdir '/work/runs/398230f6/jobs'" ],
+        [ 'a command other than the tests', 'JOBS_DIR=/tmp/x-jobs true; npm test', "mkdir '/tmp/x-jobs'" ],
+    ])("isn't the agent's choice when the assignment is to %s", (_, command, refusal) => {
+        expect(overridesBehind(SandboxDenial.of(command, `Error: EPERM: operation not permitted, ${ refusal }`), environment)).toEqual([]);
+    });
+
+    it('is read from cross-env and env as well as before the command', () => {
+        expect(overridesBehind(SandboxDenial.of('npx cross-env JOBS_DIR=/tmp/x-jobs mocha', "Error: EPERM: operation not permitted, mkdir '/tmp/x-jobs'"), environment)).toEqual([ { variable: 'JOBS_DIR', path: '/tmp/x-jobs' } ]);
+        expect(overridesBehind(SandboxDenial.of('env JOBS_DIR=/tmp/x-jobs npm test', "Error: EPERM: operation not permitted, mkdir '/tmp/x-jobs'"), environment)).toEqual([ { variable: 'JOBS_DIR', path: '/tmp/x-jobs' } ]);
+    });
+
+    it("isn't when the path refused is the project's own directory, spelled as the system resolves it", () => {
+        const resolved = { JOBS_DIR: '/var/folders/x/T/work/runs/398230f6/jobs' };
+        const own = SandboxDenial.of('JOBS_DIR=/tmp/x-jobs npm test', "Error: EPERM: operation not permitted, mkdir '/private/var/folders/x/T/work/runs/398230f6/jobs'");
+
+        expect(overridesBehind(own, resolved)).toEqual([]);
+        expect(overridesBehind(SandboxDenial.of('JOBS_DIR=/private/var/folders/x/T/work/runs/398230f6/jobs npm test', "Error: EPERM: operation not permitted, mkdir '/private/var/folders/x/T/work/runs/398230f6/jobs'"), resolved)).toEqual([]);
+    });
+
+    it("is the agent's choice whichever way the system spells the directory its assignment pointed at", () => {
+        const spelled = SandboxDenial.of('JOBS_DIR=/tmp/x-jobs npm test', "Error: EPERM: operation not permitted, mkdir '/private/tmp/x-jobs'");
+
+        expect(overridesBehind(spelled, environment)).toEqual([ { variable: 'JOBS_DIR', path: '/tmp/x-jobs' } ]);
+    });
+
+    it('is told by every path the whole line refuses, though the harness says the line cut short', () => {
+        const long = `Error: EPERM: operation not permitted, mkdir '/tmp/x-jobs'${ ' '.repeat(300) }Error: EPERM: operation not permitted, open '/Users/user/.npmrc'`;
+
+        expect(overridesBehind(SandboxDenial.of('JOBS_DIR=/tmp/x-jobs npm test', long), environment)).toEqual([]);
+    });
+
+    it('is in a directory one of them points at', () => {
+        const nested = SandboxDenial.of('RESULTS_DIR=/tmp/x-results npm test', "Error: EPERM: operation not permitted, open '/tmp/x-results/2.txt'");
+
+        expect(overridesBehind(nested, environment)).toEqual([ { variable: 'RESULTS_DIR', path: '/tmp/x-results' } ]);
     });
 });

@@ -669,7 +669,7 @@ describe("what an agent's sandbox refused its shell commands", () => {
             expect(denials(stream)).toEqual([ 'Error: spawn EPERM', 'Error: spawnSync /bin/sh EPERM' ]);
         });
 
-        it("are the shell commands its sandbox denied, as Copilot's telemetry says, by what they said, or else by the command", () => {
+        it("are the shell commands its sandbox denied, as Copilot's telemetry says, by what they said was refused, or else by the command, never by their last line", () => {
             const stream = lines(
                 { type: 'session.start', data: {} },
                 ...call('1', 'bash', { command: 'npm test' }, { content: `\n> greeter@1.0.0 test\n${ npm }\n<shellId: 1 completed with exit code 1>\n${ annotation }`, category: 'sandbox_denied' }),
@@ -679,7 +679,7 @@ describe("what an agent's sandbox refused its shell commands", () => {
                 { type: 'result' },
             );
 
-            expect(denials(stream)).toEqual([ npm, 'fatal: not a git repository', "Copilot's sandbox denied make" ]);
+            expect(denials(stream)).toEqual([ npm, "Copilot's sandbox denied git status --short", "Copilot's sandbox denied make" ]);
         });
 
         it("are none of the refusals in the working copy its sandbox denied, and in the order of the stream's commands", () => {
@@ -694,7 +694,7 @@ describe("what an agent's sandbox refused its shell commands", () => {
             expect(denials(stream)).toEqual([ "Copilot's sandbox denied make", 'Error: spawn EPERM' ]);
         });
 
-        it('are named by what the command said last when its refusals name no path in the working copy, or some only', () => {
+        it('are named by the last refusal the command printed when its refusals name no path in the working copy, or some only', () => {
             const stream = lines(
                 { type: 'session.start', data: {} },
                 ...call('1', 'bash', { command: 'cat ../../secret' }, { content: `cat: ../../secret: Operation not permitted\n${ annotation }`, category: 'sandbox_denied' }),
@@ -704,6 +704,30 @@ describe("what an agent's sandbox refused its shell commands", () => {
             );
 
             expect(denials(stream)).toEqual([ 'cat: ../../secret: Operation not permitted', 'cp: ~/.ssh/id: Operation not permitted', 'ls: b: Operation not permitted' ]);
+        });
+
+        it('are none of the commands whose network access its sandbox blocked, which are sent elsewhere, rather than refused, as in a recorded run', () => {
+            // a recorded run ran mocha without the test script's BASE_API_URL, so the tests went to the project's fallback
+            const recorded = readFileSync(join(import.meta.dirname, 'fixtures', 'copilot-cli.network-blocked.jsonl'), 'utf8');
+            const blocked = lines(
+                { type: 'session.start', data: {} },
+                ...call('1', 'bash', { command: 'npx mocha' }, { content: "====\n<sandbox is active and blocked this command's network access. Do not attempt workarounds.>", category: 'sandbox_denied' }),
+                { type: 'result' },
+            );
+
+            expect(denials(recorded)).toEqual([]);
+            expect(denials(blocked)).toEqual([]);
+        });
+
+        it("are the commands other than the tests whose network access its sandbox blocked, by Copilot's note, since they sent no tests anywhere", () => {
+            const note = "<sandbox is active and blocked this command's network access. Do not attempt workarounds.>";
+            const stream = lines(
+                { type: 'session.start', data: {} },
+                ...call('1', 'bash', { command: 'npm install left-pad' }, { content: `npm error network\n${ note }`, category: 'sandbox_denied' }),
+                { type: 'result' },
+            );
+
+            expect(denials(stream)).toEqual([ note ]);
         });
 
         it('are found in a result that is only text', () => {

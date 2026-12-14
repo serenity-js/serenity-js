@@ -251,45 +251,58 @@ A run that couldn't run the project's tests is still saved, but `run` names it o
 it does for a run that couldn't be run: a run whose case names an API, which ran, or tried to run, the project's tests,
 but whose tests made no request of the local API server, and printed no results, most likely because they couldn't
 start; a run whose tests said they couldn't reach the local API server, though they printed results, as the sandbox's
-block of it, `Blocked by Kiro sandbox network policy: 127.0.0.1`, or a connection to its port that failed, `Error:
-connect EPERM 127.0.0.1:4170`, as node says it, `connect <code> <host>:<port>`, or node-fetch, `request to … failed,
-reason: connect <code>`, with `ECONNREFUSED`, `EPERM`, `EACCES`, `ETIMEDOUT`, `EHOSTUNREACH` or `ENETUNREACH`, though
-not a line that only names an error and the server, such as a test's title; and a run whose agent's sandbox refused the
-project's tests or type check, in a shell call that runs them: a package manager's `test` script, or another whose name
-says it tests or type checks, such as `test:unit` or `typecheck`, or `tsc` or `mocha`, as themselves, or run by `npx`,
-`cross-env`, `node`, a shell's `-c` or a package manager. A refusal in such a call is taken for the tests', unless
-another command in the call names the path that was refused, such as a mock server the agent wrote to `/tmp` before
-running the tests, and none of the tests' commands mentions it, or a directory it's in, in their words or the variables
-they're given. A command names a path wherever the path starts a word, as in a redirection, in code it's given to run,
-or in an option's value, and a command that makes what it names, such as `mkdir` or `cp`, names what's in it too. A
-command that only says where, or with what, the others work, such as `cd` or `export`, names nothing, and a refusal in
-the directory the call last moves to before the tests run is the tests'. A refusal in a call whose command the stream
-doesn't give is taken for the tests' too. Any other refusal, such as of a mock server the agent wrote to `/tmp`, is
-named once they've all been tried, and doesn't fail `run`. Every refusal is saved, with its command, in the run's
-`shell.json`, for its scoring. A refusal is a line of a shell command's output that says so, or a command the agent's
-stream marks as refused: a process that couldn't be started for want of permission, as Node.js says it, such as `Error:
-spawn EPERM`, a line that says an operation wasn't permitted, whatever the order of the reason and what was refused,
-such as `npm error Cannot read package config …: operation not permitted`, `zsh:1: operation not permitted:
-/tmp/mock.js` and `zsh:1: can't create temp file for here document: operation not permitted`, with a path or without,
-but not one whose paths are all in the working copy, nor zsh's `nice(5) failed: operation not permitted`, which it says
-of a background job it starts all the same, nor a `kill`, `renice` or `ulimit` of what the sandbox doesn't let a command
-change, such as the harness's own server. A refusal that says no path was refused, as the shell, node, npm, git and
-python say one, is the tests' only when it stops the shell call it's in, as a here-document's or a process
-substitution's does, or a process that couldn't be started; any other, such as of a relative path, or a test's title
-that names a route, is only named, and a command Copilot's telemetry says its sandbox denied, as its
-`shell_error_category` of `sandbox_denied`, which `run` names by the last line the command printed, whatever it says, or
-else by the command, unless every line it printed that says an operation wasn't permitted names only paths in the
-working copy.
+block of it, `Blocked by Kiro sandbox network policy: 127.0.0.1`, or a connection to its port that failed,
+`Error: connect EPERM 127.0.0.1:4170`, as node says it, `connect <code> <host>:<port>`, or node-fetch,
+`request to … failed, reason: connect <code>`, with `ECONNREFUSED`, `EPERM`, `EACCES`, `ETIMEDOUT`, `EHOSTUNREACH` or
+`ENETUNREACH`, though not a line that only names an error and the server, such as a test's title; and a run whose
+agent's sandbox refused the project's tests or type check, in a shell call that runs them: a package manager's `test`
+script, or another whose name says it tests or type checks, such as `test:unit` or `typecheck`, or `tsc` or `mocha`, as
+themselves, or run by `npx`, `cross-env`, `node`, a shell's `-c` or a package manager. A refusal in such a call is taken
+for the tests', unless another command in the call names the path that was refused, such as a mock server the agent
+wrote to `/tmp` before running the tests, and none of the tests' commands mentions it, or a directory it's in, in their
+words or the variables they're given. A command names a path wherever the path starts a word, as in a redirection, in
+code it's given to run, or in an option's value, and a command that makes what it names, such as `mkdir` or `cp`, names
+what's in it too. A command that only says where, or with what, the others work, such as `cd` or `export`, names
+nothing, and a refusal in the directory the call last moves to before the tests run is the tests'. A refusal in a call
+whose command the stream doesn't give is taken for the tests' too. Any other refusal, such as of a mock server the agent
+wrote to `/tmp`, is named once they've all been tried, and doesn't fail `run`. Every refusal is saved, with its command,
+in the run's `shell.json`, for its scoring. A refusal is a line of a shell command's output that says so, or a command
+the agent's stream marks as refused: a process that couldn't be started for want of permission, as Node.js says it, such
+as `Error: spawn EPERM`, a line that says an operation wasn't permitted, whatever the order of the reason and what was
+refused, such as `npm error Cannot read package config …: operation not permitted`,
+`zsh:1: operation not permitted: /tmp/mock.js` and
+`zsh:1: can't create temp file for here document: operation not permitted`, with a path or without, but not one whose
+paths are all in the working copy, nor zsh's `nice(5) failed: operation not permitted`, which it says of a background
+job it starts all the same, nor a `kill`, `renice` or `ulimit` of what the sandbox doesn't let a command change, such as
+the harness's own server. A refusal that says no path was refused, as the shell, node, npm, git and python say one, is
+the tests' only when it stops the shell call it's in, as a here-document's or a process substitution's does, or a
+process that couldn't be started; any other, such as of a relative path, or a test's title that names a route, is only
+named, and a command Copilot's telemetry says its sandbox denied, as its `shell_error_category` of `sandbox_denied`,
+which `run` names by the last line it printed that says an operation wasn't permitted, or else by the command, never by
+what it printed last, unless every line it printed that says an operation wasn't permitted names only paths in the
+working copy. One whose network access Copilot's note says the sandbox blocked is named by the note, unless it runs the
+tests, which it sent elsewhere, as below.
 
 The results of tests that ran are what mocha and Serenity/JS print of them, in the output of a shell call that runs the
 tests: mocha's counts, such as `2 passing (44ms)` or `1 failing`, its mark of a test that passed, `✔`, Serenity/JS's
 outcome of a scenario or an activity, such as `✓ Execution successful (554ms)`, and the line of its execution summary
 for a category, such as `Calculation jobs: 1 failed, 1 total (27ms)`. Mocha's `0 passing`, after a `--grep` that matched
 nothing, counts too: the runner ran, though no test did, as the agent chose. A run whose tests printed results, but made
-no request of the local API server, though its case names an API, ran tests that don't call it, such as `npm test --
---grep "Calculation jobs"`, for a scenario that calls none, which is the agent's choice, not its environment's doing.
-`run` names it once it has tried them all, and doesn't fail, and the run's `shell.json` says the tests ran, as
-`testsRan`, and how many requests the agent's commands made of the local API server, as `apiRequests`.
+no request of the local API server, though its case names an API, ran tests that don't call it, such as
+`npm test -- --grep "Calculation jobs"`, for a scenario that calls none, which is the agent's choice, not its
+environment's doing. `run` names it once it has tried them all, and doesn't fail, and the run's `shell.json` says the
+tests ran, as `testsRan`, and how many requests the agent's commands made of the local API server, as `apiRequests`.
+
+A run whose sandbox refused a path its tests' own command pointed one of the project's directories at, with an
+assignment before the command, or after `env` or `cross-env`, such as `JOBS_DIR=/tmp/x-jobs npm test`, whose
+`mkdir '/tmp/x-jobs'` the sandbox refused, isn't its environment's doing either: the agent chose where its tests write.
+`run` names it once it has tried them all, and doesn't fail, even when those tests printed nothing and made no request,
+and the run's `shell.json` saves the variables it pointed elsewhere, at the paths that were refused, as `overrides`,
+which explain the refusals of the tests saved with them. A refusal of a path the project's own directories name, as the
+run's environment gives them, still keeps the tests from running, as does one of a path the tests' assignments don't
+point at, one an assignment of another variable, or of the root, or of a directory the project's own is in, points at,
+and one an `export` points at, which is the shell's, not the tests'. So does one an assignment points at that the
+harness doesn't read, such as after `env -u`, or before a shell that runs the tests with `-c`.
 
 A run whose agent didn't run the project's tests, as the commands its shell calls ran say, such as one that only type
 checked and linted, isn't its environment's doing: it's the agent's choice, which its results are scored by. `run` names
@@ -299,10 +312,21 @@ but not those that only type check.
 
 A run whose agent sent its tests to another host than the local API server, which the sandbox blocked, as it should,
 isn't its environment's doing either, such as one that ran mocha with `BASE_API_URL=http://api.mathjs.org/v4/`, rather
-than the project's test script, whose tests then say `Blocked by Kiro sandbox network policy: api.mathjs.org`. `run`
-names it once it has tried them all, and doesn't fail, and the run's `shell.json` saves the hosts, as `testsSentTo`,
-as its `result.json` does, as `environment.testsSentTo`. Only Kiro's wording of the block is known; how Copilot's
-sandbox says it hasn't been seen.
+than the project's test script, whose tests then say `Blocked by Kiro sandbox network policy: api.mathjs.org`. Copilot's
+sandbox says it in a note at the end of the call's output,
+`<sandbox is active and blocked this command's network access. …>`, and its telemetry marks the call `sandbox_denied`,
+but the note names no host, so the hosts are those the URLs in the call's commands that run the tests, and in the
+`export`s before them, but its comments, and in the lines of its output that say a request failed name, but a shell
+variable's, such as `$HOST`, but the local API server's when they name another, which the sandbox lets the tests reach,
+as when npm echoes the test script; or else, for a call that runs the project's test script, `npm test` or
+`npm run test` and their like, but `bun test`, which is bun's own runner, which the project's replacements point at the
+local API server, the local API server's, but not for mocha run any other way, such as `pnpm exec mocha`; or else those
+the project's replacements of the local API server's URL name, which the tests reach when they're run without it, as
+when mocha runs without the test script's `BASE_API_URL` and the project's configuration falls back to
+`http://api.mathjs.org/v4/`, or else `an unnamed host`. `run` names it once it has tried them all, and doesn't fail, and
+the run's `shell.json` saves the hosts, as `testsSentTo`, as its `result.json` does, as `environment.testsSentTo`. A
+block of the local API server's hosts, `127.0.0.1` or `localhost`, as Kiro names them, or as the hosts of a Copilot
+block are told above, is its environment's doing, and fails `run`, as a failed connection to it does.
 
 Once a run's agent is done, `run` scores it, and saves its `result.json`. It reads the agent's stream first. A stream
 whose final line was cut off, as an agent stopped while it wrote leaves it, without the newline every whole event ends

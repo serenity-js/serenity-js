@@ -31,24 +31,27 @@ describe('ResultsDirectory', () => {
         const files = filesystem();
         const results = new ResultsDirectory('/out/b', files);
         const denial = { command: 'cat > /tmp/mock.js', line: 'zsh:1: operation not permitted: /tmp/mock.js', keepsChecksFromRunning: false };
-        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [ 'npm test' ], testsRan: true, apiRequests: 0, testsSentTo: [ 'api.mathjs.org' ], sandboxDenials: [ denial ] }));
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [ 'npm test' ], testsRan: true, apiRequests: 0, testsSentTo: [ 'api.mathjs.org' ], overrides: [ { variable: 'JOBS_DIR', path: '/tmp/x-jobs' } ], sandboxDenials: [ denial ] }));
 
-        expect(results.shell('aaaa0001')).toEqual({ testCommands: [ 'npm test' ], testsRan: true, apiRequests: 0, testsSentTo: [ 'api.mathjs.org' ], sandboxDenials: [ denial ] });
+        expect(results.shell('aaaa0001')).toEqual({ testCommands: [ 'npm test' ], testsRan: true, apiRequests: 0, testsSentTo: [ 'api.mathjs.org' ], overrides: [ { variable: 'JOBS_DIR', path: '/tmp/x-jobs' } ], sandboxDenials: [ denial ] });
         expect(results.shell('aaaa0002')).toBeUndefined();
 
-        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: false, apiRequests: 0, testsSentTo: [], sandboxDenials: [ { ...denial, keepsChecksFromRunning: 'no' } ] }));
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: false, apiRequests: 0, testsSentTo: [], overrides: [], sandboxDenials: [ { ...denial, keepsChecksFromRunning: 'no' } ] }));
         expect(() => results.shell('aaaa0001')).toThrow(/sandboxDenials\[0\]\.keepsChecksFromRunning/);
 
-        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: false, apiRequests: 0, testsSentTo: [], sandboxDenials: [ 'zsh:1: operation not permitted: /tmp/mock.js' ] }));
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: false, apiRequests: 0, testsSentTo: [], overrides: [], sandboxDenials: [ 'zsh:1: operation not permitted: /tmp/mock.js' ] }));
         expect(() => results.shell('aaaa0001')).toThrow('sandboxDenials[0] is "zsh:1: operation not permitted: /tmp/mock.js", not an object');
 
         files.writeFile(results.run('aaaa0001').shell, json({ sandboxDenials: [] }));
         expect(() => results.shell('aaaa0001')).toThrow(/testCommands/);
 
-        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: false, apiRequests: 0, sandboxDenials: [] }));
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: false, apiRequests: 0, overrides: [], sandboxDenials: [] }));
         expect(() => results.shell('aaaa0001')).toThrow(/testsSentTo/);
 
-        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: 'yes', apiRequests: -1, testsSentTo: [], sandboxDenials: [] }));
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: false, apiRequests: 0, testsSentTo: [], overrides: [ { variable: 'JOBS_DIR' } ], sandboxDenials: [] }));
+        expect(() => results.shell('aaaa0001')).toThrow(/overrides\[0\]\.path/);
+
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: 'yes', apiRequests: -1, testsSentTo: [], overrides: [], sandboxDenials: [] }));
         expect(() => results.shell('aaaa0001')).toThrow(/testsRan[\s\S]*apiRequests/);
     });
 

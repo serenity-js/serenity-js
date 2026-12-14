@@ -30,7 +30,7 @@ import { RunConditions } from '../run-conditions.ts';
 import { RunRepository } from '../run-repository.ts';
 import { RunScoring, StopsTheEvaluation } from '../run-scoring.ts';
 import { preflightProblems } from '../runs.ts';
-import type { SandboxDenial } from '../sandbox-denials.ts';
+import type { Override, SandboxDenial } from '../sandbox-denials.ts';
 import { type ProjectName, Work } from '../work.ts';
 import { WorkingCopyPaths } from '../working-copy-paths.ts';
 import { counted, templateOf, validSpecs } from './specs-directory.ts';
@@ -237,6 +237,8 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
     // a run whose tests ran, as their results say, but made no request of the local API server, though its case names
     // an API: the agent ran only tests that don't call it, such as one scenario, which isn't its environment's doing
     const missedTheApi: Array<{ id: string, what: string }> = [];
+    // a run whose agent pointed one of the project's directories elsewhere, which the sandbox refused, as it should
+    const pointed: Array<{ id: string, what: string, overrides: readonly Override[] }> = [];
     // a run whose agent sent its tests to another host than the local API server, which its sandbox blocked, as it should
     const sentElsewhere: Array<{ id: string, what: string, hosts: readonly string[] }> = [];
     // the error that stops the evaluation when the local API server has exited since it started: the run in progress,
@@ -269,6 +271,11 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
             const one = missedTheApi.length === 1;
             log(`${ missedTheApi.length } of ${ counted(schedule.length, 'run') } ran tests that made no request of the local API server, such as only scenarios that don't call the case's API, as ${ one ? 'its' : 'their' } results say: ${
                 missedTheApi.map(({ id, what }) => `${ id } (${ what })`).join(', ') }`);
+        }
+        if (pointed.length > 0) {
+            const one = pointed.length === 1;
+            log(`${ pointed.length } of ${ counted(schedule.length, 'run') } pointed a directory of the project elsewhere, which the sandbox refused, as ${ one ? 'its' : 'their' } results say: ${
+                pointed.map(({ id, what, overrides }) => `${ id } (${ what }: ${ overrides.map(({ variable, path }) => `${ variable }=${ path }`).join(', ') })`).join(', ') }`);
         }
         if (sentElsewhere.length > 0) {
             const one = sentElsewhere.length === 1;
@@ -336,6 +343,9 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
                     const namesAnApi = found.definition.apis.length > 0;
                     const problems = untestedBecause(performed, namesAnApi ? performed.apiRequests : undefined);
                     const others = performed.sandboxDenials.filter(denial => ! denial.keepsChecksFromRunning());
+                    if (performed.overrides.length > 0) {
+                        pointed.push({ id: planned.id, what, overrides: performed.overrides });
+                    }
                     if (problems.length > 0) {
                         untested.push({ id: planned.id, what, problems });
                     }
@@ -447,9 +457,10 @@ const said = (denials: readonly SandboxDenial[]) => `${ denials.slice(0, SAID_DE
  * undefined for a case that names no API.
  */
 function untestedBecause(performed: PerformedRun, requests: number | undefined): string[] {
-    const checks = performed.sandboxDenials.filter(denial => denial.keepsChecksFromRunning());
+    const checks = performed.sandboxDenials.filter(denial => denial.keepsChecksFromRunning() && ! performed.pointedElsewhere.includes(denial));
     return [
-        ...requests === 0 && performed.testCommands.length > 0 && ! performed.testsRan && performed.testsSentTo.length === 0 && performed.localServerUnreachable === undefined
+        ...requests === 0 && performed.testCommands.length > 0 && ! performed.testsRan && performed.testsSentTo.length === 0 && performed.overrides.length === 0
+            && performed.localServerUnreachable === undefined
             ? [ "it ran, or tried to run, the project's tests, and they made no request of the local API server, nor printed any results" ]
             : [],
         ...performed.localServerUnreachable === undefined ? [] : [ `its tests couldn't reach the local API server: ${ performed.localServerUnreachable }` ],

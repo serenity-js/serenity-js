@@ -181,6 +181,9 @@ const WRITERS = new Set([ 'mkdir', 'cp', 'mv', 'touch', 'tee', 'install', 'ln', 
 /** Whether `path` is `directory`, or is in it */
 const isIn = (path: string, directory: string) => path === directory || path.startsWith(directory.endsWith('/') ? directory : `${ directory }/`);
 
+/** `path`, resolved, as macOS spells /private/var, /private/tmp and /private/etc through their links, without /private */
+const canonical = (path: string) => posix.resolve(path).replace(/^\/private(?=\/(?:var|tmp|etc)(?:\/|$))/, '');
+
 /** The absolute paths a command's words name, wherever a path starts in them, as in a script it's given, or an option's value */
 const pathsNamedBy = (words: readonly string[]) => words.flatMap(word => pathsIn(word));
 
@@ -264,7 +267,7 @@ export class SandboxDenial {
         const elsewhere = paths.length > 0 && commands.some(other => ! checks.includes(other) && namesExactly(other, paths)) && ! theirs;
         // a refusal that says no path was refused is the tests' only when it stops the call, as one of a here-document does
         const stops = refusedPathsIn(line).length > 0 || STOPS_THE_CALL.some(stopping => stopping(line));
-        return new SandboxDenial(command, cut(line), commands.length === 0 || (checks.length > 0 && stops && ! elsewhere));
+        return new SandboxDenial(command, cut(line), commands.length === 0 || (checks.length > 0 && stops && ! elsewhere), refusedPathsIn(line));
     }
 
     /** The shell command, as the agent ran it */
@@ -272,11 +275,14 @@ export class SandboxDenial {
     /** What its output said, as the harness can say it, cut short past SAID_LINE_LENGTH, though it's told by the whole line */
     readonly line: string;
     private readonly checks: boolean;
+    /** The paths the whole line says were refused */
+    readonly refused: readonly string[];
 
-    private constructor(command: string, line: string, checks: boolean) {
+    private constructor(command: string, line: string, checks: boolean, refused: readonly string[]) {
         this.command = command;
         this.line = line;
         this.checks = checks;
+        this.refused = refused;
     }
 
     /**
@@ -302,8 +308,8 @@ export class SandboxDenial {
 /** Every host an agent's sandbox blocked, by the lines its tests printed, as Kiro's network policy says it */
 const blockedHostsIn = (lines: readonly string[]) => lines.flatMap(line => [ ...line.matchAll(/Blocked by Kiro sandbox network policy: ([\w.-]+)/g) ].map(([ , host ]) => host));
 
-/** Whether a host is one of the local API server's, which the sandbox is to let the tests reach */
-const isLocal = (host: string) => ALLOWED_HOSTS.includes(host.toLowerCase());
+/** Whether a host is one of the local API server's, which the sandbox is to let the tests reach, or a loopback address */
+export const isLocalHost = (host: string) => [ ...ALLOWED_HOSTS, '::1' ].includes(host.toLowerCase());
 
 /**
  * The hosts an agent's sandbox blocked, by the lines its tests printed, once each, in order, as Kiro's network policy
@@ -313,7 +319,7 @@ const isLocal = (host: string) => ALLOWED_HOSTS.includes(host.toLowerCase());
  * let the tests reach it, so a block of it is the environment's doing, as localServerUnreachableIn says
  */
 export function hostsBlockedIn(lines: readonly string[]): string[] {
-    return [ ...new Set(blockedHostsIn(lines).filter(host => ! isLocal(host))) ];
+    return [ ...new Set(blockedHostsIn(lines).filter(host => ! isLocalHost(host))) ];
 }
 
 /** The local API server's hosts, as node names them in a connection's error */
@@ -340,5 +346,130 @@ const connectionFailures = (port: number) => [
  */
 export function localServerUnreachableIn(lines: readonly string[], port: number): string | undefined {
     const failures = connectionFailures(port);
-    return lines.find(line => blockedHostsIn([ line ]).some(isLocal) || failures.some(failure => failure.test(line)));
+    return lines.find(line => blockedHostsIn([ line ]).some(isLocalHost) || failures.some(failure => failure.test(line)));
+}
+
+/**
+ * How Copilot's shell tool ends the output of a call whose network access its sandbox blocked, which names no host:
+ * `<sandbox is active and blocked this command's network access. …>`
+ */
+export const COPILOT_NETWORK_BLOCK = /^<sandbox is active and blocked this command's network access\b/;
+
+/** What the harness calls a host a network block named no way it could tell */
+export const UNNAMED_HOST = 'an unnamed host';
+
+/** The hosts of the URLs `texts` name, as URLs read them, lower case, without an IPv6 address's brackets, once each, in order */
+const hostsOfUrlsIn = (texts: readonly string[]) => [ ...new Set(texts.flatMap(text => [ ...text.matchAll(/\bhttps?:\/\/[^\s'"`<>]+/gi) ]
+    .flatMap(([ url ]) => URL.canParse(url) ? [ new URL(url).hostname.replace(/^\[(.*)\]$/, '$1') ] : [])
+    // a host a real URL can have, not a shell variable's, such as $HOST or ${API_HOST}, which URL lets through
+    .filter(host => /^[\w.-]+$|^[0-9a-f:.]+$/i.test(host)))) ];
+
+/** The lines of a call's output that say a request failed, whose URLs name where it was sent, unlike a notice's link */
+const REQUEST_FAILURES = /\b(?:request to|fetch failed|connect E[A-Z]+|getaddrinfo|ENOTFOUND|EAI_AGAIN|ECONN[A-Z]+|ETIMEDOUT)\b/;
+
+/** Whether a line says a request failed, as told by its words, rather than by a URL's, as one whose path says connect */
+const saysARequestFailed = (line: string) => REQUEST_FAILURES.test(withoutUrls(line));
+
+/** The package managers whose test script the project's replacements point at the local API server */
+const PACKAGE_MANAGERS = new Set([ 'npm', 'pnpm', 'yarn', 'bun' ]);
+
+/** Whether a command runs the project's test script, `test`, which the replacements point at the local API server, rather than mocha some other way */
+const runsTheTestScript = (command: Command) => {
+    if (! PACKAGE_MANAGERS.has(command.name)) {
+        return false;
+    }
+    const found = operands(command.name, command.args);
+    // yarn workspace <name> <command> runs the command in a workspace, as runs reads it
+    const [ first, second ] = command.name === 'yarn' && found[0]?.word === 'workspace' ? found.slice(2) : found;
+    // bun test is bun's own test runner, not the project's script, which only bun run test runs
+    return (command.name !== 'bun' && [ 'test', 't', 'tst' ].includes(first?.word ?? ''))
+        || ([ 'run', 'run-script' ].includes(first?.word ?? '') && second?.word === 'test');
+};
+
+/** The hosts `texts` name, but the local API server's when they name another, which the sandbox lets the tests reach */
+const blockableHostsIn = (texts: readonly string[]) => {
+    const hosts = hostsOfUrlsIn(texts);
+    return hosts.some(host => ! isLocalHost(host)) ? hosts.filter(host => ! isLocalHost(host)) : hosts;
+};
+
+/**
+ * The hosts the agent's sandbox blocked a shell call from reaching, each with the line of its output that says so: as
+ * Kiro's network policy names them, and, for a call Copilot's sandbox blocked, whose note names none, the hosts of the
+ * URLs the call's command names, or else its output, or else `fallbacks`, the texts of the project's replacements,
+ * whose URLs the project's tests reach when the local API server's isn't given them, or else UNNAMED_HOST
+ */
+export function hostsBlockedBy(call: { command: string, output: readonly string[] }, fallbacks: readonly string[]): Array<{ host: string, line: string }> {
+    const named = call.output.flatMap(line => blockedHostsIn([ line ]).map(host => ({ host, line })));
+    const note = call.output.find(line => COPILOT_NETWORK_BLOCK.test(line));
+    if (note === undefined) {
+        return named;
+    }
+    // the tests' commands' words, so that a comment, or another command, names nothing, and the output's failed
+    // requests, so that a notice's link names nothing either, together, so that npm's echo of the local API server's
+    // URL doesn't hide another host. Where neither names one, the project's test script sent the tests to the local API
+    // server, as the project's replacements point it there, and anything else, such as mocha run without it, to the
+    // project's fallback
+    const commands = commandsOf(call.command);
+    const tests = commands.filter(command => runs(command, TESTS));
+    // and what the call exports before its last test, which the tests get too
+    const exported = commands.slice(0, commands.findLastIndex(command => runs(command, TESTS))).filter(command => command.name === 'export');
+    const requested = blockableHostsIn([ ...[ ...exported, ...tests ].flatMap(command => command.words), ...call.output.filter(saysARequestFailed) ]);
+    const script = tests.some(runsTheTestScript);
+    const fallback = blockableHostsIn(fallbacks);
+    const hosts = requested.length > 0 ? requested : script ? [ ALLOWED_HOSTS[0] ] : fallback.length > 0 ? fallback : [ UNNAMED_HOST ];
+    return [ ...named, ...hosts.map(host => ({ host, line: note })) ];
+}
+
+/** A variable a shell call's own assignment, before a command, pointed at a directory, as `JOBS_DIR=/tmp/x-jobs npm test` does */
+export interface Override {
+    readonly variable: string;
+    readonly path: string;
+}
+
+/** The assignments at the start of `words`, such as `JOBS_DIR=/tmp/x-jobs` in `JOBS_DIR=/tmp/x-jobs npm test` */
+const leadingAssignments = (words: readonly string[]): Override[] => {
+    const assignments: Override[] = [];
+    for (const word of words) {
+        // env's own assignments are the command's, as `env JOBS_DIR=/tmp/x-jobs npm test` gives them
+        if (word === 'env') {
+            continue;
+        }
+        const assignment = /^(\w+)=(.*)$/s.exec(word);
+        if (assignment === null) {
+            break;
+        }
+        assignments.push({ variable: assignment[1], path: assignment[2] });
+    }
+    return assignments;
+};
+
+/**
+ * The assignments a command gives the process it starts: before its name, and after env's or cross-env's, as
+ * `npx cross-env JOBS_DIR=/tmp/x-jobs mocha` gives them. An export's are the shell's, not one command's, so they're left out
+ */
+const assignmentsOf = (command: Command): Override[] => {
+    const runner = command.name === 'npx' && command.args[0] === 'cross-env' ? command.args.slice(1)
+        : command.name === 'cross-env' ? command.args : [];
+    return [ ...leadingAssignments(command.words), ...leadingAssignments(runner) ];
+};
+
+/**
+ * The project's directories, by variable, `directories`, that the tests' commands of the call `denial` was refused in
+ * pointed elsewhere, with their own assignments, at every path the refusal names, or a directory it's in, which is the
+ * agent's choice, not its environment's doing. None when any path it names isn't one of theirs, or when an assignment
+ * points a variable at the project's own directory, or a directory it's in, or at the root, whose refusal is the
+ * environment's
+ */
+export function overridesBehind(denial: SandboxDenial, directories: Readonly<Record<string, string>>): Override[] {
+    const refused = denial.refused.map(canonical);
+    const assignments = commandsOf(denial.command).filter(command => runs(command, TESTS)).flatMap(assignmentsOf)
+        .filter(({ variable, path }) => {
+            const own = directories[variable];
+            return own !== undefined && posix.isAbsolute(path) && canonical(path) !== '/' && ! isIn(canonical(own), canonical(path));
+        });
+    const behind = refused.map(path => assignments.find(assignment => isIn(path, canonical(assignment.path))));
+    if (refused.length === 0 || behind.some(assignment => assignment === undefined)) {
+        return [];
+    }
+    return [ ...new Map(behind.map(assignment => [ `${ assignment!.variable }=${ assignment!.path }`, assignment! ])).values() ];
 }

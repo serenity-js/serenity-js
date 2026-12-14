@@ -72,6 +72,8 @@ export const ShellRecord = z.strictObject({
     testsRan: aBoolean,                                 // one of them printed mocha's or Serenity/JS's results, as evidence its tests ran
     apiRequests: aCount,                                // the requests the agent's commands made of the local API server
     testsSentTo: strings,                               // the hosts other than the local API server the tests were sent to, which the sandbox blocked
+    // the variables the agent's calls pointed elsewhere, at paths the sandbox refused, before their tests' commands
+    overrides: z.array(z.strictObject({ variable: aString, path: aString }, { error: 'an object' }), { error: 'a list' }),
     sandboxDenials: SandboxDenials,                     // what the agent's sandbox refused its shell commands
 }, { error: 'an object' });
 export type ShellRecord = z.infer<typeof ShellRecord>;

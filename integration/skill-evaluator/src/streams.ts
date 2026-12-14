@@ -14,7 +14,7 @@
 // by hand, in the recorded events' shapes, and keeps what 1.0.114 doesn't send but its documentation does:
 // assistant.usage events, with their tokens. 1.0.114 names the model in model.call_start and
 // session.auto_mode_resolved instead, and reports no tokens.
-import { isSpawnFailure, pathsIn, SandboxDenial } from './sandbox-denials.ts';
+import { COPILOT_NETWORK_BLOCK, isSpawnFailure, pathsIn, runsTheTests, SandboxDenial } from './sandbox-denials.ts';
 import { ShellCommand } from './shell-command.ts';
 import { escaped, type SkillDirectories } from './skill-directories.ts';
 
@@ -415,9 +415,10 @@ export function kiroSandboxDenials(stream: string, workingCopy: readonly string[
 /**
  * What Copilot's sandbox refused its shell commands, in the order of the commands: what their results and errors say,
  * as for Kiro, and for each command whose telemetry's shell_error_category is "sandbox_denied", but whose output says
- * nothing of the kind, what it said last, leaving out the notes Copilot adds in angle brackets, or else the command
- * itself. A command whose every line that says an operation wasn't permitted names only paths in the working copy
- * isn't one
+ * nothing of the kind, the last line it printed that says an operation wasn't permitted, or else the command itself,
+ * never what it printed last. A command whose every line that says an operation wasn't permitted names only paths in
+ * the working copy isn't one, nor one of the tests whose network access the sandbox blocked, as Copilot's note says,
+ * which sent them elsewhere, while any other such command is named by the note
  */
 export function copilotSandboxDenials(stream: string, workingCopy: readonly string[]): SandboxDenial[] {
     const events = parsedLines(stream);
@@ -432,17 +433,24 @@ export function copilotSandboxDenials(stream: string, workingCopy: readonly stri
             const command = commands.get(text(data(event).toolCallId))!;
             const found = denialsIn(outputOf(event), workingCopy).map(line => SandboxDenial.of(command, line));
             const properties = ((data(event).toolTelemetry ?? {}) as Record<string, unknown>).properties as Record<string, unknown> | undefined;
+            const printed = cleanedLines(outputOf(event));
             if (found.length > 0 || properties?.shell_error_category !== 'sandbox_denied') {
                 return found;
             }
-            // refusals that are all in the working copy are the run's own business; otherwise, what the command said
-            // last, but Copilot's notes
-            const said = cleanedLines(outputOf(event)).filter(line => ! /^<.*>$/.test(line));
-            const refusals = said.filter(line => /operation not permitted/i.test(line));
-            if (refusals.length > 0 && refusals.every(line => isDenialInside(line, workingCopy))) {
+            // a call of the tests whose network access the sandbox blocked sent them elsewhere, as hostsBlockedBy says;
+            // any other is named by Copilot's note, since it names no host
+            const note = printed.find(line => COPILOT_NETWORK_BLOCK.test(line));
+            if (note !== undefined) {
+                return runsTheTests(command) ? [] : [ SandboxDenial.of(command, note) ];
+            }
+            // refusals that are all in the working copy are the run's own business; otherwise, the last of the others,
+            // or else the command, but never what it printed last, which may be anything, such as a report's rule
+            const refusals = printed.filter(line => ! /^<.*>$/.test(line) && /operation not permitted/i.test(line));
+            const outside = refusals.filter(line => ! isDenialInside(line, workingCopy));
+            if (refusals.length > 0 && outside.length === 0) {
                 return [];
             }
-            return [ SandboxDenial.of(command, said.at(-1) ?? cleaned(`Copilot's sandbox denied ${ command }`)) ];
+            return [ SandboxDenial.of(command, outside.at(-1) ?? cleaned(`Copilot's sandbox denied ${ command }`)) ];
         });
     return distinct(denials);
 }
