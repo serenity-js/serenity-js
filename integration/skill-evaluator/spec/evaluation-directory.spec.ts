@@ -10,7 +10,7 @@ describe("an evaluation's results", () => {
     it("have a results directory for each condition, the local API server's log of every run, and the comparison of the conditions, as JSON and as markdown", () => {
         const files = new MemoryFilesystem();
         const evaluation = new EvaluationDirectory('/out/e', files);
-        const comparison = Comparison.of(runs('kiro', { correct: 2, of: 2 }), runs('kiro', { correct: 1, of: 2, skills: false }), { minPairs: 10, minLoadingPercent: 80, conventionsAllowancePoints: 5 });
+        const comparison = Comparison.of(runs('kiro', { correct: 2, of: 2 }), runs('kiro', { correct: 1, of: 2, skills: false }), { minPairs: 10, minLoadingPercent: 80, conventionsAllowancePoints: 5 }, { kiro: 'claude-sonnet-5.5' });
 
         evaluation.saveComparison(comparison);
 

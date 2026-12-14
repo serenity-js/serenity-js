@@ -3,6 +3,7 @@
 // them, such as its model, which would make the difference the model's rather than the skills'. It ends with a verdict
 // on each agent, and on all of them together: whether the skills did what they're for, which is a finding, not an error.
 import { type Agent, AGENTS } from '../agents/index.ts';
+import { AUTO } from '../runs.ts';
 import type { ProjectName } from '../work.ts';
 import type { RunRecord, VerdictThresholds } from './schemas.ts';
 import { points, type Share, shown, Summary } from './summary.ts';
@@ -108,6 +109,11 @@ export interface AgentComparison {
     readonly loading: Share | undefined;
     /** What of the agent differs between the conditions, such as its models or its version, each in a line; none when nothing does */
     readonly drift: readonly string[];
+    /**
+     * For an agent on "auto", which chooses a model for each run, so that its mix of models is part of the agent rather
+     * than drift: how many runs answered with each model, in each condition, most first; null for a pinned agent
+     */
+    readonly autoModels: { readonly withSkills: Readonly<Record<string, number>>, readonly withoutSkills: Readonly<Record<string, number>> } | null;
     readonly verdict: ComparisonVerdict;
 }
 
@@ -136,6 +142,26 @@ const driftShown = (drifted: Drifted) => `${ drifted.what }: ${ inEach(drifted) 
 /** How a verdict says what drifted, for `whose`, such as "its" or "copilot's" */
 const driftSaid = (whose: string, drifted: Drifted) => `${ whose } ${ drifted.what } differ between the conditions: ${ inEach(drifted) }`;
 
+/** What a run that reported no model is counted under, and drift says of runs none of which did */
+const UNREPORTED = '(not reported)';
+
+/**
+ * How many of `records` answered with each model, most first, then by name: a run that reported several is counted for
+ * each, and one that reported none, or whose stream couldn't be read, under UNREPORTED
+ */
+const modelCounts = (records: readonly RunRecord[]): Record<string, number> => {
+    const counts = new Map<string, number>();
+    const models = (record: RunRecord) => record.trace?.models.length ? new Set(record.trace.models) : [ UNREPORTED ];
+    records.forEach(record => models(record).forEach(model => counts.set(model, (counts.get(model) ?? 0) + 1)));
+    return Object.fromEntries([ ...counts ].sort(([ one, many ], [ other, more ]) => more - many || (one < other ? -1 : one > other ? 1 : 0)));
+};
+
+/** Models and how many runs answered with each, as the verdict says them: gpt-6-luna in 12 runs and mai-code-2-flash in 4 */
+const countsSaid = (counts: Readonly<Record<string, number>>) => {
+    const said = Object.entries(counts).map(([ model, runs ], index) => `${ model } in ${ runs }${ index === 0 ? ` ${ runs === 1 ? 'run' : 'runs' }` : '' }`);
+    return said.length === 0 ? 'no runs' : said.length === 1 ? said[0] : `${ said.slice(0, -1).join(', ') } and ${ said.at(-1) }`;
+};
+
 /** A share of no runs */
 const NONE: Share = { count: 0, of: 0 };
 
@@ -156,15 +182,16 @@ const compared = (withSkills: Share, withoutSkills: Share): Compared => ({
 const signed = (value: number | null) => value === null ? 'n/a' : value > 0 ? `+${ value }` : `${ value }`;
 
 /** What `of` gives each run, once each, sorted, joined: its models, or its agent's version */
-const allOf = (records: readonly RunRecord[], of: (record: RunRecord) => readonly string[]) => [ ...new Set(records.flatMap(of)) ].sort().join(', ') || '(not reported)';
+const allOf = (records: readonly RunRecord[], of: (record: RunRecord) => readonly string[]) => [ ...new Set(records.flatMap(of)) ].sort().join(', ') || UNREPORTED;
 
 export class Comparison {
 
     /**
      * The comparison of `withSkills`, the runs of the condition with skills, and `withoutSkills`, those without, with
-     * the verdicts `thresholds` decide
+     * the verdicts `thresholds` decide. An agent `pins` puts on "auto" chooses a model for each run, so its mix of
+     * models isn't drift, though its version still is
      */
-    static of(allWithSkills: readonly RunRecord[], allWithoutSkills: readonly RunRecord[], thresholds: VerdictThresholds): Comparison {
+    static of(allWithSkills: readonly RunRecord[], allWithoutSkills: readonly RunRecord[], thresholds: VerdictThresholds, pins: Readonly<Partial<Record<Agent, string>>>): Comparison {
         const ran = (records: readonly RunRecord[]) => new Set(records.map(record => record.agent));
         const inBoth = AGENTS.filter(agent => ran(allWithSkills).has(agent) && ran(allWithoutSkills).has(agent));
         const inOne = AGENTS.filter(agent => ! inBoth.includes(agent) && (ran(allWithSkills).has(agent) || ran(allWithoutSkills).has(agent)));
@@ -186,8 +213,9 @@ export class Comparison {
             // an agent whose runs pair up nowhere has no run to count in either, rather than no comparison
             const [ withStats, withoutStats ] = [ skilled.byAgent.get(agent) ?? NOTHING, unskilled.byAgent.get(agent) ?? NOTHING ];
             const [ theirsWith, theirsWithout ] = [ withSkills.filter(record => record.agent === agent), withoutSkills.filter(record => record.agent === agent) ];
+            const onAuto = pins[agent] === AUTO;
             const drifted: Drifted[] = [
-                { what: 'models', of: (record: RunRecord) => record.trace?.models ?? [] },
+                ...onAuto ? [] : [ { what: 'models', of: (record: RunRecord) => record.trace?.models ?? [] } ],
                 { what: 'versions', of: (record: RunRecord) => record.trace ? [ record.trace.agentVersion ] : [] },
             ].flatMap(({ what, of }) => {
                 const [ inWith, inWithout ] = [ allOf(theirsWith, of), allOf(theirsWithout, of) ];
@@ -201,7 +229,8 @@ export class Comparison {
                 loading: withStats.loading,
             };
             const verdict = ComparisonVerdict.of(theirsWith.length, shares, thresholds, drifted.map(each => driftSaid('its', each)));
-            return [ agent, { pairs: theirsWith.length, ...shares, drift, verdict } ] as const;
+            const autoModels = onAuto ? { withSkills: modelCounts(theirsWith), withoutSkills: modelCounts(theirsWithout) } : null;
+            return [ agent, { pairs: theirsWith.length, ...shares, drift, autoModels, verdict } ] as const;
         }));
         const agents = [ ...byAgent.values() ];
         const overall = ComparisonVerdict.of(agents.reduce((total, { pairs }) => total + pairs, 0), {
@@ -249,8 +278,10 @@ export class Comparison {
             '## Drift',
             '',
             ...drifted.length === 0
-                ? agents.length === 0 ? [] : [ 'Every agent answered with the same models, at the same versions, in the runs compared in both conditions.' ]
-                : drifted.map(([ agent, { drift } ]) => `- **${ agent }**: ${ drift.join('; ') }. Its difference may be the model's, not the skills'.`),
+                ? agents.length === 0 ? [] : [ agents.some(([ , { autoModels } ]) => autoModels !== null)
+                    ? 'No agent drifted: every agent answered at the same versions, and each pinned agent with the same models, in the runs compared in both conditions.'
+                    : 'Every agent answered with the same models, at the same versions, in the runs compared in both conditions.' ]
+                : drifted.map(([ agent, { drift } ]) => `- **${ agent }**: ${ drift.join('; ') }. Its difference may be the drift's, not the skills'.`),
             ...this.inOneCondition.length === 0 ? [] : [ '', ...this.inOneCondition.map(agent => `${ agent } ran in one condition only, so it has no comparison.`) ],
             ...this.unpaired.length === 0 ? [] : [
                 '',
@@ -270,6 +301,7 @@ export class Comparison {
         const verdicts = [ ...[ ...this.byAgent ].map(([ agent, { verdict } ]) => [ agent, verdict ] as const), [ 'overall', this.overall ] as const ];
         const failures = verdicts.filter(([ , verdict ]) => verdict.failed.length > 0);
         const undecided = verdicts.filter(([ , verdict ]) => verdict.undecided.length > 0);
+        const onAuto = [ ...this.byAgent ].flatMap(([ agent, { autoModels } ]) => autoModels === null ? [] : [ [ agent, autoModels ] as const ]);
         const { minPairs, minLoadingPercent, conventionsAllowancePoints } = this.thresholds;
         return [
             '## Verdict',
@@ -278,12 +310,13 @@ export class Comparison {
             '|---|---|---|',
             ...verdicts.map(([ who, verdict ]) => `| ${ who } | ${ verdict.pairs } | ${ verdict } |`),
             '',
-            ...failures.length === 0 && undecided.length === 0 ? [] : [
+            ...failures.length === 0 && undecided.length === 0 && onAuto.length === 0 ? [] : [
                 ...failures.map(([ who, verdict ]) => `- **${ who }** fails: ${ verdict.failed.join('; ') }.`),
                 ...undecided.map(([ who, verdict ]) => `- **${ who }** is too small to decide: ${ verdict.undecided.join('; ') }.`),
+                ...onAuto.map(([ agent, models ]) => `- **${ agent }** is on auto, whose mix of models is part of the agent: with skills, ${ countsSaid(models.withSkills) }; without, ${ countsSaid(models.withoutSkills) }.`),
                 '',
             ],
-            `Each passes with at least ${ minPairs } pairs of runs, of the same case, agent and repeat in both conditions, and the same models and versions of each agent in both, when its runs with skills load the skill files their cases need that the packages ship in at least ${ minLoadingPercent }% of them, are correct no less often than without, and pass the pattern rules that apply no more than ${ conventionsAllowancePoints } points less often than without. The verdict is a finding, so run's exit code doesn't depend on it.`,
+            `Each passes with at least ${ minPairs } pairs of runs, of the same case, agent and repeat in both conditions, the same version of each agent in both, and the same models of each pinned one, when its runs with skills load the skill files their cases need that the packages ship in at least ${ minLoadingPercent }% of them, are correct no less often than without, and pass the pattern rules that apply no more than ${ conventionsAllowancePoints } points less often than without. The verdict is a finding, so run's exit code doesn't depend on it.`,
         ];
     }
 }

@@ -6,8 +6,11 @@ import { runs } from './records.ts';
 
 const THRESHOLDS = { minPairs: 10, minLoadingPercent: 80, conventionsAllowancePoints: 5 };
 
-/** The comparison of `withSkills` and `withoutSkills`, by `thresholds` */
-const compare = (withSkills: RunRecord[], withoutSkills: RunRecord[], thresholds = THRESHOLDS) => Comparison.of(withSkills, withoutSkills, thresholds);
+/** Each agent pinned to a model of its own, as the comparison takes an agent whose pin isn't "auto" */
+const PINNED = { kiro: 'claude-sonnet-5.5', copilot: 'gpt-6-luna' };
+
+/** The comparison of `withSkills` and `withoutSkills`, by `thresholds`, with every agent pinned */
+const compare = (withSkills: RunRecord[], withoutSkills: RunRecord[], thresholds = THRESHOLDS) => Comparison.of(withSkills, withoutSkills, thresholds, PINNED);
 
 /** `records` with every run's trace naming `model`, and `version` */
 const answeredBy = (records: RunRecord[], model: string, version = '1.0.0') => records.map(record => ({ ...record, trace: { ...record.trace!, models: [ model ], agentVersion: version } }));
@@ -47,7 +50,7 @@ describe('the comparison of the conditions, with skills and without', () => {
             'versions: 3.5.0 with skills, 3.6.0 without',
         ]);
         expect(drifted.byAgent.get('copilot')!.drift).toEqual([]);
-        expect(drifted.toMarkdown()).toContain("- **kiro**: models: claude-sonnet-5.5 with skills, claude-sonnet-5.6 without; versions: 3.5.0 with skills, 3.6.0 without. Its difference may be the model's, not the skills'.");
+        expect(drifted.toMarkdown()).toContain("- **kiro**: models: claude-sonnet-5.5 with skills, claude-sonnet-5.6 without; versions: 3.5.0 with skills, 3.6.0 without. Its difference may be the drift's, not the skills'.");
     });
 
     it("counts a run whose agent changed nothing as not correct, in both conditions' rates, as the summary does", () => {
@@ -228,9 +231,9 @@ describe("the comparison's verdict", () => {
         expect(comparison.overall).toMatchObject({ verdict: 'fail', failed: [ '18 correct runs with skills, 20 without: 2 fewer' ] });
     });
 
-    describe('of an agent that drifted between the conditions', () => {
+    describe('of a pinned agent that drifted between the conditions', () => {
 
-        // the models a recorded evaluation's Copilot answered with, with a pin of "auto": 12 pairs, each with its own choice
+        // the models a recorded evaluation's Copilot answered with, as a pinned agent would drift between them
         const recorded = { withSkills: [ 'gpt-6-luna', 'mai-code-2-flash' ], withoutSkills: [ 'copilot-search-a', 'gpt-6-luna', 'mai-code-2-flash' ] };
         const said = 'models: gpt-6-luna, mai-code-2-flash with skills, copilot-search-a, gpt-6-luna, mai-code-2-flash without';
 
@@ -266,6 +269,82 @@ describe("the comparison's verdict", () => {
 
             expect(comparison.byAgent.get('copilot')!.verdict).toMatchObject({ verdict: 'fail', undecided: [] });
             expect(comparison.overall.verdict).toBe('fail');
+        });
+    });
+
+    describe('of an agent on "auto", whose mix of models is part of the agent', () => {
+
+        // the models a recorded evaluation's Copilot answered with, on "auto", which chose one for each run
+        const recorded = { withSkills: [ 'gpt-6-luna', 'mai-code-2-flash' ], withoutSkills: [ 'copilot-search-a', 'gpt-6-luna', 'mai-code-2-flash' ] };
+        const pins = { kiro: 'claude-sonnet-5.5', copilot: 'auto' };
+        const onAuto = (withSkills: RunRecord[], withoutSkills: RunRecord[]) => Comparison.of(withSkills, withoutSkills, thresholds, pins);
+
+        it("isn't drift, so its verdict passes, and reports each condition's models, with how many runs answered with each", () => {
+            const comparison = onAuto(
+                runs('copilot', { correct: 12, loaded: 20, models: recorded.withSkills }),
+                runs('copilot', { correct: 12, skills: false, models: recorded.withoutSkills }),
+            );
+
+            expect(comparison.byAgent.get('copilot')).toMatchObject({
+                drift: [],
+                autoModels: {
+                    withSkills: { 'gpt-6-luna': 12, 'mai-code-2-flash': 12 },
+                    withoutSkills: { 'copilot-search-a': 8, 'gpt-6-luna': 8, 'mai-code-2-flash': 8 },
+                },
+                verdict: { verdict: 'pass', undecided: [] },
+            });
+            expect(comparison.overall).toMatchObject({ verdict: 'pass', undecided: [] });
+            expect(comparison.toMarkdown()).toContain('- **copilot** is on auto, whose mix of models is part of the agent: with skills, gpt-6-luna in 12 runs and mai-code-2-flash in 12; without, copilot-search-a in 8 runs, gpt-6-luna in 8 and mai-code-2-flash in 8.');
+            expect(comparison.toMarkdown()).toContain('No agent drifted: every agent answered at the same versions, and each pinned agent with the same models, in the runs compared in both conditions.');
+        });
+
+        it('counts the runs that reported no model apart, so that every run is counted', () => {
+            const unreported = runs('copilot', { correct: 12, loaded: 20, models: [ 'gpt-6-luna' ], modelUnreported: 3 });
+            const comparison = onAuto(unreported, runs('copilot', { correct: 12, skills: false, models: [ 'gpt-6-luna' ] }));
+
+            expect(comparison.byAgent.get('copilot')!.autoModels!.withSkills).toEqual({ 'gpt-6-luna': 21, '(not reported)': 3 });
+            expect(comparison.toMarkdown()).toContain('with skills, gpt-6-luna in 21 runs and (not reported) in 3; without, gpt-6-luna in 24 runs.');
+        });
+
+        it("counts a run whose stream couldn't be read, which has no trace, as one that reported no model", () => {
+            const [ unread, ...others ] = runs('copilot', { correct: 12, loaded: 20, models: [ 'gpt-6-luna' ] });
+            const comparison = onAuto([ { ...unread, trace: null }, ...others ], runs('copilot', { correct: 12, skills: false, models: [ 'gpt-6-luna' ] }));
+
+            expect(comparison.byAgent.get('copilot')!.autoModels!.withSkills).toEqual({ 'gpt-6-luna': 23, '(not reported)': 1 });
+        });
+
+        it('says there were no runs to count where none of its runs pair up', () => {
+            const comparison = onAuto(runs('copilot', { correct: 1, of: 1 }), runs('copilot', { correct: 1, of: 2, skills: false }).slice(1));
+
+            expect(comparison.toMarkdown()).toContain('- **copilot** is on auto, whose mix of models is part of the agent: with skills, no runs; without, no runs.');
+        });
+
+        it('lists the models that answered most runs first', () => {
+            const comparison = onAuto(
+                runs('copilot', { correct: 12, loaded: 20, models: [ 'mai-code-2-flash', 'gpt-6-luna', 'gpt-6-luna' ] }),
+                runs('copilot', { correct: 12, skills: false, models: [ 'gpt-6-luna' ] }),
+            );
+
+            expect(Object.entries(comparison.byAgent.get('copilot')!.autoModels!.withSkills)).toEqual([ [ 'gpt-6-luna', 16 ], [ 'mai-code-2-flash', 8 ] ]);
+        });
+
+        it('still drifts when its CLI version differs between the conditions', () => {
+            const comparison = onAuto(
+                answeredBy(runs('copilot', { correct: 12, loaded: 20 }), 'gpt-6-luna', '1.0.114'),
+                answeredBy(runs('copilot', { correct: 12, skills: false }), 'mai-code-2-flash', '1.0.115'),
+            );
+
+            expect(comparison.byAgent.get('copilot')!.drift).toEqual([ 'versions: 1.0.114 with skills, 1.0.115 without' ]);
+            expect(comparison.overall).toMatchObject({ verdict: 'too small to decide', undecided: [ "copilot's versions differ between the conditions: 1.0.114 with skills, 1.0.115 without" ] });
+        });
+
+        it('leaves a pinned agent whose models differ drifting, as before', () => {
+            const comparison = onAuto(
+                answeredBy(runs('kiro', { correct: 12, loaded: 20 }), 'claude-sonnet-5.5'),
+                answeredBy(runs('kiro', { correct: 12, skills: false }), 'claude-sonnet-5.6'),
+            );
+
+            expect(comparison.byAgent.get('kiro')).toMatchObject({ drift: [ 'models: claude-sonnet-5.5 with skills, claude-sonnet-5.6 without' ], autoModels: null, verdict: { verdict: 'too small to decide' } });
         });
     });
 
@@ -314,7 +393,7 @@ describe("the comparison's verdict", () => {
             '- **copilot** fails: 10 correct runs with skills, 12 without: 2 fewer.',
             '- **overall** fails: 22 correct runs with skills, 24 without: 2 fewer.',
             '',
-            "Each passes with at least 10 pairs of runs, of the same case, agent and repeat in both conditions, and the same models and versions of each agent in both, when its runs with skills load the skill files their cases need that the packages ship in at least 80% of them, are correct no less often than without, and pass the pattern rules that apply no more than 5 points less often than without. The verdict is a finding, so run's exit code doesn't depend on it.",
+            "Each passes with at least 10 pairs of runs, of the same case, agent and repeat in both conditions, the same version of each agent in both, and the same models of each pinned one, when its runs with skills load the skill files their cases need that the packages ship in at least 80% of them, are correct no less often than without, and pass the pattern rules that apply no more than 5 points less often than without. The verdict is a finding, so run's exit code doesn't depend on it.",
         ]);
         expect(JSON.parse(JSON.stringify(comparison))).toMatchObject({
             byAgent: { kiro: { verdict: { verdict: 'pass', pairs: 24, failed: [], undecided: [] } }, copilot: { verdict: { verdict: 'fail', pairs: 24 } } },

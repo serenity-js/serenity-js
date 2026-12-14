@@ -732,6 +732,23 @@ describe('the run command', { timeout: 30_000 }, () => {
         expect(JSON.parse(readFileSync(join(args.out, 'with-skills', 'summary.json'), 'utf8')).runs).toBe(1);
     });
 
+    it("never stops for the models of an agent on auto, and reports them in the comparison, as Copilot's choices of a recorded evaluation", async () => {
+        // two recorded Copilot runs, on auto, one answered by mai-code-2-flash, the other by gpt-6-luna: every run with
+        // skills answered with one, and every run without with the other, which would be drift for a pinned agent
+        const choosing: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            const withSkills = resultsOf('with-skills').plan()!.some(({ id }) => options.cwd.endsWith(id));
+            writeFileSync(options.stdout, fixture(withSkills ? 'copilot-cli.tests-call-no-api.jsonl' : 'copilot-cli.auto-mode.jsonl'));
+            return finished;
+        };
+
+        await runCases({ ...args, agents: [ 'copilot' ], repeats: 2, conditions: [ 'with-skills', 'without-skills' ] }, dependencies({ startAgent: choosing, randomness: scripted([ 'aaaa0001', 'aaaa0002', 'aaaa0003', 'aaaa0004' ]) }));
+
+        const { copilot } = JSON.parse(readFileSync(join(args.out, 'comparison.json'), 'utf8')).byAgent;
+        expect(copilot.drift).toEqual([]);
+        expect(copilot.autoModels).toEqual({ withSkills: { 'mai-code-2-flash': 2 }, withoutSkills: { 'gpt-6-luna': 2 } });
+    });
+
     it("refuses to start when the monorepo isn't at a commit, which conditions.json names the packages by, before it prepares anything", async () => {
         await expect(runCases(args, dependencies({ commitOf: () => undefined }))).rejects.toThrow(
             `nothing run: the monorepo, ${ workspaceRoot }, isn't at a commit: conditions.json names the commit the packages were packed from`,

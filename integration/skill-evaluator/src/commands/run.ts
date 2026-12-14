@@ -308,7 +308,7 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
         if (scored.has('with-skills') && scored.has('without-skills')) {
             let comparison: Comparison | undefined;
             try {
-                comparison = Comparison.of(scored.get('with-skills')!, scored.get('without-skills')!, config.verdict);
+                comparison = Comparison.of(scored.get('with-skills')!, scored.get('without-skills')!, config.verdict, config.models);
                 evaluation.saveComparison(comparison);
             }
             catch (error) {

@@ -26,7 +26,10 @@ export function preflightProblems(
     ];
 }
 
-/** A pin that takes whichever model the agent picks, for a robustness check, rather than a model of its own. */
+/**
+ * A pin that takes whichever model the agent picks for each run, as Copilot's auto mode does, rather than a model of its
+ * own: its mix of models is part of the agent, so no model it answers with stops the evaluation, nor is drift
+ */
 export const AUTO = 'auto';
 
 /**

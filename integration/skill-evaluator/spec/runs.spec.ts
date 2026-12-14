@@ -286,7 +286,7 @@ describe('modelProblem', () => {
         expect(modelProblem('claude-opus-5.5', [])).toEqual({ stop: undefined, unreported: true });
     });
 
-    it('takes any models the stream reports when the pin is "auto", for the robustness check', () => {
+    it('takes any models the stream reports when the pin is "auto", whose mix of models is part of the agent', () => {
         expect(modelProblem('auto', [ 'claude-sonnet-5.5' ])).toEqual({ stop: undefined, unreported: false });
         expect(modelProblem('auto', [ 'claude-sonnet-5.5', 'gpt-5.4' ])).toEqual({ stop: undefined, unreported: false });
         expect(modelProblem('auto', [])).toEqual({ stop: undefined, unreported: true });

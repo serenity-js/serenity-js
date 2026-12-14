@@ -66,9 +66,11 @@ pnpm run eval run specs
 
 `config.json` pins each agent's model, sets the port of the local API server, `apiServer.port`, the runs' and the
 checks' timeouts, and the thresholds of the comparison's verdict, in `verdict`: `minPairs`, 10, `minLoadingPercent`, 80,
-and `conventionsAllowancePoints`, 5. Copilot's pin is `auto`, which lets Copilot choose a model for each run, from those
-your plan has, so its runs may answer with several, and neither its verdict nor the verdict overall can pass
-unless both conditions' runs chose the same ones: each fails, or is too small to decide.
+and `conventionsAllowancePoints`, 5. Copilot's pin is `auto`, since the licence the evaluation runs under only has
+Copilot Fusion, which has no model of its own: it chooses a model for each run, from those your plan has, so its runs
+may answer with several. For an agent on `auto`, that mix is part of the agent: no model it answers with stops the
+evaluation, and the comparison reports how many runs answered with each, in each condition, rather than taking a
+different mix for drift.
 
 ## Specs directories
 
@@ -309,14 +311,14 @@ adapter can't read, such as one with a line that isn't JSON before its last, or 
 agent exited with an error, or the timeout stopped it, with no `trace` in its `result.json`, and an `agentFailure` that
 says why the stream couldn't be read, in a line, and that the agent's log is in `agent.log`, next to it. After an agent
 that exited with 0, it makes the run one that couldn't be scored, which `run` names once it has tried them all, and
-fails, as it does for a run that couldn't be run. A stream that names another model than the one `config.json` pins
-stops the evaluation: the rest of the runs aren't started, and `run` says how many weren't, and what went wrong with
-those it tried. The results directory keeps what the runs before it left, and a new evaluation needs another `--out`.
-Then `run` empties the project's `directories` in the working copy, so nothing the agent's own test runs left there can
-make a scenario pass, and runs `npx tsc --noEmit` and `npm test` there, sandboxed and without credentials, as
-`check-references` runs them, with their output in `tsc.log` and `test.log`. When `npm test` fails, the harness probes
-the APIs the case names, on the local API server, and when one doesn't answer, the evaluation stops, as it does for
-another model, since every later run's tests would fail with it.
+fails, as it does for a run that couldn't be run. A stream that names another model than the one `config.json` pins,
+unless the pin is `auto`, stops the evaluation: the rest of the runs aren't started, and `run` says how many weren't,
+and what went wrong with those it tried. The results directory keeps what the runs before it left, and a new evaluation
+needs another `--out`. Then `run` empties the project's `directories` in the working copy, so nothing the agent's own
+test runs left there can make a scenario pass, and runs `npx tsc --noEmit` and `npm test` there, sandboxed and without
+credentials, as `check-references` runs them, with their output in `tsc.log` and `test.log`. When `npm test` fails, the
+harness probes the APIs the case names, on the local API server, and when one doesn't answer, the evaluation stops, as
+it does for another model, since every later run's tests would fail with it.
 
 A run is `correct` when both pass, and `incorrect` otherwise, but for a `no-change`, and an `agent-failure`, a run whose agent exited with
 an error before its time was up, or made no tool calls, or left a stream that couldn't be read after an error or a
@@ -340,33 +342,34 @@ left is no file of the run's, and nothing it points to is read. A judge rule, on
 made one of the project's `directories` a link out of the working copy couldn't be scored: the harness neither empties
 nor checks what the link leads to. `run` refuses to start where the harness can't sandbox its checks, as on Linux, or inside another sandbox.
 
-The results go in `--out`, by default in `integration/skill-evaluator/target/<date and time>/`, which git ignores, a [results
-directory](#the-results-format) for each condition, `with-skills/` and `without-skills/`, with the local API server's
-log of every run next to them, in `server.jsonl`. Each holds `plan.json`, its condition's runs, with their places in the
-schedule of both, the saved lockfile, and each run's `stream.jsonl`, `agent.log`, `diff.patch`, `shell.json`,
-`result.json`, `reply.md`, `tsc.log` and `test.log`. Before the first run starts, it saves each condition's
-`conditions.json`, what its runs evaluate: the commit the monorepo was at as the packages were packed, and not where it
-is, so the results name nobody; and each package's integrity hash, as the saved lockfile installed it, which tells the
-build apart even when the monorepo has changes it hasn't committed; whether
-the packages shipped their skills, and a hash of the skills they ship, the same in both; the specs' commit, if they're
-in a repository, and a hash of each case's request, its prompt, `case.json`, reference solution and project, and of the
-rules; the template's commit, in full; the saved lockfile's hash; the local API server's port; each agent's pinned
-model and version; and the thresholds of the comparison's verdict. Once the runs have all been tried, or the evaluation
-stopped or failed, it saves each condition's
-`summary.json` and `summary.md`, the statistics of the runs it scored, agent by agent: among them, how many sent their
-tests to another host than the local API server, and how many of a case that needs no skill file read one, neither of
-which counts against a run. With both conditions, it saves their comparison too, in `comparison.json` and
-`comparison.md`: over the case, agent and repeat combinations that ran in both, each agent's correct runs and
+The results go in `--out`, by default in `integration/skill-evaluator/target/<date and time>/`, which git ignores, a
+[results directory](#the-results-format) for each condition, `with-skills/` and `without-skills/`, with the local API
+server's log of every run next to them, in `server.jsonl`. Each holds `plan.json`, its condition's runs, with their
+places in the schedule of both, the saved lockfile, and each run's `stream.jsonl`, `agent.log`, `diff.patch`,
+`shell.json`, `result.json`, `reply.md`, `tsc.log` and `test.log`. Before the first run starts, it saves each
+condition's `conditions.json`, what its runs evaluate: the commit the monorepo was at as the packages were packed, and
+not where it is, so the results name nobody; and each package's integrity hash, as the saved lockfile installed it,
+which tells the build apart even when the monorepo has changes it hasn't committed; whether the packages shipped their
+skills, and a hash of the skills they ship, the same in both; the specs' commit, if they're in a repository, and a hash
+of each case's request, its prompt, `case.json`, reference solution and project, and of the rules; the template's
+commit, in full; the saved lockfile's hash; the local API server's port; each agent's pinned model and version; and the
+thresholds of the comparison's verdict. Once the runs have all been tried, or the evaluation stopped or failed, it saves
+each condition's `summary.json` and `summary.md`, the statistics of the runs it scored, agent by agent: among them, how
+many sent their tests to another host than the local API server, and how many of a case that needs no skill file read
+one, neither of which counts against a run. With both conditions, it saves their comparison too, in `comparison.json`
+and `comparison.md`: over the case, agent and repeat combinations that ran in both, each agent's correct runs and
 conventions with skills and without, the difference in points, n/a where a condition has no run to count, and whether it
-loaded the right skills. The comparison flags an agent whose models or version differ between the conditions, in the
-runs compared, as their records have them, since the difference would then be the model's as much as the skills'. It
-lists the runs whose pair in the other condition didn't run, as when the evaluation stopped between the two, apart,
-uncounted.
+loaded the right skills. The comparison flags an agent whose version differs between the conditions, in the runs
+compared, as their records have them, and a pinned agent whose models do, since the difference would then be theirs as
+much as the skills'. For an agent on `auto`, it reports how many runs answered with each model, in each condition, as
+`autoModels`, and in `comparison.md`'s verdict: a run that used several is counted for each, and one that reported none,
+or whose stream couldn't be read, as `(not reported)`. It lists the runs whose pair in the other condition didn't run,
+as when the evaluation stopped between the two, apart, uncounted.
 
-The comparison ends with a verdict on each agent, and one overall, over every agent's paired runs together, their
-counts added up: `pass`, `fail` or `too small to decide`. It's too small to decide with fewer than `minPairs` pairs of
-runs, of the same case, agent and repeat in both conditions, and, where it would pass, when an agent's models or
-version differ between the conditions, in the runs compared, since the difference may then be the model's, overall
+The comparison ends with a verdict on each agent, and one overall, over every agent's paired runs together, their counts
+added up: `pass`, `fail` or `too small to decide`. It's too small to decide with fewer than `minPairs` pairs of runs, of
+the same case, agent and repeat in both conditions, and, where it would pass, when an agent's version differs between
+the conditions, in the runs compared, or a pinned agent's models do, since the difference may then be theirs, overall
 when any agent's do; `comparison.json` and `comparison.md` say why, as each verdict's `undecided`. A verdict that fails
 a criterion fails, whatever drifted. Otherwise it passes when, over the paired runs:
 
