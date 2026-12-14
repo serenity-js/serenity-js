@@ -66,7 +66,9 @@ pnpm run eval run specs
 
 `config.json` pins each agent's model, sets the port of the local API server, `apiServer.port`, the runs' and the
 checks' timeouts, and the thresholds of the comparison's verdict, in `verdict`: `minPairs`, 10, `minLoadingPercent`, 80,
-and `conventionsAllowancePoints`, 5.
+and `conventionsAllowancePoints`, 5. Copilot's pin is `auto`, which lets Copilot choose a model for each run, from those
+your plan has, so its runs may answer with several, and its verdict is too small to decide unless both conditions' runs
+chose the same ones.
 
 ## Specs directories
 
@@ -198,7 +200,12 @@ yours from `~/.npmrc`.
 Each run gets a copy of the project, with its links and modes as they are, with its case's project laid over it, as
 `check-references` lays it, in `<work>/runs/<id>/`, and homes of its own, in `<work>/homes/<id>/`, with a `TMPDIR` of its own,
 `skill-evaluator-<id>` in the system's temporary directory, whose path is short enough for a socket's, which macOS limits
-to 104 bytes, and which is removed once the agent is done. Its `TMPPREFIX` is `<TMPDIR>/zsh`: zsh names the files of its
+to 104 bytes, and which is removed once the agent is done. macOS's `mktemp` makes its files in the user's temporary
+directory, as `confstr`'s `_CS_DARWIN_USER_TEMP_DIR` names it, whatever `TMPDIR` says, which the agents' sandboxes
+refuse, as they should, since it holds the default `<work>` and every run's `TMPDIR`; so the run's `HOME` has a `mktemp`
+of its own, in `.local/bin`, first on the agent's `PATH`, which runs the system's with `-p "$TMPDIR"` when it's given
+no template and no `-p`, and as it is otherwise, so a relative template is still made in the working directory. Its
+`TMPPREFIX` is `<TMPDIR>/zsh`: zsh names the files of its
 here-documents and `=(…)` process substitutions with the prefix `TMPPREFIX`, `/tmp/zsh` unless it's set, so they're
 `<TMPDIR>/zsh…`, in a directory that's there. bash, sh, dash and ksh don't need either for a here-document, and tcsh
 writes its in `TMPDIR`. The copy is committed twice: in a repository of its own, in it, as a user's project has, which
@@ -227,7 +234,8 @@ sandbox lets them read the directories on your `PATH`, by default, but not where
 `bin/npm` to `lib/node_modules/npm`, so the run's Copilot settings name the same directories, as
 `sandbox.userPolicy.filesystem.readonlyPaths`. The tool directories never include `/`, nor your home directory itself,
 or a directory it's in, as `HOME` names it or as your account has it, nor a directory that resolves to one of them
-through links. Each agent gets only the directories of your `PATH` its sandbox lets it read: the system's,
+through links. Each agent gets its run's own commands, in its `HOME`, then only the directories of your `PATH` its
+sandbox lets it read: the system's,
 `/usr/local/bin`, `/usr/local/sbin`, `/System/Cryptexes/App/usr/bin`, `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, and
 the tools', as they resolve, where your `PATH` reaches them through a link, as fnm's does. Node.js gives up looking a
 command up, with `spawn EPERM`, at an entry the sandbox refuses, such as sdkman's
@@ -237,8 +245,9 @@ not permitted`, rather than `command not found`, when one is closed, as `/pkg/en
 
 A run that couldn't run the project's tests is still saved, but `run` names it once it has tried them all, and fails, as
 it does for a run that couldn't be run: a run whose case names an API, which ran, or tried to run, the project's tests,
-but whose tests made no request of the local API server, most likely because they couldn't reach it, though an edit that
-keeps them from compiling, or a run of only some of them, would too, and a run whose agent's sandbox refused the
+but whose tests made no request of the local API server, and printed no results, most likely because they couldn't
+start, or reach it; a run whose tests said the agent's sandbox blocked the local API server, as `Blocked by Kiro sandbox
+network policy: 127.0.0.1`; and a run whose agent's sandbox refused the
 project's tests or type check, in a shell call that runs them: a package manager's `test` script, or another whose name
 says it tests or type checks, such as `test:unit` or `typecheck`, or `tsc` or `mocha`, as themselves, or run by `npx`,
 `cross-env`, `node`, a shell's `-c` or a package manager. A refusal in such a call is taken for the tests', unless
@@ -264,6 +273,15 @@ that names a route, is only named, and a command Copilot's telemetry says its sa
 `shell_error_category` of `sandbox_denied`, which `run` names by the last line the command printed, whatever it says, or
 else by the command, unless every line it printed that says an operation wasn't permitted names only paths in the
 working copy.
+
+The results of tests that ran are what mocha and Serenity/JS print of them, in the output of a shell call that runs the
+tests: mocha's counts, such as `2 passing (44ms)` or `1 failing`, its mark of a test that passed, `✔`, Serenity/JS's
+outcome of a scenario or an activity, such as `✓ Execution successful (554ms)`, and the line of its execution summary
+for a category, such as `Calculation jobs: 1 failed, 1 total (27ms)`. A run whose tests printed results, but made no
+request of the local API server, though its case names an API, ran tests that don't call it, such as
+`npm test -- --grep "Calculation jobs"`, for a scenario that calls none, which is the agent's choice, not its
+environment's doing. `run` names it once it has tried them all, and doesn't fail, and the run's `shell.json` says the
+tests ran, as `testsRan`, and how many requests the agent's commands made of the local API server, as `apiRequests`.
 
 A run whose agent didn't run the project's tests, as the commands its shell calls ran say, such as one that only type
 checked and linted, isn't its environment's doing: it's the agent's choice, which its results are scored by. `run` names
@@ -341,7 +359,10 @@ uncounted.
 
 The comparison ends with a verdict on each agent, and one overall, over every agent's paired runs together, their
 counts added up: `pass`, `fail` or `too small to decide`. It's too small to decide with fewer than `minPairs` pairs of
-runs, of the same case, agent and repeat in both conditions. Otherwise it passes when, over the paired runs:
+runs, of the same case, agent and repeat in both conditions, and, where it would pass, when an agent's models or
+version differ between the conditions, in the runs compared, since the difference may then be the model's, overall
+when any agent's do; `comparison.json` and `comparison.md` say why, as each verdict's `undecided`. A verdict that fails
+a criterion fails, whatever drifted. Otherwise it passes when, over the paired runs:
 
 - **Loading** passes in at least `minLoadingPercent`% of the runs with skills it was scored on: those whose case needs a
   skill file the packages ship, but for agent failures and runs whose stream couldn't be read. With no such run, as
@@ -431,13 +452,14 @@ with each problem named by its path and the file. The summary reports each agent
 ## The event streams
 
 The parsers read each agent's stream of events, in `src/streams.ts`, for what the agent did: its tool calls, the skill
-files it read, the models it used and what it reports it used. `spec/fixtures/` holds recorded streams, trimmed:
-message chunks, the deltas of Copilot's tool calls, its encrypted reasoning and Kiro's session updates other than
-its usage dropped, and tool outputs and file contents replaced with `[trimmed]`. In `copilot-cli.auto-mode.jsonl`,
-Copilot's encrypted ID of each model call, which it writes as `apiCallId`, and
-again as the next call's `previousResponseId` and in a usage checkpoint's `model_call_id`, is redacted as
-`[redacted: generic-api-key]`: nothing reads them, and gitleaks takes them for keys. `copilot-cli.synthetic.jsonl` is
-written by hand, in the shapes of the recorded events.
+files it read, the models it used and what it reports it used. `spec/fixtures/` holds recorded streams, trimmed: message
+chunks, the deltas of Copilot's tool calls, its encrypted reasoning and Kiro's session updates other than its usage
+dropped, and tool outputs and file contents replaced with `[trimmed]`. In `copilot-cli.auto-mode.jsonl`, Copilot's
+encrypted ID of each model call, which it writes as `apiCallId`, and again as the next call's `previousResponseId` and
+in a usage checkpoint's `model_call_id`, is redacted as `[redacted: generic-api-key]`: nothing reads them, and gitleaks
+takes them for keys. `copilot-cli.tests-call-no-api.jsonl` keeps the output of its test calls, whose results its specs
+read, and has its IDs redacted the same way. `copilot-cli.synthetic.jsonl` is written by hand, in the shapes of the
+recorded events.
 
 A skill file counts as read whichever way the agent reads it: with a file-reading tool (Kiro's `read_file`, Copilot's
 `view`), with a shell command that prints its contents (`cat`, `head`, `tail`, `less`, `more`, `bat` or `sed -n`), or,

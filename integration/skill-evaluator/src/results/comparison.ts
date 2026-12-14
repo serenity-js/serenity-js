@@ -37,10 +37,14 @@ const said = (share: Share, how: string) => `${ percent(points(share)) }% ${ how
 /** Whether the skills did what they're for, over some paired runs: each criterion they failed, and by how much */
 export class ComparisonVerdict {
 
-    /** The verdict on `pairs` pairs of runs, with skills and without, whose shares are `compared`, by `thresholds` */
-    static of(pairs: number, compared: { correct: Compared, conventions: Compared, loading: Share | undefined }, thresholds: VerdictThresholds): ComparisonVerdict {
+    /**
+     * The verdict on `pairs` pairs of runs, with skills and without, whose shares are `compared`, by `thresholds`. What
+     * `drifted` between the conditions, such as the models an agent answered with, each said as why the verdict can't
+     * pass, keeps it from passing, since the difference may be the drift's rather than the skills'
+     */
+    static of(pairs: number, compared: { correct: Compared, conventions: Compared, loading: Share | undefined }, thresholds: VerdictThresholds, drifted: readonly string[] = []): ComparisonVerdict {
         if (pairs < thresholds.minPairs) {
-            return new ComparisonVerdict('too small to decide', pairs, []);
+            return new ComparisonVerdict('too small to decide', pairs, [], [ `${ pairs } ${ pairs === 1 ? 'pair' : 'pairs' } of runs, fewer than the ${ thresholds.minPairs } it needs` ]);
         }
         const { correct, conventions, loading } = compared;
         const failed: string[] = [];
@@ -65,7 +69,10 @@ export class ComparisonVerdict {
                 failed.push(`the pattern rules passed ${ said(withSkills, 'of the times they applied with skills') }, ${ said(withoutSkills, 'without') }: ${ percent(lower) } points lower, ${ short(lower - thresholds.conventionsAllowancePoints) } more than the ${ thresholds.conventionsAllowancePoints } it allows`);
             }
         }
-        return new ComparisonVerdict(failed.length === 0 ? 'pass' : 'fail', pairs, failed);
+        if (failed.length > 0) {
+            return new ComparisonVerdict('fail', pairs, failed, []);
+        }
+        return drifted.length > 0 ? new ComparisonVerdict('too small to decide', pairs, [], drifted) : new ComparisonVerdict('pass', pairs, [], []);
     }
 
     readonly verdict: VerdictOutcome;
@@ -73,11 +80,14 @@ export class ComparisonVerdict {
     readonly pairs: number;
     /** Each criterion that failed, saying by how much; none unless the verdict is a fail */
     readonly failed: readonly string[];
+    /** Why it's too small to decide: too few pairs of runs, or what drifted between the conditions; none otherwise */
+    readonly undecided: readonly string[];
 
-    private constructor(verdict: VerdictOutcome, pairs: number, failed: readonly string[]) {
+    private constructor(verdict: VerdictOutcome, pairs: number, failed: readonly string[], undecided: readonly string[]) {
         this.verdict = verdict;
         this.pairs = pairs;
         this.failed = failed;
+        this.undecided = undecided;
     }
 
     toString(): string {
@@ -85,7 +95,7 @@ export class ComparisonVerdict {
     }
 
     toJSON(): object {
-        return { verdict: this.verdict, pairs: this.pairs, failed: this.failed };
+        return { verdict: this.verdict, pairs: this.pairs, failed: this.failed, undecided: this.undecided };
     }
 }
 
@@ -109,6 +119,16 @@ export interface UnpairedRun {
     readonly repeat: number;
     readonly condition: ProjectName;
 }
+
+/** What of an agent differs between the conditions, such as its models, and what it was in each */
+interface Drifted {
+    readonly what: string;
+    readonly withSkills: string;
+    readonly withoutSkills: string;
+}
+
+/** How a verdict says what drifted, for `whose`, such as "its" or "copilot's" */
+const driftSaid = (whose: string, { what, withSkills, withoutSkills }: Drifted) => `${ whose } ${ what } differ between the conditions: ${ withSkills } with skills, ${ withoutSkills } without`;
 
 /** A share of no runs */
 const NONE: Share = { count: 0, of: 0 };
@@ -154,30 +174,35 @@ export class Comparison {
         ].filter(({ record }) => inBoth.includes(record.agent))
             .map(({ record, condition }) => ({ id: record.id, agent: record.agent, case: record.case, repeat: record.repeat, condition }));
         const [ skilled, unskilled ] = [ Summary.of(withSkills), Summary.of(withoutSkills) ];
+        // what drifted of each agent, for the verdict overall to say whose
+        const driftedBy = new Map<Agent, Drifted[]>();
         const byAgent = new Map(inBoth.map(agent => {
             // an agent whose runs pair up nowhere has no run to count in either, rather than no comparison
             const [ withStats, withoutStats ] = [ skilled.byAgent.get(agent) ?? NOTHING, unskilled.byAgent.get(agent) ?? NOTHING ];
             const [ theirsWith, theirsWithout ] = [ withSkills.filter(record => record.agent === agent), withoutSkills.filter(record => record.agent === agent) ];
-            const drift = [
+            const drifted: Drifted[] = [
                 { what: 'models', of: (record: RunRecord) => record.trace?.models ?? [] },
                 { what: 'versions', of: (record: RunRecord) => record.trace ? [ record.trace.agentVersion ] : [] },
             ].flatMap(({ what, of }) => {
                 const [ inWith, inWithout ] = [ allOf(theirsWith, of), allOf(theirsWithout, of) ];
-                return inWith === inWithout ? [] : [ `${ what }: ${ inWith } with skills, ${ inWithout } without` ];
+                return inWith === inWithout ? [] : [ { what, withSkills: inWith, withoutSkills: inWithout } ];
             });
+            driftedBy.set(agent, drifted);
+            const drift = drifted.map(({ what, withSkills: inWith, withoutSkills: inWithout }) => `${ what }: ${ inWith } with skills, ${ inWithout } without`);
             const shares = {
                 correct: compared(withStats.correct, withoutStats.correct),
                 conventions: compared(withStats.conventions, withoutStats.conventions),
                 loading: withStats.loading,
             };
-            return [ agent, { pairs: theirsWith.length, ...shares, drift, verdict: ComparisonVerdict.of(theirsWith.length, shares, thresholds) } ] as const;
+            const verdict = ComparisonVerdict.of(theirsWith.length, shares, thresholds, drifted.map(each => driftSaid('its', each)));
+            return [ agent, { pairs: theirsWith.length, ...shares, drift, verdict } ] as const;
         }));
         const agents = [ ...byAgent.values() ];
         const overall = ComparisonVerdict.of(agents.reduce((total, { pairs }) => total + pairs, 0), {
             correct: compared(added(agents.map(({ correct }) => correct.withSkills)) ?? NONE, added(agents.map(({ correct }) => correct.withoutSkills)) ?? NONE),
             conventions: compared(added(agents.map(({ conventions }) => conventions.withSkills)) ?? NONE, added(agents.map(({ conventions }) => conventions.withoutSkills)) ?? NONE),
             loading: added(agents.map(({ loading }) => loading)),
-        }, thresholds);
+        }, thresholds, [ ...driftedBy ].flatMap(([ agent, drifted ]) => drifted.map(each => driftSaid(`${ agent }'s`, each))));
         return new Comparison(byAgent, inOne, unpaired, overall, thresholds);
     }
 
@@ -238,6 +263,7 @@ export class Comparison {
     private verdictMarkdown(): string[] {
         const verdicts = [ ...[ ...this.byAgent ].map(([ agent, { verdict } ]) => [ agent, verdict ] as const), [ 'overall', this.overall ] as const ];
         const failures = verdicts.filter(([ , verdict ]) => verdict.failed.length > 0);
+        const undecided = verdicts.filter(([ , verdict ]) => verdict.undecided.length > 0);
         const { minPairs, minLoadingPercent, conventionsAllowancePoints } = this.thresholds;
         return [
             '## Verdict',
@@ -246,8 +272,12 @@ export class Comparison {
             '|---|---|---|',
             ...verdicts.map(([ who, verdict ]) => `| ${ who } | ${ verdict.pairs } | ${ verdict } |`),
             '',
-            ...failures.length === 0 ? [] : [ ...failures.map(([ who, verdict ]) => `- **${ who }** fails: ${ verdict.failed.join('; ') }.`), '' ],
-            `Each passes with at least ${ minPairs } pairs of runs, of the same case, agent and repeat in both conditions, when its runs with skills load the skill files their cases need that the packages ship in at least ${ minLoadingPercent }% of them, are correct no less often than without, and pass the pattern rules that apply no more than ${ conventionsAllowancePoints } points less often than without. The verdict is a finding, so run's exit code doesn't depend on it.`,
+            ...failures.length === 0 && undecided.length === 0 ? [] : [
+                ...failures.map(([ who, verdict ]) => `- **${ who }** fails: ${ verdict.failed.join('; ') }.`),
+                ...undecided.map(([ who, verdict ]) => `- **${ who }** is too small to decide: ${ verdict.undecided.join('; ') }.`),
+                '',
+            ],
+            `Each passes with at least ${ minPairs } pairs of runs, of the same case, agent and repeat in both conditions, and the same models and versions of each agent in both, when its runs with skills load the skill files their cases need that the packages ship in at least ${ minLoadingPercent }% of them, are correct no less often than without, and pass the pattern rules that apply no more than ${ conventionsAllowancePoints } points less often than without. The verdict is a finding, so run's exit code doesn't depend on it.`,
         ];
     }
 }

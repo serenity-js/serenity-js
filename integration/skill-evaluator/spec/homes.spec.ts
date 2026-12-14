@@ -1,12 +1,14 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ToolDirectories } from '../src/agent-tools.ts';
 import { ALLOWED_HOSTS } from '../src/agents/agent.ts';
 import { credentialProblems, otherProblems, prepareAgentHomes } from '../src/agents/index.ts';
+import { RunEnvironment } from '../src/run-environment.ts';
 
 describe('prepareAgentHomes', () => {
 
@@ -42,8 +44,49 @@ describe('prepareAgentHomes', () => {
             npm_config_cache: join(homes, 'npm-cache'),
         });
         expect(readdirSync(env.COPILOT_HOME)).toEqual([ 'settings.json' ]);
-        expect(readdirSync(env.HOME)).toEqual([]);
+        expect(readdirSync(env.HOME)).toEqual([ '.local' ]);
         expect(readdirSync(env.TMPDIR)).toEqual([]);
+    });
+
+    describe("gives the run's shell commands a mktemp that makes its files in the run's TMPDIR", () => {
+
+        // macOS's mktemp makes them in the user's temporary directory, as confstr's _CS_DARWIN_USER_TEMP_DIR names it,
+        // whatever TMPDIR says, which the agents' sandboxes refuse, as a recorded run's mktemp -d was:
+        // "mktemp: mkdtemp failed on /var/folders/…/T/tmp.6wWH7lY1qZ: Operation not permitted"
+        let project: string;
+        /** What `script` prints, run by sh in the run's working copy, `project`, with the environment its agent gets */
+        const printed = (script: string) => {
+            const env = prepareAgentHomes(join(homes, runId), join(homes, 'npm-cache'), tools, join(homes, 'tmp', runId));
+            const done = spawnSync('/bin/sh', [ '-c', script ], { cwd: project, env: RunEnvironment.of(project, {}).forAgent('kiro', env, { PATH: '/usr/bin:/bin' }, tools), encoding: 'utf8' });
+            expect(done.stderr).toBe('');
+            return { path: realpathSync(resolve(project, done.stdout.trim())), env };
+        };
+        const temporary = () => realpathSync(join(homes, 'tmp', runId));
+
+        beforeEach(() => {
+            project = join(homes, 'project');
+            mkdirSync(project);
+        });
+
+        it.each([
+            [ 'mktemp -d', 'a directory, as the recorded run made one' ],
+            [ 'mktemp', 'a file' ],
+            [ 'mktemp -d -t name.XXXXXX', 'one with a prefix' ],
+            [ 'mktemp -d "$TMPDIR/name.XXXXXX"', 'one with a template in TMPDIR, as Copilot is told to make one' ],
+        ])('%s: %s', script => {
+            expect(dirname(printed(script).path)).toBe(temporary());
+        });
+
+        it("makes a relative template in the working directory, and a directory -p names in it, as the system's mktemp does", () => {
+            expect(dirname(printed('mktemp work.XXXXXX').path)).toBe(realpathSync(project));
+            mkdirSync(join(project, 'scratch'));
+            expect(dirname(printed('mktemp -d -p scratch').path)).toBe(realpathSync(join(project, 'scratch')));
+        });
+
+        it("is the first on the agent's PATH, in the run's HOME, where the sandboxes let its commands read", () => {
+            const { env } = printed('mktemp -d');
+            expect(RunEnvironment.of(project, {}).forAgent('copilot', env, { PATH: '/usr/bin:/bin' }, tools).PATH).toBe(`${ join(env.HOME, '.local', 'bin') }:/usr/bin:/bin`);
+        });
     });
 
     it("empties the run's TMPDIR, whatever an earlier run with its ID left in it", () => {
@@ -53,14 +96,14 @@ describe('prepareAgentHomes', () => {
         expect(readdirSync(prepareAgentHomes(join(homes, runId), join(homes, 'npm-cache'), tools, join(homes, 'tmp', runId)).TMPDIR)).toEqual([]);
     });
 
-    it("keeps npm's cache, which every run shares, so each run doesn't download every package again, while each HOME starts empty", () => {
+    it("keeps npm's cache, which every run shares, so each run doesn't download every package again, while each HOME starts with only the run's own commands", () => {
         const first = prepareAgentHomes(join(homes, runId), join(homes, 'npm-cache'), tools, join(homes, 'tmp', runId));
         writeFileSync(join(first.npm_config_cache, 'index'), '');
         writeFileSync(join(first.HOME, '.npmrc'), '');
         const again = prepareAgentHomes(join(homes, runId), join(homes, 'npm-cache'), tools, join(homes, 'tmp', runId));
 
         expect(readdirSync(again.npm_config_cache)).toEqual([ 'index' ]);
-        expect(readdirSync(again.HOME)).toEqual([]);
+        expect(readdirSync(again.HOME)).toEqual([ '.local' ]);
     });
 
     it("turns on Kiro's sandbox, with the common development services reachable, and the filesystem closed but for what the rules allow", () => {

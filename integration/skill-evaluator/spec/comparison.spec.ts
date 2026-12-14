@@ -228,6 +228,54 @@ describe("the comparison's verdict", () => {
         expect(comparison.overall).toMatchObject({ verdict: 'fail', failed: [ '18 correct runs with skills, 20 without: 2 fewer' ] });
     });
 
+    describe('of an agent that drifted between the conditions', () => {
+
+        // the models a recorded evaluation's Copilot answered with, with a pin of "auto": 12 pairs, each with its own choice
+        const recorded = { withSkills: [ 'gpt-6-luna', 'mai-code-2-flash' ], withoutSkills: [ 'copilot-search-a', 'gpt-6-luna', 'mai-code-2-flash' ] };
+        const said = 'models: gpt-6-luna, mai-code-2-flash with skills, copilot-search-a, gpt-6-luna, mai-code-2-flash without';
+
+        it('is too small to decide, rather than a pass, naming what drifted, and so is the verdict overall', () => {
+            const comparison = verdictOf(
+                [ ...runs('kiro', { correct: 12, loaded: 20 }), ...runs('copilot', { correct: 12, loaded: 20, models: recorded.withSkills }) ],
+                [ ...runs('kiro', { correct: 12, skills: false }), ...runs('copilot', { correct: 12, skills: false, models: recorded.withoutSkills }) ],
+            );
+
+            expect(comparison.byAgent.get('copilot')!.drift).toEqual([ said ]);
+            expect(comparison.byAgent.get('copilot')!.verdict).toMatchObject({
+                verdict: 'too small to decide', pairs: 24, failed: [],
+                undecided: [ 'its models differ between the conditions: gpt-6-luna, mai-code-2-flash with skills, copilot-search-a, gpt-6-luna, mai-code-2-flash without' ],
+            });
+            expect(comparison.byAgent.get('kiro')!.verdict).toMatchObject({ verdict: 'pass', undecided: [] });
+            expect(comparison.overall).toMatchObject({
+                verdict: 'too small to decide', pairs: 48, failed: [],
+                undecided: [ "copilot's models differ between the conditions: gpt-6-luna, mai-code-2-flash with skills, copilot-search-a, gpt-6-luna, mai-code-2-flash without" ],
+            });
+            expect(comparison.toMarkdown()).toContain('- **copilot** is too small to decide: its models differ between the conditions: gpt-6-luna, mai-code-2-flash with skills, copilot-search-a, gpt-6-luna, mai-code-2-flash without.');
+            expect(comparison.toMarkdown()).toContain('| overall | 48 | too small to decide |');
+        });
+
+        it('is too small to decide when its version differs, too', () => {
+            const comparison = verdictOf(answeredBy(runs('kiro', { correct: 12, loaded: 20 }), 'claude-sonnet-5.5', '3.10.2'), answeredBy(runs('kiro', { correct: 12, skills: false }), 'claude-sonnet-5.5', '3.10.3'));
+
+            expect(comparison.overall).toMatchObject({ verdict: 'too small to decide', undecided: [ "kiro's versions differ between the conditions: 3.10.2 with skills, 3.10.3 without" ] });
+        });
+
+        it('still fails, as a criterion that failed is named, whatever drifted', () => {
+            // as the recorded evaluation's Copilot loaded what its cases need in 3 of its 12 runs with skills
+            const comparison = verdictOf(runs('copilot', { correct: 12, loaded: 6, models: recorded.withSkills }), runs('copilot', { correct: 12, skills: false, models: recorded.withoutSkills }));
+
+            expect(comparison.byAgent.get('copilot')!.verdict).toMatchObject({ verdict: 'fail', undecided: [] });
+            expect(comparison.overall.verdict).toBe('fail');
+        });
+    });
+
+    it('says why it is too small to decide with too few pairs of runs', () => {
+        const comparison = verdictOf(runs('kiro', { correct: 9, of: 9 }), runs('kiro', { correct: 9, of: 9, skills: false }));
+
+        expect(comparison.overall).toMatchObject({ verdict: 'too small to decide', undecided: [ '9 pairs of runs, fewer than the 10 it needs' ] });
+        expect(comparison.toMarkdown()).toContain('- **overall** is too small to decide: 9 pairs of runs, fewer than the 10 it needs.');
+    });
+
     it('takes the thresholds it is given', () => {
         const withSkills = runs('kiro', { correct: 12, conventions: 4, loaded: 20 });
         const withoutSkills = runs('kiro', { correct: 12, conventions: 5, skills: false });
@@ -257,10 +305,10 @@ describe("the comparison's verdict", () => {
             '- **copilot** fails: 10 correct runs with skills, 12 without: 2 fewer.',
             '- **overall** fails: 22 correct runs with skills, 24 without: 2 fewer.',
             '',
-            "Each passes with at least 10 pairs of runs, of the same case, agent and repeat in both conditions, when its runs with skills load the skill files their cases need that the packages ship in at least 80% of them, are correct no less often than without, and pass the pattern rules that apply no more than 5 points less often than without. The verdict is a finding, so run's exit code doesn't depend on it.",
+            "Each passes with at least 10 pairs of runs, of the same case, agent and repeat in both conditions, and the same models and versions of each agent in both, when its runs with skills load the skill files their cases need that the packages ship in at least 80% of them, are correct no less often than without, and pass the pattern rules that apply no more than 5 points less often than without. The verdict is a finding, so run's exit code doesn't depend on it.",
         ]);
         expect(JSON.parse(JSON.stringify(comparison))).toMatchObject({
-            byAgent: { kiro: { verdict: { verdict: 'pass', pairs: 24, failed: [] } }, copilot: { verdict: { verdict: 'fail', pairs: 24 } } },
+            byAgent: { kiro: { verdict: { verdict: 'pass', pairs: 24, failed: [], undecided: [] } }, copilot: { verdict: { verdict: 'fail', pairs: 24 } } },
             overall: { verdict: 'fail', pairs: 48, failed: [ '22 correct runs with skills, 24 without: 2 fewer' ] },
             thresholds,
         });

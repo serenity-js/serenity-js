@@ -5,7 +5,7 @@ import { cpSync } from 'node:fs';
 
 import type { ToolDirectories } from './agent-tools.ts';
 import { adapterOf, type Agent, type AgentHomes } from './agents/index.ts';
-import { type ApiServerUrls, fillInUrls } from './api-server.ts';
+import { type ApiServer, fillInUrls } from './api-server.ts';
 import type { CaseProjects } from './case-references.ts';
 import type { Finished } from './child-processes.ts';
 import { type Filesystem, writeJsonTo } from './filesystem.ts';
@@ -14,10 +14,14 @@ import type { PlannedRun } from './results/schemas.ts';
 import type { Change } from './rules.ts';
 import { RunEnvironment } from './run-environment.ts';
 import { exclusionsOf, type RunRepository } from './run-repository.ts';
-import { hostsBlockedIn, runsTheTests, type SandboxDenial } from './sandbox-denials.ts';
+import { blocksTheLocalServer, hostsBlockedIn, runsTheTests, type SandboxDenial } from './sandbox-denials.ts';
 import type { Case, Project } from './specs.ts';
+import { showsTestResults } from './test-results.ts';
 import type { Work } from './work.ts';
 import type { WorkingCopy } from './working-copy-paths.ts';
+
+/** The requests `server` answered that weren't the harness's probes */
+const agentRequestsOf = (server: Pick<ApiServer, 'requests'>) => server.requests().filter(request => ! request.probe).length;
 
 /** Starts an agent's command, with its output in files, and stops it when it runs out of time, as spawnWithTimeout does */
 export type StartAgent = (
@@ -57,6 +61,12 @@ export interface PerformedRun extends Finished {
     readonly sandboxDenials: readonly SandboxDenial[];
     /** The shell calls that ran, or tried to run, the project's tests, none when the agent didn't, as its results save them */
     readonly testCommands: readonly string[];
+    /** Whether a shell call that ran the tests printed mocha's or Serenity/JS's results, as evidence its tests ran, as its results save it */
+    readonly testsRan: boolean;
+    /** The requests the agent's commands made of the local API server during the run, but the harness's probes, as its results save them */
+    readonly apiRequests: number;
+    /** Whether the tests' output says the agent's sandbox blocked the local API server, which is the environment's doing */
+    readonly localServerBlocked: boolean;
     /** The hosts other than the local API server the tests were sent to, which the sandbox blocked, as its results save them */
     readonly testsSentTo: readonly string[];
     /** The run's working copy */
@@ -107,10 +117,11 @@ export class AgentRuns {
 
     /**
      * Runs the planned run's agent on `found`, its case, in a copy of `prepared`, the project with the packages
-     * installed, with `project` laid over it, and the local API server's `urls` filled in. Saves the agent's stream,
-     * its log and the run's diff in the run's results.
+     * installed, with `project` laid over it, and the URLs of the local API server, `server`, filled in, counting the
+     * requests the agent's commands make of it. Saves the agent's stream, its log and the run's diff in the run's
+     * results.
      */
-    async perform(planned: PlannedRun, found: Case, project: Project, prepared: PreparedProject, urls: ApiServerUrls): Promise<PerformedRun> {
+    async perform(planned: PlannedRun, found: Case, project: Project, prepared: PreparedProject, server: Pick<ApiServer, 'urls' | 'requests'>): Promise<PerformedRun> {
         const { projects, filesystem, repository, prepareHomes, temporaryDirectory, tools, locate, startAgent, work, results, models, runTimeoutMinutes, host } = this.dependencies;
 
         const directory = work.run(planned.id);
@@ -118,15 +129,17 @@ export class AgentRuns {
         // with its node_modules, keeping its links as they are
         cpSync(prepared.directory, directory, { recursive: true, verbatimSymlinks: true });
         const workingCopy = projects.at(directory);
-        projects.layOver(workingCopy, project, urls);
+        projects.layOver(workingCopy, project, server.urls);
         const start = repository.start(directory, exclusionsOf(project.definition));
 
         const homes = prepareHomes(work.homes(planned.id), work.npmCache, tools, temporaryDirectory(planned.id));
         const env = RunEnvironment.of(directory, project.definition.directories ?? {}).forAgent(planned.agent, homes, host, tools);
-        const { command, args } = adapterOf(planned.agent).command(models[planned.agent], fillInUrls(found.prompt, urls));
+        const { command, args } = adapterOf(planned.agent).command(models[planned.agent], fillInUrls(found.prompt, server.urls));
 
         const files = results.run(planned.id);
         filesystem.makeDirectory(files.directory);
+        // the requests of the agent's commands are those the server answers while it runs
+        const before = agentRequestsOf(server);
         // what the agent changed is saved however its run ended, such as with its output lost; when the diff is refused
         // too, the error says why, and why the agent's run failed
         // started from where the host's PATH has it, since the PATH it's given may not have it
@@ -167,7 +180,10 @@ export class AgentRuns {
         const testCommands = testCalls.map(({ command }) => command);
         // the hosts the tests were sent to, rather than the local API server, which the sandbox blocked
         const testsSentTo = hostsBlockedIn(testCalls.flatMap(({ output }) => output));
-        writeJsonTo(filesystem, files.shell, { testCommands, testsSentTo, sandboxDenials });
-        return { id: planned.id, ...finished, environment: Object.keys(env).sort(), sandboxDenials, testCommands, testsSentTo, workingCopy, changed, change };
+        const testsRan = testCalls.some(({ output }) => showsTestResults(output));
+        const apiRequests = agentRequestsOf(server) - before;
+        const localServerBlocked = blocksTheLocalServer(testCalls.flatMap(({ output }) => output));
+        writeJsonTo(filesystem, files.shell, { testCommands, testsRan, apiRequests, testsSentTo, sandboxDenials });
+        return { id: planned.id, ...finished, environment: Object.keys(env).sort(), sandboxDenials, testCommands, testsRan, apiRequests, localServerBlocked, testsSentTo, workingCopy, changed, change };
     }
 }

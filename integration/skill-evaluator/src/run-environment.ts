@@ -1,10 +1,10 @@
 // What a run's processes get to see: the agent, and the harness's checks of what it did, such as tsc and npm test.
 // Each gets the basics of an environment, without credentials but the agent's own, and the directories the run's
 // project names, in the run's directory, the same for both, so the code the agent tried is the code that's scored.
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 
 import type { ToolDirectories } from './agent-tools.ts';
-import { adapterOf, type Agent, type AgentHomes, AGENTS, homeVariables } from './agents/index.ts';
+import { adapterOf, type Agent, type AgentHomes, AGENTS, commandsIn, homeVariables } from './agents/index.ts';
 import { SANDBOX_VARIABLES, type SandboxPaths, sandboxPathsOf } from './sandbox.ts';
 
 // what a command line needs to work, and nothing that would identify or authorise anything
@@ -106,10 +106,10 @@ export class RunEnvironment {
      * COPILOT_GITHUB_TOKEN for Copilot. So neither agent sees the other's, or GH_TOKEN, or anything else the user's
      * environment holds, such as cloud credentials. Its PATH is the host's with only the system's directories and
      * `tools`', which the agent's sandbox lets it read, so that node doesn't give up looking a command up, with EPERM,
-     * and zsh says a command it can't find is missing.
+     * and zsh says a command it can't find is missing. The run's own commands, in its HOME, such as its mktemp, come first.
      */
     forAgent(agent: Agent, homes: AgentHomes, host: NodeJS.ProcessEnv, tools: ToolDirectories): Record<string, string> {
-        const path: Record<string, string> = host.PATH === undefined ? {} : { PATH: tools.pathFrom(host.PATH) };
+        const path: Record<string, string> = host.PATH === undefined ? {} : { PATH: [ commandsIn(homes.HOME), tools.pathFrom(host.PATH) ].filter(entry => entry !== '').join(delimiter) };
         return { ...basicsOf(host), ...path, ...homes, ...NO_PROXY, ...this.directories, ...adapterOf(agent).credentialOf(host) };
     }
 }

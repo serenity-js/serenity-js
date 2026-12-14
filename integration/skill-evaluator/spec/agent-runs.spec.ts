@@ -20,6 +20,8 @@ import { WorkingCopyPaths } from '../src/working-copy-paths.ts';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'specs');
 const urls = { mathjs: 'http://127.0.0.1:4170/v4/', frankfurter: 'http://127.0.0.1:4170/v1' };
+/** The local API server, as a run sees it: its URLs, and no request made of it */
+const server = { urls, requests: () => [] };
 const template = { name: 'greeter', scripts: { test: 'cross-env GREETINGS_API=https://api.example.com mocha' } };
 
 /** How the agent double was started, and what it saw of the working copy when it was */
@@ -100,7 +102,7 @@ describe("an agent's run", () => {
     const perform = (startAgent: StartAgent, run = planned()) => {
         const read = specs();
         const found = read.cases.get(run.case)!;
-        return runsWith(startAgent).perform(run, found, read.projects.get(found.definition.project)!, runsWith(startAgent).prepared(prepared), urls);
+        return runsWith(startAgent).perform(run, found, read.projects.get(found.definition.project)!, runsWith(startAgent).prepared(prepared), server);
     };
 
     beforeEach(() => {
@@ -286,7 +288,7 @@ describe("an agent's run", () => {
         const read = specs();
         const found = read.cases.get('greet-a-visitor')!;
 
-        const performed = await runs.perform(planned(), found, read.projects.get(found.definition.project)!, runs.prepared(prepared), urls);
+        const performed = await runs.perform(planned(), found, read.projects.get(found.definition.project)!, runs.prepared(prepared), server);
 
         expect(performed.exitCode).toBe(0);
         expect(existsSync(new ResultsDirectory(out, nodeFilesystem()).run('aaaa0001').diff)).toBe(true);

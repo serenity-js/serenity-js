@@ -33,13 +33,15 @@ describe("a run's environment", () => {
     // the directories a project's code reads and writes, as its project.json names them, such as the calculation jobs'
     const directories = { JOBS_DIR: 'jobs', RESULTS_DIR: 'job-results' };
     const results = { JOBS_DIR: '/work/runs/3f9c2a1e/jobs', RESULTS_DIR: '/work/runs/3f9c2a1e/job-results' };
+    // the run's own commands, such as its mktemp, in its HOME, first on its agent's PATH
+    const commands = '/work/homes/x/home/.local/bin';
 
     it("gives a Kiro run the basics, its homes, Kiro's credential, and no proxy for the local API server, and nothing of Copilot's or anyone else's", () => {
-        expect(RunEnvironment.of(directory, directories).forAgent('kiro', homes, env, tools)).toEqual({ ...basics, ...homes, ...local, ...results, KIRO_API_KEY: 'kiro-key' });
+        expect(RunEnvironment.of(directory, directories).forAgent('kiro', homes, env, tools)).toEqual({ ...basics, PATH: `${ commands }:/usr/bin:/bin`, ...homes, ...local, ...results, KIRO_API_KEY: 'kiro-key' });
     });
 
     it("gives a Copilot run the basics, its homes and COPILOT_GITHUB_TOKEN, and nothing of Kiro's or anyone else's", () => {
-        expect(RunEnvironment.of(directory, directories).forAgent('copilot', homes, env, tools)).toEqual({ ...basics, ...homes, ...local, ...results, COPILOT_GITHUB_TOKEN: 'github_pat_1' });
+        expect(RunEnvironment.of(directory, directories).forAgent('copilot', homes, env, tools)).toEqual({ ...basics, PATH: `${ commands }:/usr/bin:/bin`, ...homes, ...local, ...results, COPILOT_GITHUB_TOKEN: 'github_pat_1' });
     });
 
     it("gives neither agent a HOME outside <work>, or GH_TOKEN, even when COPILOT_GITHUB_TOKEN isn't set", () => {
@@ -173,17 +175,17 @@ describe("a run's environment", () => {
         expect(RunEnvironment.of(directory, directories).forChecks(env).TMPDIR).toBe('/var/folders/x/T/');
     });
 
-    it("gives every agent only the system's directories of the user's PATH, and the tools', which its sandbox lets it read", () => {
+    it("gives every agent the run's own commands, then only the system's directories of the user's PATH, and the tools', which its sandbox lets it read", () => {
         const nvm = '/home/user/.nvm/versions/node/v24.11.0';
         const user = { ...env, PATH: `/home/user/.sdkman/candidates/java/current/bin:${ nvm }/bin:/home/user/bin:/opt/homebrew/bin:/usr/bin:/bin` };
 
         for (const agent of [ 'kiro', 'copilot' ] as const) {
             expect(RunEnvironment.of(directory, directories).forAgent(agent, homes, user, ToolDirectories.of([ nvm ], '/home/user')).PATH, agent)
-                .toBe(`${ nvm }/bin:/usr/bin:/bin`);
+                .toBe(`${ commands }:${ nvm }/bin:/usr/bin:/bin`);
         }
     });
 
     it("leaves out what the user's environment doesn't have", () => {
-        expect(RunEnvironment.of(directory, directories).forAgent('kiro', homes, { PATH: '/bin', KIRO_API_KEY: 'k' }, tools)).toEqual({ PATH: '/bin', ...homes, ...local, ...results, KIRO_API_KEY: 'k' });
+        expect(RunEnvironment.of(directory, directories).forAgent('kiro', homes, { PATH: '/bin', KIRO_API_KEY: 'k' }, tools)).toEqual({ PATH: `${ commands }:/bin`, ...homes, ...local, ...results, KIRO_API_KEY: 'k' });
     });
 });

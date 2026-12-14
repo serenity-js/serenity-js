@@ -321,7 +321,7 @@ describe('the run command', { timeout: 30_000 }, () => {
         ])('fails when %s, naming the criterion, without failing the run command', async (_, withSkills, withoutSkills, failure) => {
             await expect(runCases(both(), behaving(withSkills, withoutSkills))).resolves.toBeUndefined();
 
-            expect(comparison().overall).toEqual({ verdict: 'fail', pairs: 2, failed: [ failure ] });
+            expect(comparison().overall).toEqual({ verdict: 'fail', pairs: 2, failed: [ failure ], undecided: [] });
             expect([ existsSync(join(args.out, 'with-skills', 'summary.json')), existsSync(join(args.out, 'without-skills', 'summary.json')) ]).toEqual([ true, true ]);
             expect(readFileSync(join(args.out, 'comparison.md'), 'utf8')).toContain(`- **overall** fails: ${ failure }.`);
         });
@@ -329,7 +329,7 @@ describe('the run command', { timeout: 30_000 }, () => {
         it('is too small to decide with fewer pairs of runs than config.json asks for, whatever the runs did', async () => {
             await expect(runCases(both(), behaving({ ...good, correct: false }, unskilled, 10))).resolves.toBeUndefined();
 
-            expect(comparison().overall).toEqual({ verdict: 'too small to decide', pairs: 2, failed: [] });
+            expect(comparison().overall).toEqual({ verdict: 'too small to decide', pairs: 2, failed: [], undecided: [ '2 pairs of runs, fewer than the 10 it needs' ] });
         });
 
         it("says the verdict once the runs are done, as a finding, where it's written", async () => {
@@ -768,10 +768,10 @@ describe('the run command', { timeout: 30_000 }, () => {
 
         await expect(runCases(args, dependencies({ startAgent: troubled, log: message => logged.push(message) }))).rejects.toThrow(
             "2 of 4 runs couldn't run the project's tests, so their results don't show what the agents can do: "
-            + "aaaa0001 (copilot on greet-a-visitor, with skills: it ran, or tried to run, the project's tests, and they made no request of the local API server), "
+            + "aaaa0001 (copilot on greet-a-visitor, with skills: it ran, or tried to run, the project's tests, and they made no request of the local API server, nor printed any results), "
             + "aaaa0003 (kiro on greet-a-visitor, with skills: its sandbox refused the project's tests or type check: Error: spawn EPERM)",
         );
-        expect(logged).toContain("1/4 aaaa0001: copilot on greet-a-visitor, with skills, exit 0, 0 s, but it ran, or tried to run, the project's tests, and they made no request of the local API server");
+        expect(logged).toContain("1/4 aaaa0001: copilot on greet-a-visitor, with skills, exit 0, 0 s, but it ran, or tried to run, the project's tests, and they made no request of the local API server, nor printed any results");
         expect(started).toHaveLength(4);
         expect(existsSync(resultsOf().run('aaaa0003').diff)).toBe(true);
     });
@@ -855,7 +855,7 @@ describe('the run command', { timeout: 30_000 }, () => {
             'BASE_API_URL=http://api.mathjs.org/v4/ timeout 50 npx mocha 2>&1 | grep -v "trust settings" | tail -25',
             "cat > /tmp/mock.js <<'E'",
         ]);
-        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toEqual({ testCommands: [ 'npm test' ], testsSentTo: [], sandboxDenials: [] });
+        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toEqual({ testCommands: [ 'npm test' ], testsRan: false, apiRequests: 1, testsSentTo: [], sandboxDenials: [] });
     });
 
     it("names, but doesn't fail on, a run that never ran the project's tests, and so made no request, and records it didn't", async () => {
@@ -872,7 +872,28 @@ describe('the run command', { timeout: 30_000 }, () => {
 
         expect(logged).toContain("1/1 aaaa0001: copilot on greet-a-visitor, with skills, exit 0, 0 s, and it didn't run the project's tests");
         expect(logged.at(-1)).toBe("1 of 1 run didn't run the project's tests, as its results say: aaaa0001 (copilot on greet-a-visitor, with skills)");
-        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toEqual({ testCommands: [], testsSentTo: [], sandboxDenials: [] });
+        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toEqual({ testCommands: [], testsRan: false, apiRequests: 0, testsSentTo: [], sandboxDenials: [] });
+    });
+
+    it("names, but doesn't fail on, a run whose tests ran, as their results say, but made no request of the local API server, and records it in shell.json", async () => {
+        // a recorded run ran npm test -- --grep "Calculation jobs", a scenario that calls no API, which failed, then passed
+        const grepped: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            writeFileSync(options.stdout, fixture('copilot-cli.tests-call-no-api.jsonl'));
+            requests.pop();
+            return finished;
+        };
+        const logged: string[] = [];
+
+        await runCases({ ...args, agents: [ 'copilot' ], repeats: 1 }, dependencies({ startAgent: grepped, log: message => logged.push(message) }));
+
+        expect(logged).toContain('1/1 aaaa0001: copilot on greet-a-visitor, with skills, exit 0, 0 s, and the tests it ran made no request of the local API server');
+        expect(logged).toContain("1 of 1 run ran tests that made no request of the local API server, such as only scenarios that don't call the case's API, as its results say: aaaa0001 (copilot on greet-a-visitor, with skills)");
+        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toMatchObject({
+            testCommands: [ 'npm test -- --grep "Calculation jobs"', 'npm test -- --grep "Calculation jobs"' ],
+            testsRan: true,
+            apiRequests: 0,
+        });
     });
 
     it("names, but doesn't fail on, a run that sent its tests to another host, which its sandbox blocked, and records where", async () => {
@@ -902,23 +923,27 @@ describe('the run command', { timeout: 30_000 }, () => {
             return finished;
         };
 
+        // its tests printed their results, which failed, so only what the block says tells it apart from a run of tests that call no API
         await expect(runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ startAgent: blocked }))).rejects.toThrow(
-            "aaaa0001 (kiro on greet-a-visitor, with skills: it ran, or tried to run, the project's tests, and they made no request of the local API server)",
+            "aaaa0001 (kiro on greet-a-visitor, with skills: its sandbox blocked the tests' requests of the local API server)",
         );
     });
 
-    it("fails on a run that ran the project's tests, but made no request of the local API server", async () => {
-        // a recorded run ran npm test, as its stream says; had no request reached the server, its environment would be why
+    it("takes a run whose tests printed their results in Kiro's stream, but made no request of the local API server, for one that ran tests that call no API, rather than blame its environment", async () => {
+        // a recorded run ran npm test, whose results its stream has; had no request reached the server, it would have
+        // run tests that don't call the case's API, which is the agent's choice
         const unreached: StartAgent = async (command, agentArgs, options) => {
             const finished = await agent(command, agentArgs, options);
             writeFileSync(options.stdout, fixture('kiro-v3.refused-here-document.jsonl'));
             requests.pop();
             return finished;
         };
+        const logged: string[] = [];
 
-        await expect(runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ startAgent: unreached }))).rejects.toThrow(
-            "aaaa0001 (kiro on greet-a-visitor, with skills: it ran, or tried to run, the project's tests, and they made no request of the local API server)",
-        );
+        await runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ startAgent: unreached, log: message => logged.push(message) }));
+
+        expect(logged).toContainEqual(expect.stringMatching(/^1 of 1 run ran tests that made no request of the local API server/));
+        expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toMatchObject({ testsRan: true, apiRequests: 0 });
     });
 
     it('expects no request of the local API server of a run whose case names no API', async () => {
@@ -950,7 +975,7 @@ describe('the run command', { timeout: 30_000 }, () => {
 
         await expect(runCases(args, dependencies({ startAgent: troubled }))).rejects.toThrow(
             "1 of 4 runs couldn't be run: aaaa0002 (spawn copilot ENOENT); "
-            + "1 of 4 runs couldn't run the project's tests, so their results don't show what the agents can do: aaaa0004 (kiro on greet-a-visitor, with skills: it ran, or tried to run, the project's tests, and they made no request of the local API server)",
+            + "1 of 4 runs couldn't run the project's tests, so their results don't show what the agents can do: aaaa0004 (kiro on greet-a-visitor, with skills: it ran, or tried to run, the project's tests, and they made no request of the local API server, nor printed any results)",
         );
     });
 
@@ -969,15 +994,15 @@ describe('the run command', { timeout: 30_000 }, () => {
         await runCases(args, dependencies({ host, locate: command => `/no-such-home/user/.local/bin/${ command }` }));
 
         expect(started.map(({ command }) => command)).toEqual([ 'copilot', 'copilot', 'kiro-cli', 'kiro-cli' ].map(command => `/no-such-home/user/.local/bin/${ command }`));
-        expect(started.map(({ env }) => env.PATH)).toEqual(Array(4).fill('/usr/bin:/bin'));
+        expect(started.map(({ env }) => env.PATH)).toEqual(started.map(({ env }) => `${ join(env.HOME!, '.local', 'bin') }:/usr/bin:/bin`));
     });
 
-    it("lets Kiro's and Copilot's sandboxed commands read the tools it finds, and gives every agent a PATH of only the system's directories and the tools'", async () => {
+    it("lets Kiro's and Copilot's sandboxed commands read the tools it finds, and gives every agent a PATH of only the run's own commands, the system's directories and the tools'", async () => {
         const host = { PATH: '/no-such-home/user/.sdkman/candidates/java/current/bin:/no-such-home/user/.nvm/versions/node/v24.11.0/bin:/usr/bin:/bin', HOME: '/no-such-home/user', KIRO_API_KEY: 'kiro-key', COPILOT_GITHUB_TOKEN: 'github_pat_1' };
 
         await runCases(args, dependencies({ host }));
 
-        expect(started.map(({ env }) => env.PATH)).toEqual(Array(4).fill('/no-such-home/user/.nvm/versions/node/v24.11.0/bin:/usr/bin:/bin'));
+        expect(started.map(({ env }) => env.PATH)).toEqual(started.map(({ env }) => `${ join(env.HOME!, '.local', 'bin') }:/no-such-home/user/.nvm/versions/node/v24.11.0/bin:/usr/bin:/bin`));
         expect(started.map(({ env }) => env.TMPDIR)).toEqual([ 'aaaa0001', 'aaaa0002', 'aaaa0003', 'aaaa0004' ].map(id => join(root, 'tmp', id)));
         const kiroHome = started.find(({ command }) => command === 'kiro-cli')!.env.KIRO_HOME!;
         expect(readFileSync(join(kiroHome, 'settings', 'permissions.yaml'), 'utf8')).toContain('match: ["/no-such-home/user/.nvm/versions/node/v24.11.0/**"]');

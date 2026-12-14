@@ -9,7 +9,8 @@
 // its tool call succeeded: a tool.execution_complete with `success: true`, and exit code 0 for a shell command, in
 // Copilot's stream; a tool call whose last status is completed in Kiro's. The Kiro fixtures are recorded streams,
 // trimmed. Copilot's recorded streams are copilot-cli.auto-mode.jsonl, a run with tool calls under Copilot 1.0.114,
-// and copilot-cli.model-not-available.jsonl, a session that failed before it started. copilot-cli.synthetic.jsonl is written
+// copilot-cli.tests-call-no-api.jsonl, one whose test calls' output is kept, and copilot-cli.model-not-available.jsonl,
+// a session that failed before it started. copilot-cli.synthetic.jsonl is written
 // by hand, in the recorded events' shapes, and keeps what 1.0.114 doesn't send but its documentation does:
 // assistant.usage events, with their tokens. 1.0.114 names the model in model.call_start and
 // session.auto_mode_resolved instead, and reports no tokens.
