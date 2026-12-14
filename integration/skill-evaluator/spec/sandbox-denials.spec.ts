@@ -216,12 +216,18 @@ describe("a test call's failure to reach the local API server", () => {
         [ 'Error: connect ECONNREFUSED 127.0.0.1:4170' ],
         [ 'FetchError: request to http://localhost:4170/v4/ failed, reason: connect ETIMEDOUT' ],
         [ 'Error: connect EACCES ::1:4170' ],
+        [ 'Error: connect ECONNREFUSED [::1]:4170' ],
     ])('is what node, or a sandbox, says of it: %s', line => {
         expect(localServerUnreachableIn([ '1 failing', line ], 4170)).toBe(line);
     });
 
     it.each([
         [ 'Error: connect ECONNREFUSED 127.0.0.1:5432', 'another port' ],
+        [ 'Error: connect ECONNREFUSED 127.0.0.1:41701', "a port the server's is the start of" ],
+        [ 'Error: connect ECONNREFUSED 10.0.0.5:4170', 'another host, on the same port' ],
+        [ 'Error: connect ECONNREFUSED fe80::1:4170', "a host whose address ends in the loopback's" ],
+        [ '1) rejects EACCES at http://127.0.0.1:4170/v4/', 'a test whose title names an error and the server' ],
+        [ 'Error: read ECONNRESET 127.0.0.1:4170', 'a connection that was made, then reset' ],
         [ 'Error: getaddrinfo ENOTFOUND api.mathjs.org', 'another host' ],
         [ 'Blocked by Kiro sandbox network policy: api.mathjs.org', "another host, which the sandbox blocked, as it's to" ],
         [ '✓ Apisitt sends a request to http://127.0.0.1:4170/v4/ (2ms)', 'a request that reached it' ],

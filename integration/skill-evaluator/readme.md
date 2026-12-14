@@ -67,8 +67,8 @@ pnpm run eval run specs
 `config.json` pins each agent's model, sets the port of the local API server, `apiServer.port`, the runs' and the
 checks' timeouts, and the thresholds of the comparison's verdict, in `verdict`: `minPairs`, 10, `minLoadingPercent`, 80,
 and `conventionsAllowancePoints`, 5. Copilot's pin is `auto`, which lets Copilot choose a model for each run, from those
-your plan has, so its runs may answer with several, and its verdict, and the verdict overall, are too small to decide
-unless both conditions' runs chose the same ones.
+your plan has, so its runs may answer with several, and neither its verdict nor the verdict overall can pass
+unless both conditions' runs chose the same ones: each fails, or is too small to decide.
 
 ## Specs directories
 

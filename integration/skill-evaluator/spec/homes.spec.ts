@@ -87,6 +87,18 @@ describe('prepareAgentHomes', () => {
             expect(dirname(printed('mktemp -d -p scratch').path)).toBe(realpathSync(join(project, 'scratch')));
         });
 
+        it('takes what follows -- as a template, whatever it says', () => {
+            expect(printed('mktemp -q -- --directory').path).toBe(join(realpathSync(project), '--directory'));
+        });
+
+        it("replaces whatever an earlier run with its ID left with the run's own commands", () => {
+            printed('mktemp -d');
+            writeFileSync(join(homes, runId, 'bin', 'node'), '');
+
+            printed('mktemp -d');
+            expect(readdirSync(join(homes, runId, 'bin'))).toEqual([ 'mktemp' ]);
+        });
+
         it('makes its files in a TMPDIR whose path has a space in it', () => {
             const spaced = join(homes, 'with space', runId);
             const env = prepareAgentHomes(join(homes, runId), join(homes, 'npm-cache'), tools, spaced);
@@ -102,10 +114,16 @@ describe('prepareAgentHomes', () => {
             expect(RunEnvironment.of(project, {}).forAgent('copilot', env, { PATH: '/usr/bin:/bin' }, tools).PATH).toBe(`${ commands }:/usr/bin:/bin`);
             const permissions = readFileSync(join(env.KIRO_HOME, 'settings', 'permissions.yaml'), 'utf8');
             expect(permissions).toContain(JSON.stringify(`${ realpathSync(commands) }/**`));
-            expect(permissions.split('capability: fs_write')[1]).not.toContain(`${ commands }/`);
             const { filesystem } = JSON.parse(readFileSync(join(env.COPILOT_HOME, 'settings.json'), 'utf8')).sandbox.userPolicy;
             expect(filesystem.readonlyPaths).toContain(realpathSync(commands));
-            expect(filesystem.readwritePaths).not.toContain(commands);
+            // nothing the commands write is the run's commands, or a directory they're in, however it's spelled
+            const kiroWrites = [ ...permissions.split('capability: fs_write')[1].matchAll(/"([^"]+)\/\*\*"/g) ].map(([ , directory ]) => directory);
+            for (const written of [ ...kiroWrites, ...filesystem.readwritePaths ]) {
+                for (const spelling of [ commands, realpathSync(commands) ]) {
+                    expect(spelling === written || spelling.startsWith(`${ written }/`), `${ written } holds ${ spelling }`).toBe(false);
+                }
+            }
+            expect(kiroWrites).not.toEqual([]);
         });
     });
 

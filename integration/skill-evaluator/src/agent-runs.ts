@@ -121,7 +121,7 @@ export class AgentRuns {
      * requests the agent's commands make of it. Saves the agent's stream, its log and the run's diff in the run's
      * results.
      */
-    async perform(planned: PlannedRun, found: Case, project: Project, prepared: PreparedProject, server: Pick<ApiServer, 'urls' | 'requests'>): Promise<PerformedRun> {
+    async perform(planned: PlannedRun, found: Case, project: Project, prepared: PreparedProject, server: Pick<ApiServer, 'port' | 'urls' | 'requests'>): Promise<PerformedRun> {
         const { projects, filesystem, repository, prepareHomes, temporaryDirectory, tools, locate, startAgent, work, results, models, runTimeoutMinutes, host } = this.dependencies;
 
         const directory = work.run(planned.id);
@@ -182,7 +182,7 @@ export class AgentRuns {
         const testsSentTo = hostsBlockedIn(testCalls.flatMap(({ output }) => output));
         const testsRan = testCalls.some(({ output }) => showsTestResults(output));
         const apiRequests = agentRequestsOf(server) - before;
-        const localServerUnreachable = localServerUnreachableIn(testCalls.flatMap(({ output }) => output), Number(new URL(server.urls.mathjs).port));
+        const localServerUnreachable = localServerUnreachableIn(testCalls.flatMap(({ output }) => output), server.port);
         writeJsonTo(filesystem, files.shell, { testCommands, testsRan, apiRequests, testsSentTo, sandboxDenials: sandboxDenials.map(denial => denial.toJSON()) } satisfies ShellRecord);
         return { id: planned.id, ...finished, environment: Object.keys(env).sort(), sandboxDenials, testCommands, testsRan, apiRequests, localServerUnreachable, testsSentTo, workingCopy, changed, change };
     }

@@ -316,11 +316,21 @@ export function hostsBlockedIn(lines: readonly string[]): string[] {
     return [ ...new Set(blockedHostsIn(lines).filter(host => ! isLocal(host))) ];
 }
 
-/** The local API server's hosts, as node names them in a connection's error, with the server's `port` */
-const localAddresses = (port: number) => new RegExp(`(?:127\\.0\\.0\\.1|localhost|\\[?::1\\]?):${ port }\\b`, 'i');
+/** The local API server's hosts, as node names them in a connection's error */
+const LOCAL_HOSTS = '(?<![\\w:.-])(?:127\\.0\\.0\\.1|localhost|\\[::1\\]|::1|::ffff:127\\.0\\.0\\.1)';
 
-/** The errors with which node says a connection failed, or a sandbox refused it */
-const CONNECTION_FAILURES = /\b(?:ECONNREFUSED|ECONNRESET|EPERM|EACCES|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH)\b/;
+/** The errors with which node says a connection couldn't be made, or a sandbox refused it */
+const CONNECTION_FAILURES = '(?:ECONNREFUSED|EPERM|EACCES|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH)';
+
+/**
+ * How node says a connection to the local API server, listening on `port`, failed: `connect EPERM 127.0.0.1:4170`, as
+ * http and undici say it, and `request to http://127.0.0.1:4170/v4/ failed, reason: connect ECONNREFUSED`, as
+ * node-fetch says it, but not a line that only names an error and the server, such as a test's title
+ */
+const connectionFailures = (port: number) => [
+    new RegExp(`\\bconnect ${ CONNECTION_FAILURES } ${ LOCAL_HOSTS }:${ port }\\b`),
+    new RegExp(`\\brequest to https?://${ LOCAL_HOSTS }:${ port }\\b\\S* failed, reason: connect ${ CONNECTION_FAILURES }\\b`),
+];
 
 /**
  * The first of the lines the tests printed that says they couldn't reach the local API server, listening on `port`, or
@@ -329,6 +339,6 @@ const CONNECTION_FAILURES = /\b(?:ECONNREFUSED|ECONNRESET|EPERM|EACCES|ETIMEDOUT
  * environment's doing, though the tests ran, and printed their results
  */
 export function localServerUnreachableIn(lines: readonly string[], port: number): string | undefined {
-    return lines.find(line => blockedHostsIn([ line ]).some(isLocal)
-        || (CONNECTION_FAILURES.test(line) && localAddresses(port).test(line)));
+    const failures = connectionFailures(port);
+    return lines.find(line => blockedHostsIn([ line ]).some(isLocal) || failures.some(failure => failure.test(line)));
 }

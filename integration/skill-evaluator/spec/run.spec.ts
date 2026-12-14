@@ -198,7 +198,7 @@ describe('the run command', { timeout: 30_000 }, () => {
             writeFileSync(lockfile, JSON.stringify({ packages: { 'node_modules/@serenity-js/core': { resolved: 'file:../tarballs/serenity-js-core.tgz', integrity: 'sha512-core' } } }));
             return project;
         },
-        withServer: (log, use) => (serverLogs.push(log), use({ urls: { mathjs: 'http://127.0.0.1:4170/v4/', frankfurter: 'http://127.0.0.1:4170/v1' }, requests: () => [ ...requests ], stopped: () => serverStopped })),
+        withServer: (log, use) => (serverLogs.push(log), use({ port: 4170, urls: { mathjs: 'http://127.0.0.1:4170/v4/', frankfurter: 'http://127.0.0.1:4170/v1' }, requests: () => [ ...requests ], stopped: () => serverStopped })),
         tools: ToolDirectories.of([ '/no-such-home/user/.nvm/versions/node/v24.11.0' ], '/no-such-home/user'),
         temporaryDirectory: id => join(root, 'tmp', id),
         startAgent: agent,

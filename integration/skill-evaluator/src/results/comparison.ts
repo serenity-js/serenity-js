@@ -127,11 +127,14 @@ interface Drifted {
     readonly withoutSkills: string;
 }
 
+/** What a drifted value was in each condition */
+const inEach = ({ withSkills, withoutSkills }: Drifted) => `${ withSkills } with skills, ${ withoutSkills } without`;
+
 /** What drifted, as the comparison's drift says it */
-const driftShown = ({ what, withSkills, withoutSkills }: Drifted) => `${ what }: ${ withSkills } with skills, ${ withoutSkills } without`;
+const driftShown = (drifted: Drifted) => `${ drifted.what }: ${ inEach(drifted) }`;
 
 /** How a verdict says what drifted, for `whose`, such as "its" or "copilot's" */
-const driftSaid = (whose: string, { what, withSkills, withoutSkills }: Drifted) => `${ whose } ${ what } differ between the conditions: ${ withSkills } with skills, ${ withoutSkills } without`;
+const driftSaid = (whose: string, drifted: Drifted) => `${ whose } ${ drifted.what } differ between the conditions: ${ inEach(drifted) }`;
 
 /** A share of no runs */
 const NONE: Share = { count: 0, of: 0 };

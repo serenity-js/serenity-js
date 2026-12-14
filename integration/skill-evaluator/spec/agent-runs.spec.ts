@@ -21,7 +21,7 @@ import { WorkingCopyPaths } from '../src/working-copy-paths.ts';
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'specs');
 const urls = { mathjs: 'http://127.0.0.1:4170/v4/', frankfurter: 'http://127.0.0.1:4170/v1' };
 /** The local API server, as a run sees it: its URLs, and no request made of it */
-const server = { urls, requests: () => [] };
+const server = { port: 4170, urls, requests: () => [] };
 const template = { name: 'greeter', scripts: { test: 'cross-env GREETINGS_API=https://api.example.com mocha' } };
 
 /** How the agent double was started, and what it saw of the working copy when it was */

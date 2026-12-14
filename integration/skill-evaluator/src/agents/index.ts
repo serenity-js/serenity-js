@@ -58,7 +58,6 @@ export function prepareAgentHomes(directory: string, npmCache: string, tools: To
     mkdirSync(homes.TMPDIR, { recursive: true });
     mkdirSync(homes.npm_config_cache, { recursive: true });
     const commands = commandsIn(homes.HOME);
-    rmSync(commands, { recursive: true, force: true });
     mkdirSync(commands, { recursive: true });
     writeFileSync(join(commands, 'mktemp'), MKTEMP, { mode: 0o755 });
     // where the run's shell commands write, but its working copy: its own HOME and TMPDIR, so that /tmp stays closed,
@@ -90,9 +89,15 @@ const MKTEMP = `#!/bin/sh
 # made by the skill evaluator: makes mktemp's files in TMPDIR, as GNU's mktemp does, rather than in the user's
 # temporary directory, which macOS's mktemp uses whatever TMPDIR says
 if [ -n "$TMPDIR" ]; then
+    ended=
     for argument do
         shift
+        if [ -n "$ended" ]; then
+            set -- "$@" "$argument"
+            continue
+        fi
         case $argument in
+            --) ended=1; set -- "$@" -- ;;
             --directory) set -- "$@" -d ;;
             --quiet) set -- "$@" -q ;;
             --dry-run) set -- "$@" -u ;;

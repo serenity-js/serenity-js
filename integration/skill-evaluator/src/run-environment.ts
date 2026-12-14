@@ -106,7 +106,7 @@ export class RunEnvironment {
      * COPILOT_GITHUB_TOKEN for Copilot. So neither agent sees the other's, or GH_TOKEN, or anything else the user's
      * environment holds, such as cloud credentials. Its PATH is the host's with only the system's directories and
      * `tools`', which the agent's sandbox lets it read, so that node doesn't give up looking a command up, with EPERM,
-     * and zsh says a command it can't find is missing. The run's own commands, in its HOME, such as its mktemp, come first.
+     * and zsh says a command it can't find is missing. The run's own commands, next to its HOME, such as its mktemp, come first.
      */
     forAgent(agent: Agent, homes: AgentHomes, host: NodeJS.ProcessEnv, tools: ToolDirectories): Record<string, string> {
         const path: Record<string, string> = host.PATH === undefined ? {} : { PATH: [ commandsIn(homes.HOME), tools.pathFrom(host.PATH) ].filter(entry => entry !== '').join(delimiter) };
