@@ -317,7 +317,7 @@ export function hostsBlockedIn(lines: readonly string[]): string[] {
 }
 
 /** The local API server's hosts, as node names them in a connection's error */
-const LOCAL_HOSTS = '(?<![\\w:.-])(?:127\\.0\\.0\\.1|localhost|\\[::1\\]|::1|::ffff:127\\.0\\.0\\.1)';
+const LOCAL_HOSTS = '(?:127\\.0\\.0\\.1|localhost|\\[::1\\]|::1|::ffff:127\\.0\\.0\\.1)';
 
 /** The errors with which node says a connection couldn't be made, or a sandbox refused it */
 const CONNECTION_FAILURES = '(?:ECONNREFUSED|EPERM|EACCES|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH)';

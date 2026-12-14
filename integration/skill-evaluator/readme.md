@@ -250,32 +250,34 @@ it does for a run that couldn't be run: a run whose case names an API, which ran
 but whose tests made no request of the local API server, and printed no results, most likely because they couldn't
 start; a run whose tests said they couldn't reach the local API server, though they printed results, as the sandbox's
 block of it, `Blocked by Kiro sandbox network policy: 127.0.0.1`, or a connection to its port that failed, `Error:
-connect EPERM 127.0.0.1:4170`, with `ECONNREFUSED`, `ECONNRESET`, `EPERM`, `EACCES`, `ETIMEDOUT`, `EHOSTUNREACH` or
-`ENETUNREACH`, say; and a run whose agent's sandbox refused the project's tests or type check, in a shell call that runs
-them: a package manager's `test` script, or another whose name says it tests or type checks, such as `test:unit` or
-`typecheck`, or `tsc` or `mocha`, as themselves, or run by `npx`, `cross-env`, `node`, a shell's `-c` or a package
-manager. A refusal in such a call is taken for the tests', unless another command in the call names the path that was
-refused, such as a mock server the agent wrote to `/tmp` before running the tests, and none of the tests' commands
-mentions it, or a directory it's in, in their words or the variables they're given. A command names a path wherever the
-path starts a word, as in a redirection, in code it's given to run, or in an option's value, and a command that makes
-what it names, such as `mkdir` or `cp`, names what's in it too. A command that only says where, or with what, the others
-work, such as `cd` or `export`, names nothing, and a refusal in the directory the call last moves to before the tests
-run is the tests'. A refusal in a call whose command the stream doesn't give is taken for the tests' too. Any other
-refusal, such as of a mock server the agent wrote to `/tmp`, is named once they've all been tried, and doesn't fail
-`run`. Every refusal is saved, with its command, in the run's `shell.json`, for its scoring. A refusal is a line of a
-shell command's output that says so, or a command the agent's stream marks as refused: a process that couldn't be
-started for want of permission, as Node.js says it, such as `Error: spawn EPERM`, a line that says an operation wasn't
-permitted, whatever the order of the reason and what was refused, such as `npm error Cannot read package config …:
-operation not permitted`, `zsh:1: operation not permitted: /tmp/mock.js` and `zsh:1: can't create temp file for here
-document: operation not permitted`, with a path or without, but not one whose paths are all in the working copy, nor
-zsh's `nice(5) failed: operation not permitted`, which it says of a background job it starts all the same, nor a `kill`,
-`renice` or `ulimit` of what the sandbox doesn't let a command change, such as the harness's own server. A refusal that
-says no path was refused, as the shell, node, npm, git and python say one, is the tests' only when it stops the shell
-call it's in, as a here-document's or a process substitution's does, or a process that couldn't be started; any other,
-such as of a relative path, or a test's title that names a route, is only named, and a command Copilot's telemetry says
-its sandbox denied, as its `shell_error_category` of `sandbox_denied`, which `run` names by the last line the command
-printed, whatever it says, or else by the command, unless every line it printed that says an operation wasn't permitted
-names only paths in the working copy.
+connect EPERM 127.0.0.1:4170`, as node says it, `connect <code> <host>:<port>`, or node-fetch, `request to … failed,
+reason: connect <code>`, with `ECONNREFUSED`, `EPERM`, `EACCES`, `ETIMEDOUT`, `EHOSTUNREACH` or `ENETUNREACH`, though
+not a line that only names an error and the server, such as a test's title; and a run whose agent's sandbox refused the
+project's tests or type check, in a shell call that runs them: a package manager's `test` script, or another whose name
+says it tests or type checks, such as `test:unit` or `typecheck`, or `tsc` or `mocha`, as themselves, or run by `npx`,
+`cross-env`, `node`, a shell's `-c` or a package manager. A refusal in such a call is taken for the tests', unless
+another command in the call names the path that was refused, such as a mock server the agent wrote to `/tmp` before
+running the tests, and none of the tests' commands mentions it, or a directory it's in, in their words or the variables
+they're given. A command names a path wherever the path starts a word, as in a redirection, in code it's given to run,
+or in an option's value, and a command that makes what it names, such as `mkdir` or `cp`, names what's in it too. A
+command that only says where, or with what, the others work, such as `cd` or `export`, names nothing, and a refusal in
+the directory the call last moves to before the tests run is the tests'. A refusal in a call whose command the stream
+doesn't give is taken for the tests' too. Any other refusal, such as of a mock server the agent wrote to `/tmp`, is
+named once they've all been tried, and doesn't fail `run`. Every refusal is saved, with its command, in the run's
+`shell.json`, for its scoring. A refusal is a line of a shell command's output that says so, or a command the agent's
+stream marks as refused: a process that couldn't be started for want of permission, as Node.js says it, such as `Error:
+spawn EPERM`, a line that says an operation wasn't permitted, whatever the order of the reason and what was refused,
+such as `npm error Cannot read package config …: operation not permitted`, `zsh:1: operation not permitted:
+/tmp/mock.js` and `zsh:1: can't create temp file for here document: operation not permitted`, with a path or without,
+but not one whose paths are all in the working copy, nor zsh's `nice(5) failed: operation not permitted`, which it says
+of a background job it starts all the same, nor a `kill`, `renice` or `ulimit` of what the sandbox doesn't let a command
+change, such as the harness's own server. A refusal that says no path was refused, as the shell, node, npm, git and
+python say one, is the tests' only when it stops the shell call it's in, as a here-document's or a process
+substitution's does, or a process that couldn't be started; any other, such as of a relative path, or a test's title
+that names a route, is only named, and a command Copilot's telemetry says its sandbox denied, as its
+`shell_error_category` of `sandbox_denied`, which `run` names by the last line the command printed, whatever it says, or
+else by the command, unless every line it printed that says an operation wasn't permitted names only paths in the
+working copy.
 
 The results of tests that ran are what mocha and Serenity/JS print of them, in the output of a shell call that runs the
 tests: mocha's counts, such as `2 passing (44ms)` or `1 failing`, its mark of a test that passed, `✔`, Serenity/JS's

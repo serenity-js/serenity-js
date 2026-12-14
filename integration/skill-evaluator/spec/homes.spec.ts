@@ -124,6 +124,7 @@ describe('prepareAgentHomes', () => {
                 }
             }
             expect(kiroWrites).not.toEqual([]);
+            expect(filesystem.readwritePaths).not.toEqual([]);
         });
     });
 
