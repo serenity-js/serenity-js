@@ -67,8 +67,8 @@ pnpm run eval run specs
 `config.json` pins each agent's model, sets the port of the local API server, `apiServer.port`, the runs' and the
 checks' timeouts, and the thresholds of the comparison's verdict, in `verdict`: `minPairs`, 10, `minLoadingPercent`, 80,
 and `conventionsAllowancePoints`, 5. Copilot's pin is `auto`, which lets Copilot choose a model for each run, from those
-your plan has, so its runs may answer with several, and its verdict is too small to decide unless both conditions' runs
-chose the same ones.
+your plan has, so its runs may answer with several, and its verdict, and the verdict overall, are too small to decide
+unless both conditions' runs chose the same ones.
 
 ## Specs directories
 
@@ -248,11 +248,11 @@ not permitted`, rather than `command not found`, when one is closed, as `/pkg/en
 A run that couldn't run the project's tests is still saved, but `run` names it once it has tried them all, and fails, as
 it does for a run that couldn't be run: a run whose case names an API, which ran, or tried to run, the project's tests,
 but whose tests made no request of the local API server, and printed no results, most likely because they couldn't
-start, or reach it; a run whose tests said they couldn't reach the local API server, though they printed results, as the
-sandbox's block of it, `Blocked by Kiro sandbox network policy: 127.0.0.1`, or a connection to its port that failed,
-`Error: connect EPERM 127.0.0.1:4170`, with `ECONNREFUSED`, `ECONNRESET`, `EPERM`, `EACCES`, `ETIMEDOUT`, `EHOSTUNREACH`
-or `ENETUNREACH`, say; and a run whose agent's sandbox refused the project's tests or type check, in a shell call that
-runs them: a package manager's `test` script, or another whose name says it tests or type checks, such as `test:unit` or
+start; a run whose tests said they couldn't reach the local API server, though they printed results, as the sandbox's
+block of it, `Blocked by Kiro sandbox network policy: 127.0.0.1`, or a connection to its port that failed, `Error:
+connect EPERM 127.0.0.1:4170`, with `ECONNREFUSED`, `ECONNRESET`, `EPERM`, `EACCES`, `ETIMEDOUT`, `EHOSTUNREACH` or
+`ENETUNREACH`, say; and a run whose agent's sandbox refused the project's tests or type check, in a shell call that runs
+them: a package manager's `test` script, or another whose name says it tests or type checks, such as `test:unit` or
 `typecheck`, or `tsc` or `mocha`, as themselves, or run by `npx`, `cross-env`, `node`, a shell's `-c` or a package
 manager. A refusal in such a call is taken for the tests', unless another command in the call names the path that was
 refused, such as a mock server the agent wrote to `/tmp` before running the tests, and none of the tests' commands
