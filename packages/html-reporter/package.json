@@ -66,7 +66,7 @@
   "scripts": {
     "clean": "rimraf target lib esm",
     "test": "c8 npm run test:no-coverage",
-    "test:no-coverage": "pnpm exec playwright test",
+    "test:no-coverage": "npx playwright test",
     "compile": "npm run compile:clean && npm run compile:esm && npm run compile:cjs-package && npm run compile:cjs && npm run compile:template && npm run compile:schema",
     "compile:template": "node scripts/bundle-template.mjs",
     "compile:schema": "node --import tsx scripts/generate-summary-schema.mjs",
