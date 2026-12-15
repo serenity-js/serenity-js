@@ -15,7 +15,7 @@
   },
   "scripts": {
     "clean": "rimraf target",
-    "test": "npx xvfb-maybe mocha --config .mocharc.yml"
+    "test": "xvfb-maybe mocha --config .mocharc.yml"
   },
   "repository": {
     "type": "git",

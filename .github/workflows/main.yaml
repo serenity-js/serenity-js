@@ -118,11 +118,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Node
         uses: ./.github/actions/setup-node
-        with:
-          # Node.js 24.23.0's npx can't find the modules of pnpm's shims on Windows, as in
-          # "Cannot find module 'D:\...\packages\@playwright\test\cli.js'" from npx playwright test,
-          # so this job stays on 24.22.x. Try '24.x' again with the next 24 release.
-          node-version: '24.22.x'
       - name: Download compiled libs
         uses: ./.github/actions/download-compressed-artifact
         with:

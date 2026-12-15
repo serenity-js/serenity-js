@@ -21,7 +21,7 @@
     "clean": "rimraf target",
     "test": "failsafe clean test:acceptance test:report",
     "test:acceptance": "cross-env PORT=8081 start-server-and-test start http://localhost:8081 test:acceptance:run",
-    "start": "npx web-specs-start",
+    "start": "web-specs-start",
     "test:acceptance:run": "c8 protractor protractor.conf.js",
     "test:report": "serenity-bdd run"
   },
