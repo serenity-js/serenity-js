@@ -110,6 +110,17 @@ GitHub Actions workflow order:
 2. Expand the failed step
 3. Download artefacts (failed integration tests upload Serenity BDD reports)
 
+### `npx` fails on the Windows job with "Cannot find module"
+
+npm 11.21.3, which Node.js 24.23.0 bundles, makes `npx` treat Git Bash as a unix shell on Windows, as `MSYSTEM` says
+([npm/cli#10246](https://github.com/npm/cli/pull/10246)). It then runs pnpm's sh shims, which look for their module
+relative to the working directory, as in `Cannot find module 'D:\a\serenity-js\tsx\dist\cli.mjs'`. The Windows job
+runs its steps in Git Bash, so don't use `npx` for a dependency's binary:
+
+- in a `package.json` script, name the binary, as in `playwright test`: `pnpm run` and `npm run` put the package's
+  `node_modules/.bin` on the script's `PATH`
+- anywhere else, such as a tool's config or a script's `execSync`, use `pnpm exec`, as in `pnpm exec vite`
+
 ### Reproducing CI Failures Locally
 
 ```bash
