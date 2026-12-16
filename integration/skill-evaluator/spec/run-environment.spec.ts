@@ -106,6 +106,7 @@ describe("a run's environment", () => {
             [ 'DYLD_*',                  [ 'DYLD_INSERT_LIBRARIES', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH' ] ],
             [ 'LD_*',                    [ 'LD_PRELOAD', 'LD_LIBRARY_PATH' ] ],
             [ 'GIT_*',                   [ 'GIT_DIR', 'GIT_SSH_COMMAND', 'GIT_CONFIG_GLOBAL', 'GIT_EXEC_PATH' ] ],
+            [ 'the network settings',    [ 'HTTPS_PROXY', 'http_proxy', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE', 'SSL_CERT_DIR' ] ],
         ])('%s', (_pattern, variables) => {
             for (const variable of variables) {
                 expect(isReservedVariable(variable), variable).toBe(true);

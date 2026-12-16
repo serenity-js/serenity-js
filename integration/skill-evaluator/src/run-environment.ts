@@ -41,12 +41,12 @@ const LOADER_VARIABLES = /^(NODE_OPTIONS|NODE_PATH|BASH_ENV|ENV|ZDOTDIR|DYLD_.*|
 /**
  * Whether `name` is a variable the harness's checks, their sandbox, or the agents rely on, which a project's directory
  * can't be named, since it would replace it: the basics, the locale, the proxies, npm's configuration, its cache
- * included, which the sandbox reads, the agents' homes and credentials, and the variables that change which code a
+ * included, which the sandbox reads, the agents' homes and credentials, the network settings, and the variables that change which code a
  * program loads when it starts.
  */
 export function isReservedVariable(name: string): boolean {
     return [ ...ENVIRONMENT_BASICS, ...Object.keys(NO_PROXY), ...SANDBOX_VARIABLES, ...homeVariables(), ...AGENTS.flatMap(agent => adapterOf(agent).credentials) ].includes(name)
-        || name.startsWith('LC_') || /^npm_config_/i.test(name) || LOADER_VARIABLES.test(name);
+        || name.startsWith('LC_') || /^npm_config_/i.test(name) || LOADER_VARIABLES.test(name) || NETWORK_SETTINGS.includes(name);
 }
 
 /** The environment of a run's processes, in its directory, with the directories its project's project.json names. */
