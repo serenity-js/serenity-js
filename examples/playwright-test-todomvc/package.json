@@ -23,7 +23,7 @@
   "scripts": {
     "clean": "rimraf reports",
     "test": "playwright test --config playwright.config.ts",
-    "test:report": "npx html-reporter serve --dir ./reports/serenity-js --open",
+    "test:report": "html-reporter serve --dir ./reports/serenity-js --open",
     "test:chromium": "playwright test --config playwright.config.ts --project chromium",
     "test:firefox": "playwright test --config playwright.config.ts --project firefox",
     "test:webkit": "playwright test --config playwright.config.ts --project webkit"

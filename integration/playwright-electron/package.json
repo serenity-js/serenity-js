@@ -20,7 +20,7 @@
   "scripts": {
     "clean": "rimraf target",
     "test": "failsafe clean test:acceptance test:report",
-    "test:acceptance": "npx xvfb-maybe c8 mocha --config .mocharc.yml",
+    "test:acceptance": "xvfb-maybe c8 mocha --config .mocharc.yml",
     "test:report": "serenity-bdd run"
   },
   "repository": {

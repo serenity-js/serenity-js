@@ -17,5 +17,5 @@ import * as process from 'node:process';
 const browsers = process.argv.slice(2);
 
 for (const browser of browsers) {
-    execSync(`npx @puppeteer/browsers install ${ browser } --path "${ resolve(__dirname, '../browsers') }"`, { stdio: 'inherit' });
+    execSync(`pnpm exec browsers install ${ browser } --path "${ resolve(__dirname, '../browsers') }"`, { stdio: 'inherit' });
 }

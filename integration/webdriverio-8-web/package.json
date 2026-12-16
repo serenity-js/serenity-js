@@ -24,7 +24,7 @@
     "pretest": "serenity-bdd update --ignoreSSL",
     "test": "cross-env PORT=8080 failsafe clean test:acceptance test:report",
     "test:acceptance": "start-server-and-test start 'http://localhost:8080' test:acceptance:run",
-    "start": "npx web-specs-start",
+    "start": "web-specs-start",
     "test:acceptance:run": "cross-env-shell c8 --reports-dir=\"./target/coverage/$PROTOCOL\" wdio wdio.conf.ts",
     "test:report": "serenity-bdd run"
   },

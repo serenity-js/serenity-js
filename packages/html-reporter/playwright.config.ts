@@ -26,7 +26,7 @@ export default defineConfig({
         },
     ],
     webServer: {
-        command: 'npx vite --port 3200 --strictPort',
+        command: 'pnpm exec vite --port 3200 --strictPort',
         url: galleryUrl,
         reuseExistingServer: !process.env.CI,
     },
