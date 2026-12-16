@@ -103,7 +103,7 @@ describe('child processes', () => {
     describe('startDaemon', () => {
 
         it('collects what it prints, says which output printed each chunk, and stops it', async () => {
-            const daemon = startDaemon(process.execPath, [ '-e', "process.stdout.write('ready'); process.stderr.write('warning'); setInterval(() => {}, 1000)" ]);
+            const daemon = startDaemon(process.execPath, [ '-e', "process.stdout.write('ready'); process.stderr.write('warning'); setInterval(() => {}, 1000)" ], process.env);
             const chunks: string[] = [];
             daemon.onOutput((chunk, stream) => chunks.push(`${ stream }: ${ chunk }`));
 
@@ -122,8 +122,23 @@ describe('child processes', () => {
             expect(await daemon.exited).toBeNull();
         });
 
+        it('starts the daemon with the environment it is given, and nothing of the host\'s', async () => {
+            process.env.SKILL_EVALUATOR_HOST_ONLY = 'host';
+            try {
+                const daemon = startDaemon(process.execPath, [ '-e', 'process.stdout.write(JSON.stringify([ process.env.GREETING, process.env.SKILL_EVALUATOR_HOST_ONLY ]))' ], { GREETING: 'hello' });
+                let printed = '';
+                daemon.onOutput((chunk, stream) => stream === 'stdout' && (printed += chunk));
+                await daemon.exited;
+
+                expect(JSON.parse(printed)).toEqual([ 'hello', null ]);
+            }
+            finally {
+                delete process.env.SKILL_EVALUATOR_HOST_ONLY;
+            }
+        });
+
         it('resolves exited with the exit code of a daemon that exits by itself', async () => {
-            const daemon = startDaemon(process.execPath, [ '-e', 'process.exit(4)' ]);
+            const daemon = startDaemon(process.execPath, [ '-e', 'process.exit(4)' ], process.env);
 
             expect(await daemon.exited).toBe(4);
         });

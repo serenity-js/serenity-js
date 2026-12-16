@@ -213,8 +213,9 @@ export interface Daemon {
     stop(): Promise<void>;
 }
 
-export function startDaemon(command: string, args: string[]): Daemon {
-    const child = spawn(command, args, { stdio: [ 'ignore', 'pipe', 'pipe' ] });
+/** Starts `command` with `env` as its whole environment, none of the host's. */
+export function startDaemon(command: string, args: string[], env: NodeJS.ProcessEnv): Daemon {
+    const child = spawn(command, args, { env, stdio: [ 'ignore', 'pipe', 'pipe' ] });
     const exited = new Promise<number | null>(resolve => child.on('exit', code => resolve(code)));
     let output = '';
     const listeners: Array<(chunk: string, stream: 'stdout' | 'stderr') => void> = [];

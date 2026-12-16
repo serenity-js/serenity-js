@@ -67,11 +67,19 @@ export function ensurePortFree(port: number): Promise<void> {
     });
 }
 
+/**
+ * What the local API server gets of the host's environment: the PATH and HOME it starts with. It reads nothing else, and
+ * evaluates what the agents' code sends it, so it never sees an agent's credentials, or anyone else's.
+ */
+export function apiServerEnvironment(host: NodeJS.ProcessEnv): Record<string, string> {
+    return Object.fromEntries([ 'PATH', 'HOME' ].filter(name => host[name] !== undefined).map(name => [ name, host[name] as string ]));
+}
+
 /** Starts the local API server on `port`, logging its requests to `log`, which it empties first, and resolves once it listens. */
 export function startApiServer({ port, log }: { port: number, log: string }): Promise<ApiServer> {
     mkdirSync(dirname(log), { recursive: true });
     writeFileSync(log, '');
-    const server = startDaemon(process.execPath, [ join(evalRoot, 'server', 'server.ts'), '--port', String(port), '--log', log ]);
+    const server = startDaemon(process.execPath, [ join(evalRoot, 'server', 'server.ts'), '--port', String(port), '--log', log ], apiServerEnvironment(process.env));
     return new Promise((resolve, reject) => {
         server.exited.then(code => reject(server.output().includes('EADDRINUSE')
             ? portInUse(port)
