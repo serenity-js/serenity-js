@@ -115,6 +115,29 @@ describe('DomainEventQueues', () => {
                 [ secondSceneStarts ],
             ]);
         });
+
+        it('adds the events that arrive after the queue of their scene has been drained to the queue of the next scene that starts', () => {
+            const
+                firstSceneId = new CorrelationId('scene-1'),
+                secondSceneId = new CorrelationId('scene-2');
+
+            queues.enqueue(new SceneStarts(firstSceneId, firstScenario));
+            queues.drainQueueFor(firstSceneId);
+
+            const
+                lateSceneTagged = new SceneTagged(firstSceneId, tag),
+                secondSceneStarts = new SceneStarts(secondSceneId, secondScenario);
+
+            queues.enqueue(lateSceneTagged);
+
+            expect(eventsIn(queues)).to.deep.equal([]);
+
+            queues.enqueue(secondSceneStarts);
+
+            expect(eventsIn(queues)).to.deep.equal([
+                [ secondSceneStarts, lateSceneTagged ],
+            ]);
+        });
     });
 
     describe('when draining a queue', () => {
@@ -157,6 +180,23 @@ describe('DomainEventQueues', () => {
 
             expect(() => queues.drainQueueFor(sceneId))
                 .to.throw(LogicError, 'No domain event queue found for scene CorrelationId(value=scene-1)');
+        });
+
+        it('complains when the scene belongs to a sequence whose queue was started by another scene', () => {
+            const
+                firstSceneId = new CorrelationId('scene-1'),
+                secondSceneId = new CorrelationId('scene-2');
+
+            queues.enqueue(new SceneSequenceDetected(firstSceneId, firstScenario));
+            queues.enqueue(new SceneStarts(firstSceneId, firstScenario));
+            queues.enqueue(new SceneSequenceDetected(secondSceneId, firstScenario));
+            queues.enqueue(new SceneStarts(secondSceneId, firstScenario));
+
+            expect(() => queues.drainQueueFor(secondSceneId))
+                .to.throw(LogicError, 'No domain event queue found for scene CorrelationId(value=scene-2)');
+
+            expect(eventsIn(queues)).to.have.lengthOf(1);
+            expect(eventsIn(queues)[0]).to.have.lengthOf(4);
         });
 
         it('starts a new queue for the next scene of a sequence whose queue has been drained', () => {
@@ -210,6 +250,26 @@ describe('DomainEventQueues', () => {
             });
 
             expect(comparisonsPerScene.at(-1)).to.equal(comparisonsPerScene[0]);
+        });
+
+        it('finds the queue to drain without comparing the scene with every queue in progress', () => {
+            const numberOfScenes = 100;
+
+            const comparisonsPerDrain = Array.from({ length: numberOfScenes }, (_, index) => {
+                const sceneId = new CorrelationId(`scene-${ index }`);
+
+                queues.enqueue(new SceneStarts(sceneId, scenario(`Scenario ${ index }`)));
+
+                equals.resetHistory();
+
+                queues.drainQueueFor(sceneId);
+
+                queues.enqueue(new SceneStarts(sceneId, scenario(`Scenario ${ index }`)));
+
+                return equals.callCount;
+            });
+
+            expect(comparisonsPerDrain.at(-1)).to.equal(comparisonsPerDrain[0]);
         });
     });
 

@@ -22,17 +22,24 @@ export class DomainEventQueues {
      */
     private readonly queueIdsByScenario: Map<string, symbol> = new Map();
 
+    /**
+     * The keys under which each queue is indexed, so that removing a queue from the indexes
+     * takes the same time no matter how many queues are in progress.
+     */
+    private readonly indexKeysByQueueId: Map<symbol, { sceneIds: string[], scenarioKey?: string }> = new Map();
+
     private readonly queues: Map<symbol, DomainEventQueue> = new Map();
     private readonly holdingBay = new DomainEventQueue();
 
     enqueue(event: DomainEvent & { sceneId: CorrelationId }): void {
+        const queueId = this.queueIdFor(event);
 
-        if (this.shouldStartNewQueueFor(event)) {
-            this.queues.set(this.queueIdFor(event), new DomainEventQueue(event, ...this.holdingBay.drain()));
-        } else if (this.hasNoQueuesReadyFor(event)) {
-            this.holdingBay.enqueue(event);
+        if (queueId) {
+            this.queues.get(queueId).enqueue(event);
+        } else if (event instanceof SceneSequenceDetected || event instanceof SceneStarts) {
+            this.startQueueFor(event);
         } else {
-            this.queues.get(this.queueIdFor(event)).enqueue(event);
+            this.holdingBay.enqueue(event);
         }
     }
 
@@ -41,29 +48,27 @@ export class DomainEventQueues {
     }
 
     drainQueueFor(sceneId: CorrelationId): Array<DomainEvent & { sceneId: CorrelationId }> {
-        for (const [key, queue] of this.queues) {
-            if (sceneId.equals(queue.sceneId)) {
-                const events = queue.drain();
-                this.queues.delete(key);
-                this.removeFromIndex(key);
+        const queueId = this.queueIdsBySceneId.get(sceneId.value);
+        const queue = queueId && this.queues.get(queueId);
 
-                return events;
-            }
+        // A queue belongs to the scene of its first event, so the other scenes of a sequence can't drain it
+        if (! queue || ! sceneId.equals(queue.sceneId)) {
+            throw new LogicError(d`No domain event queue found for scene ${ sceneId }`);
         }
-        throw new LogicError(d`No domain event queue found for scene ${ sceneId }`);
+
+        const events = queue.drain();
+        this.queues.delete(queueId);
+        this.removeFromIndex(queueId);
+
+        return events;
     }
 
-    private shouldStartNewQueueFor(event: DomainEvent & { sceneId: CorrelationId }) {
-        return (event instanceof SceneSequenceDetected || event instanceof SceneStarts)
-            && !this.queues.has(this.queueIdFor(event));
-    }
-
-    private hasNoQueuesReadyFor(event: DomainEvent & { sceneId: CorrelationId }) {
-        return this.queues.size === 0
-            || !this.queues.has(this.queueIdFor(event));
-    }
-
-    private queueIdFor(event: DomainEvent & { sceneId: CorrelationId, details?: ScenarioDetails }): symbol {
+    /**
+     * Finds the queue of the event's scene. An event of a scene the queues haven't seen yet joins the queue
+     * of a scene with the same scenario details, as the scenes of a scene sequence do.
+     * The indexes only ever point at queues in progress.
+     */
+    private queueIdFor(event: DomainEvent & { sceneId: CorrelationId, details?: ScenarioDetails }): symbol | undefined {
         const exactMatch = this.queueIdsBySceneId.get(event.sceneId.value);
 
         if (exactMatch) {
@@ -75,34 +80,45 @@ export class DomainEventQueues {
 
             if (sameScenarioMatch) {
                 this.queueIdsBySceneId.set(event.sceneId.value, sameScenarioMatch);
+                this.indexKeysByQueueId.get(sameScenarioMatch).sceneIds.push(event.sceneId.value);
 
                 return sameScenarioMatch;
             }
         }
 
-        const newQueueId = Symbol();
+        return undefined;
+    }
 
-        this.queueIdsBySceneId.set(event.sceneId.value, newQueueId);
+    private startQueueFor(event: (SceneSequenceDetected | SceneStarts)): void {
+        const queueId = Symbol();
+        const indexKeys: { sceneIds: string[], scenarioKey?: string } = { sceneIds: [ event.sceneId.value ] };
 
-        if (event.details) {
-            const scenarioKey = scenarioKeyOf(event.details);
+        this.queueIdsBySceneId.set(event.sceneId.value, queueId);
 
-            if (! this.queueIdsByScenario.has(scenarioKey)) {
-                this.queueIdsByScenario.set(scenarioKey, newQueueId);
-            }
+        const scenarioKey = scenarioKeyOf(event.details);
+
+        // The first queue registered for some scenario details is the one the later scenes of a sequence join
+        if (! this.queueIdsByScenario.has(scenarioKey)) {
+            this.queueIdsByScenario.set(scenarioKey, queueId);
+            indexKeys.scenarioKey = scenarioKey;
         }
 
-        return newQueueId;
+        this.indexKeysByQueueId.set(queueId, indexKeys);
+        this.queues.set(queueId, new DomainEventQueue(event, ...this.holdingBay.drain()));
     }
 
     private removeFromIndex(queueId: symbol): void {
-        for (const index of [ this.queueIdsBySceneId, this.queueIdsByScenario ]) {
-            for (const [ key, indexedQueueId ] of index) {
-                if (indexedQueueId === queueId) {
-                    index.delete(key);
-                }
-            }
+        const { sceneIds, scenarioKey } = this.indexKeysByQueueId.get(queueId);
+
+        for (const sceneId of sceneIds) {
+            this.queueIdsBySceneId.delete(sceneId);
         }
+
+        if (scenarioKey) {
+            this.queueIdsByScenario.delete(scenarioKey);
+        }
+
+        this.indexKeysByQueueId.delete(queueId);
     }
 }
 
