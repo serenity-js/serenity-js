@@ -67,6 +67,13 @@ The helper lives in `SummaryJsonWriter.ts`. If needed elsewhere, extract to a sh
 
 `sceneIdentity()` produces exact `path:line` keys for **within-run** navigation identity (URLs, scenario detail routing). `findHistoricalMatch()` uses 2-of-3 fuzzy matching (path, line, name) for **cross-run** history — resilient to both renames and moves within a file. New code that correlates the same test across different runs must use `findHistoricalMatch` (or `groupOutcomesByScene` for bulk grouping), never `sceneIdentity`.
 
+### A scenario's `executionHistory` is not aligned with the report's `history`
+
+`buildExecutionHistory` omits runs the scenario wasn't part of, so `scenario.executionHistory` can be shorter than the
+report's `history`, and a run's index in one isn't its index in the other. Find a run's entry by timestamp:
+`executionHistory.find(entry => entry.timestamp === history[runIndex].timestamp)`, never `executionHistory[runIndex]`.
+Fixtures where the scenario ran in every run hide this mistake; include a run the scenario is missing from.
+
 ### `groupOutcomesByScene` is the shared cross-run grouping primitive
 
 Both consistency scoring (`computeConsistencyAtRun`) and unstable test detection (`identifyUnstableTests`) delegate to `groupOutcomesByScene` in `model/groupScenes.ts`. New cross-run analysis should use it rather than rolling its own grouping loop. It returns `SceneOutcomeGroup[]` with `representative`, `outcomes`, and `labels`.
