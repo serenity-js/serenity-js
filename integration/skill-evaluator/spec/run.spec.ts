@@ -979,9 +979,13 @@ describe('the run command', { timeout: 30_000 }, () => {
             return finished;
         };
 
-        await runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ startAgent: pointed }));
+        const logged: string[] = [];
+
+        await runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ startAgent: pointed, log: message => logged.push(message) }));
 
         expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8')).overrides).toEqual([ { variable: 'JOBS_DIR', path: '/tmp/x-jobs' } ]);
+        // its tests printed no results, so it can't be said to have run tests that made no request
+        expect(logged.filter(message => message.includes('made no request of the local API server'))).toEqual([]);
     });
 
     it("names, but doesn't fail on, a run that sent its tests to another host, which its sandbox blocked, and records where", async () => {

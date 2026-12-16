@@ -356,7 +356,7 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
                     if (! tested) {
                         notTested.push({ id: planned.id, what });
                     }
-                    const missed = namesAnApi && tested && problems.length === 0 && performed.apiRequests === 0 && performed.testsSentTo.length === 0;
+                    const missed = namesAnApi && performed.testsRan && problems.length === 0 && performed.apiRequests === 0 && performed.testsSentTo.length === 0;
                     if (missed) {
                         missedTheApi.push({ id: planned.id, what });
                     }
