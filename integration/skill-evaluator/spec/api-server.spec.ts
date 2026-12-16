@@ -174,6 +174,34 @@ describe('the local API server', () => {
         });
     });
 
+    describe('who it answers', () => {
+
+        it('sends no CORS headers, so a web page cannot read its answers', async () => {
+            const response = await callWithHeaders(`${ server.urls.mathjs }?expr=2%2B2`);
+
+            expect(response.status).toBe(200);
+            expect(Object.keys(response.headers).filter(name => name.startsWith('access-control-'))).toEqual([]);
+        });
+
+        it.each([ 'localhost', '127.0.0.1' ])('answers a request for %s on its port', async name => {
+            expect((await call(`${ server.urls.mathjs }?expr=2%2B2`, { host: `${ name }:${ server.port }` })).body).toBe('4');
+        });
+
+        it.each([
+            [ 'a name of a web page',      () => `attacker.example.com:${ server.port }` ],
+            [ 'another port',              () => `127.0.0.1:${ server.port + 1 }` ],
+            [ 'no port',                   () => '127.0.0.1' ],
+        ])('refuses a request for %s with status 403, and does not log it', async (_what, host) => {
+            const logged = server.requests().length;
+
+            const response = await call(`${ server.urls.mathjs }?expr=2%2B2`, { host: host() });
+
+            expect(response.status).toBe(403);
+            expect(response.body).toContain('Forbidden');
+            expect(server.requests()).toHaveLength(logged);
+        });
+    });
+
     describe('the Frankfurter API v1', () => {
 
         it("answers the latest rate in Frankfurter's format, with a fixed rate and date", async () => {

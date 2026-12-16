@@ -11,11 +11,15 @@
 // - the Frankfurter API v1: GET /v1/latest?base=&symbols= answers with fixed rates, in Frankfurter's format
 //
 // Usage: node server/server.ts --port <port> --log <file>
-// It listens on 127.0.0.1, prints "listening on <port>" once it does, and appends each request to the log, as JSONL.
+// It listens on 127.0.0.1, prints "listening on <port>" once it does, and appends each request to the log, as JSONL. It
+// answers only requests for 127.0.0.1:<port> or localhost:<port>, so that a web page, which the user's browser may have
+// open while an evaluation runs, can't reach it through another name that resolves to 127.0.0.1, and it sends no CORS
+// headers, which the cases' tests, in Node.js, don't need.
 import { appendFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
 import { Evaluator } from './evaluator.ts';
+import { isOwnHost } from './host.ts';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // math.js
@@ -122,7 +126,7 @@ function frankfurterLatest(url: URL, response: ServerResponse): void {
 // ---------------------------------------------------------------------------------------------------------------------
 
 function send(response: ServerResponse, status: number, type: string, body: string): void {
-    response.writeHead(status, { 'content-type': type, 'access-control-allow-origin': '*' });
+    response.writeHead(status, { 'content-type': type });
     response.end(body);
 }
 
@@ -158,6 +162,11 @@ const log = argument('--log');
 const PROBE_HEADER = 'x-skill-evaluator-probe';
 
 async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    if (! isOwnHost(request.headers.host, port)) {
+        // not logged: it isn't a request of the agent's, or of npm test's, which the log counts
+        request.resume();
+        return send(response, 403, 'text/plain; charset=utf-8', `Forbidden: this server answers requests for 127.0.0.1:${ port } and localhost:${ port }`);
+    }
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     appendFileSync(log, `${ JSON.stringify({ at: new Date().toISOString(), method: request.method, path: request.url, probe: request.headers[PROBE_HEADER] !== undefined }) }\n`);
     const path = url.pathname.replace(/\/$/, '');

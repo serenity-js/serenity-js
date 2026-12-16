@@ -348,6 +348,15 @@ type for an empty object or list only. One that isn't a JSON object or list sent
 the error page of `api.mathjs.org`'s Express app. An error in a handler gets a 500, so one request can't stop the
 server for the others.
 
+The agents' code sends the server its expressions, so it bounds them. It evaluates each in a thread of its own, which is
+stopped, and replaced, after 10 seconds or 256 MB, and answers with `Error: ` and the limit that was exceeded; it takes
+expressions of up to 1000 characters, 50 to a request, and a body of up to 100 kB; and it disables the math.js functions
+that change what later expressions do, such as `import` and `createUnit`. It answers only requests for `127.0.0.1` or
+`localhost` on its port, with a 403 for any other `Host`, so a web page the user's browser has open can't reach it
+through another name that resolves there, and sends no CORS headers. It starts with `PATH` and `HOME` only, none of the
+host's credentials. When it exits while an evaluation runs, `run` stops, and names the run it affected and those it
+didn't start.
+
 `check-references` starts one for each case, in a process of its own, since the checks block the harness's own
 event loop, and it logs every request to the case's `server.jsonl`. Every server listens on the same port,
 `apiServer.port` in `config.json`, 4170 by default, so the URLs a reference names are the same for every case. When
