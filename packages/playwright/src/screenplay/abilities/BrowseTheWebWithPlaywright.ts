@@ -99,7 +99,10 @@ import {
  * ## Reusing a page in a remotely managed Chromium browser
  *
  * Playwright can attach to an existing Chromium browser via [`connectOverCDP`](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp).
- * For an example of obtaining an endpoint from a persistent browser service, see the [Cloudbrowser connection documentation](https://cloudbrowser.tv/docs/connections).
+ * See Playwright's notes on the limitations of CDP connections in the same reference.
+ * Use a CDP endpoint from a remotely managed Chromium browser, or try `http://127.0.0.1:9222`
+ * with a local Chromium started with `--remote-debugging-port=9222` and a separate
+ * `--user-data-dir`.
  * When you want the actor to inspect a page in an existing browser context, use `usingPage(page)`.
  * Passing the connected browser to `using(browser)` instead creates a new browser context,
  * so the actor does not automatically inherit the existing context's pages or storage.
@@ -118,6 +121,8 @@ import {
  *
  * const browser = await chromium.connectOverCDP(endpoint)
  * try {
+ *   // The order of contexts and pages can vary.
+ *   // When several exist, select the intended context and page explicitly.
  *   const context = browser.contexts()[0]
  *   if (!context) {
  *     throw new Error('No existing browser context')
@@ -128,8 +133,7 @@ import {
  *     throw new Error('No existing page in the selected context')
  *   }
  *   const ability = BrowseTheWebWithPlaywright.usingPage(page)
- *   // Select the intended context and page explicitly when several exist.
- *   // In this example, the selected page already contains <h1>Existing fixture</h1>.
+ *   // The selected page already contains <h1>Existing fixture</h1>.
  *   try {
  *     await actorCalled('Wendy').whoCan(ability).attemptsTo(
  *       Ensure.that(Text.of(PageElement.located(By.css('h1'))), equals('Existing fixture')),
@@ -142,7 +146,14 @@ import {
  * }
  * ```
  *
- * Discarding the `usingPage(page)` ability leaves that original page and context open.
+ * Discarding the `usingPage(page)` ability leaves the original page and its context open.
+ * It closes other pages opened in that context after the actor started using it,
+ * including pages opened by other clients. Pages already open at the start are left open.
+ * If supplied, `defaultTimeout` and `defaultNavigationTimeout` apply to the existing context
+ * and stay set after `discard()`.
+ *
+ * Serenity/JS test runner adapters discard abilities when a scene finishes.
+ * Outside an adapter, discard the ability yourself, as shown above.
  * The caller remains responsible for disconnecting Playwright and managing the remote browser's lifecycle.
  * Keep the CDP endpoint private, and do not assume disconnecting Playwright pauses or stops the remote browser.
  *
