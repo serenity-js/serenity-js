@@ -129,7 +129,9 @@ function resolveHistoricalEntry(
     runIndex: number | null, history: ReportHistoryEntry[], executionHistory: ReportExecutionHistoryEntry[],
 ): ReportExecutionHistoryEntry | null {
     if (runIndex === null || runIndex === history.length - 1) return null;
-    return executionHistory[runIndex] || null;
+    // executionHistory omits runs the scenario wasn't part of, so match by timestamp rather than position
+    const timestamp = history[runIndex]?.timestamp;
+    return executionHistory.find(entry => entry.timestamp === timestamp) || null;
 }
 
 function resolveActiveContent(
@@ -155,7 +157,7 @@ function resolveActiveContent(
         return {
             currentActivities: historicalEntry.activities || scenario.activities || [],
             currentError: historicalEntry.error || null,
-            currentVideo: scenario.video,
+            currentVideo: historicalEntry.video,
         };
     }
 
