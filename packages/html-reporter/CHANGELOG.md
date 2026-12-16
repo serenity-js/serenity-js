@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.49.2](https://github.com/serenity-js/serenity-js/compare/v3.49.1...v3.49.2) (2026-12-16)
+
+### Bug Fixes
+
+* **deps:** update html reporter dependencies ([b84dc20](https://github.com/serenity-js/serenity-js/commit/b84dc203384a2a5bc773204664f451c8d0f1d407))
+
+
 ## [3.49.1](https://github.com/serenity-js/serenity-js/compare/v3.49.0...v3.49.1) (2026-11-22)
 
 ### Bug Fixes
