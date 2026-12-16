@@ -122,7 +122,7 @@ describe('child processes', () => {
             expect(await daemon.exited).toBeNull();
         });
 
-        it('starts the daemon with the environment it is given, and nothing of the host\'s', async () => {
+        it("starts the daemon with the environment it is given, and nothing of the host's", async () => {
             process.env.SKILL_EVALUATOR_HOST_ONLY = 'host';
             try {
                 const daemon = startDaemon(process.execPath, [ '-e', 'process.stdout.write(JSON.stringify([ process.env.GREETING, process.env.SKILL_EVALUATOR_HOST_ONLY ]))' ], { GREETING: 'hello' });

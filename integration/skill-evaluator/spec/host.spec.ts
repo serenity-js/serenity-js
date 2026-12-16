@@ -13,7 +13,7 @@ describe('the Host of a request to the local API server', () => {
     });
 
     it.each([
-        [ 'a web page\'s name for 127.0.0.1', 'attacker.example.com:4170' ],
+        [ "a web page's name for 127.0.0.1", 'attacker.example.com:4170' ],
         [ 'a name that merely starts with localhost', 'localhost.attacker.example.com:4170' ],
         [ 'a name that merely ends with 127.0.0.1', 'attacker-127.0.0.1:4170' ],
         [ 'another port of 127.0.0.1', '127.0.0.1:4171' ],
