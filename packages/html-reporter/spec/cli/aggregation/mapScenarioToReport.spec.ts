@@ -142,4 +142,37 @@ test.describe('buildExecutionHistory', () => {
         expect(history[0].outcome).toBe('ERROR');
         expect(history[0].error).toEqual({ name: 'Error', message: 'something broke', stack: 'stack trace' });
     });
+
+    test('includes the video recorded in each run', () => {
+        const scene = createScene({ name: 'test A', source: { path: 'spec/a.spec.ts', line: 10 } });
+
+        const run1 = createRun({
+            testRunId: 'run-1',
+            scenes: [createScene({ name: 'test A', source: { path: 'spec/a.spec.ts', line: 10 }, video: 'test-runs/run-1/video-1.webm' })],
+        });
+        const run2 = createRun({
+            testRunId: 'run-2',
+            scenes: [createScene({ name: 'test A', source: { path: 'spec/a.spec.ts', line: 10 }, video: 'test-runs/run-2/video-2.webm' })],
+        });
+
+        const history = buildExecutionHistory(scene, [run1, run2]);
+
+        expect(history.map(entry => entry.video)).toEqual([
+            'test-runs/run-1/video-1.webm',
+            'test-runs/run-2/video-2.webm',
+        ]);
+    });
+
+    test('omits the video of a run that did not record one', () => {
+        const scene = createScene({ name: 'test A', source: { path: 'spec/a.spec.ts', line: 10 } });
+
+        const run = createRun({
+            testRunId: 'run-1',
+            scenes: [createScene({ name: 'test A', source: { path: 'spec/a.spec.ts', line: 10 } })],
+        });
+
+        const history = buildExecutionHistory(scene, [run]);
+
+        expect(history[0]).not.toHaveProperty('video');
+    });
 });

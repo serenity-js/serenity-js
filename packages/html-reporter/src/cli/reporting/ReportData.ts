@@ -148,6 +148,7 @@ export interface ReportExecutionHistoryEntry {
     retries?: number;
     attempts?: ReportAttempt[];
     retriedAndPassed?: boolean;
+    video?: string;
 }
 
 /**
