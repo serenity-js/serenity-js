@@ -3404,8 +3404,8 @@ importers:
         specifier: 5.3.0
         version: 5.3.0(supports-color@11.0.0)
       html-minifier:
-        specifier: 5.0.1
-        version: 5.0.1
+        specifier: 5.5.3
+        version: 5.5.3
       mocha:
         specifier: 12.0.3
         version: 12.0.3
@@ -8530,8 +8530,8 @@ packages:
   html-escaper@2.0.2:
     resolution: {integrity: sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==}
 
-  html-minifier@5.0.1:
-    resolution: {integrity: sha512-5jfRbLfDIpk1Oi+n6gJuBgDuHMxxyGG+gQP01rTrKdxqVQ7lGhSNkOMj3I65M/7Ce4qQM+hiu1iYQQ40I4+ALw==}
+  html-minifier@5.5.3:
+    resolution: {integrity: sha512-HCnxcoAiGX7gNEaaZoqoc0uiPPfbv6moWEQxUq1XN5oeiEk4b1+oieMfxEtjPBkaLb/KVjhfxIYDH9b02KY22Q==}
     engines: {node: '>=22.13'}
     hasBin: true
     peerDependencies:
@@ -18743,8 +18743,9 @@ snapshots:
 
   html-escaper@2.0.2: {}
 
-  html-minifier@5.0.1:
+  html-minifier@5.5.3:
     dependencies:
+      acorn: 8.19.2
       commander: 15.1.0
       entities: 9.0.0
       lightningcss: 1.33.0
