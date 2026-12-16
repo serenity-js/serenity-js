@@ -523,11 +523,11 @@ importers:
         specifier: 4.3.20
         version: 4.3.20
       '@types/jasmine':
-        specifier: 6.0.0
-        version: 6.0.0
+        specifier: 7.0.0
+        version: 7.0.0
       jasmine:
-        specifier: 6.3.0
-        version: 6.3.0
+        specifier: 7.1.0
+        version: 7.1.0
       npm-failsafe:
         specifier: 1.4.0
         version: 1.4.0
@@ -721,14 +721,14 @@ importers:
         specifier: 5.0.6
         version: 5.0.6
       '@types/jasmine':
-        specifier: 6.0.0
-        version: 6.0.0
+        specifier: 7.0.0
+        version: 7.0.0
       express:
         specifier: 5.3.0
         version: 5.3.0(supports-color@11.0.0)
       jasmine:
-        specifier: 6.3.0
-        version: 6.3.0
+        specifier: 7.1.0
+        version: 7.1.0
       npm-failsafe:
         specifier: 1.4.0
         version: 1.4.0
@@ -775,11 +775,11 @@ importers:
         specifier: 4.3.20
         version: 4.3.20
       '@types/jasmine':
-        specifier: 6.0.0
-        version: 6.0.0
+        specifier: 7.0.0
+        version: 7.0.0
       jasmine:
-        specifier: 6.3.0
-        version: 6.3.0
+        specifier: 7.1.0
+        version: 7.1.0
       npm-failsafe:
         specifier: 1.4.0
         version: 1.4.0
@@ -928,8 +928,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/webdriverio
       '@types/jasmine':
-        specifier: 6.0.0
-        version: 6.0.0
+        specifier: 7.0.0
+        version: 7.0.0
       '@wdio/cli':
         specifier: 9.33.1
         version: 9.33.1(@types/node@24.19.5)(bare-buffer@3.7.4)(expect-webdriverio@7.0.1)(supports-color@11.0.0)
@@ -946,8 +946,8 @@ importers:
         specifier: 9.33.1
         version: 9.33.1
       jasmine:
-        specifier: 6.3.0
-        version: 6.3.0
+        specifier: 7.1.0
+        version: 7.1.0
       npm-failsafe:
         specifier: 1.4.0
         version: 1.4.0
@@ -5703,8 +5703,8 @@ packages:
   '@types/istanbul-reports@3.0.4':
     resolution: {integrity: sha512-pk2B1NWalF9toCRu6gjBzR69syFjP4Od8WRAX+0mmf9lAjCRicLOWc+ZrxZHx/0XRjotgkF9t6iaMJ+aXcOdZQ==}
 
-  '@types/jasmine@6.0.0':
-    resolution: {integrity: sha512-18lgGsLmEh3VJk9eZ5wAjTISxdqzl6YOwu8UdMpolajN57QOCNbl+AbHUd+Yu9ItrsFdB+c8LSZSGNg8nHaguw==}
+  '@types/jasmine@7.0.0':
+    resolution: {integrity: sha512-6yNx9BsBSKiXO2yqLXs/GZDuD58Gkn6Ty26254FFOuw6B4XU5Xq8mAR0xFy8zHgAhqQd++y41fSJ8BdwrWXhqQ==}
 
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
@@ -9113,6 +9113,9 @@ packages:
   jasmine-core@6.3.0:
     resolution: {integrity: sha512-eMm5qBovNjNoGOcgE/W207+wrcK5zrQv0Rg/rWGboUJUmZp0dFCpHTyjpuDAfCwRCqg7f9U2q2jtv/aUuzdCQg==}
 
+  jasmine-core@7.1.0:
+    resolution: {integrity: sha512-1/3PQ6jz1bFE+rBBiOtx51lvmgC8ZZyc/53aQ78yFwr7EehR2y8nhEAA/LfDKGVlHDHT/uf+jwsE05m3Uheezg==}
+
   jasmine@2.8.0:
     resolution: {integrity: sha512-KbdGQTf5jbZgltoHs31XGiChAPumMSY64OZMWLNYnEnMfG5uwGBhffePwuskexjT+/Jea/gU3qAU8344hNohSw==}
     hasBin: true
@@ -9123,6 +9126,10 @@ packages:
 
   jasmine@6.3.0:
     resolution: {integrity: sha512-u6L7yYtrtS1JALlp7f4k7Wz7o7ZKXauSKKkXc0L3qUkKrdaxYvNiMHhHp5gtTuVZZXVihXRxS7bWwDBX1wJ7EQ==}
+    hasBin: true
+
+  jasmine@7.1.0:
+    resolution: {integrity: sha512-skmdVJR8XyxaWcXCw3LFeSilfJx15yAu2bOpBXqnjytn/jBb+eP3HRjAAwAlXQN23wppRtqTqTQU3MzlIjUG0g==}
     hasBin: true
 
   jasminewd2@2.2.0:
@@ -15096,7 +15103,7 @@ snapshots:
     dependencies:
       '@types/istanbul-lib-report': 3.0.3
 
-  '@types/jasmine@6.0.0': {}
+  '@types/jasmine@7.0.0': {}
 
   '@types/json-schema@7.0.15': {}
 
@@ -19347,6 +19354,8 @@ snapshots:
 
   jasmine-core@6.3.0: {}
 
+  jasmine-core@7.1.0: {}
+
   jasmine@2.8.0:
     dependencies:
       exit: 0.1.2
@@ -19363,6 +19372,12 @@ snapshots:
       '@jasminejs/reporters': 1.1.0
       glob: 13.0.7
       jasmine-core: 6.3.0
+
+  jasmine@7.1.0:
+    dependencies:
+      '@jasminejs/reporters': 1.1.0
+      glob: 14.0.9
+      jasmine-core: 7.1.0
 
   jasminewd2@2.2.0: {}
 
