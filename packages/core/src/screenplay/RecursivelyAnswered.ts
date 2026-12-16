@@ -38,6 +38,6 @@ import type { Question } from './Question.js';
 export type RecursivelyAnswered<T> =
     T extends null | undefined ? T :          // special case for `null | undefined` when not in `--strictNullChecks` mode
         T extends Question<Promise<infer A>> | Question<infer A> | Promise<infer A> ? RecursivelyAnswered<Awaited<A>> :
-            T extends object ? { [K in keyof T]: RecursivelyAnswered<T[K]> } :
-                T
+        T extends object ? { [K in keyof T]: RecursivelyAnswered<T[K]> } :
+        T
 ;
