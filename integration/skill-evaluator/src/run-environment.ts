@@ -33,13 +33,20 @@ export function networkOf(host: NodeJS.ProcessEnv): Record<string, string> {
 }
 
 /**
+ * The variables that change which code a program loads or runs when it starts: Node.js's options and module path, the
+ * startup files of bash, sh and zsh, the dynamic linker's, and git's, which can name a program to run.
+ */
+const LOADER_VARIABLES = /^(NODE_OPTIONS|NODE_PATH|BASH_ENV|ENV|ZDOTDIR|DYLD_.*|LD_.*|GIT_.*)$/;
+
+/**
  * Whether `name` is a variable the harness's checks, their sandbox, or the agents rely on, which a project's directory
  * can't be named, since it would replace it: the basics, the locale, the proxies, npm's configuration, its cache
- * included, which the sandbox reads, and the agents' homes and credentials.
+ * included, which the sandbox reads, the agents' homes and credentials, and the variables that change which code a
+ * program loads when it starts.
  */
 export function isReservedVariable(name: string): boolean {
     return [ ...ENVIRONMENT_BASICS, ...Object.keys(NO_PROXY), ...SANDBOX_VARIABLES, ...homeVariables(), ...AGENTS.flatMap(agent => adapterOf(agent).credentials) ].includes(name)
-        || name.startsWith('LC_') || /^npm_config_/i.test(name);
+        || name.startsWith('LC_') || /^npm_config_/i.test(name) || LOADER_VARIABLES.test(name);
 }
 
 /** The environment of a run's processes, in its directory, with the directories its project's project.json names. */

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { ToolDirectories } from '../src/agent-tools.ts';
-import { RunEnvironment } from '../src/run-environment.ts';
+import { isReservedVariable, RunEnvironment } from '../src/run-environment.ts';
 import { sandboxPathsOf } from '../src/sandbox.ts';
 import { Specs } from '../src/specs.ts';
 
@@ -95,6 +95,30 @@ describe("a run's environment", () => {
             expect(() => RunEnvironment.of(directory, { [variable]: 'home' }).forChecks(env), variable)
                 .toThrow(`a project's directories can't be named ${ variable }, which the harness, its checks or the agents rely on`);
         }
+    });
+
+    describe('refuses a directory named as a variable that changes how a program loads code, which the agent and the checks start', () => {
+
+        it.each([
+            [ 'NODE_OPTIONS',            [ 'NODE_OPTIONS' ] ],
+            [ 'NODE_PATH',               [ 'NODE_PATH' ] ],
+            [ 'BASH_ENV',                [ 'BASH_ENV', 'ENV', 'ZDOTDIR' ] ],
+            [ 'DYLD_*',                  [ 'DYLD_INSERT_LIBRARIES', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH' ] ],
+            [ 'LD_*',                    [ 'LD_PRELOAD', 'LD_LIBRARY_PATH' ] ],
+            [ 'GIT_*',                   [ 'GIT_DIR', 'GIT_SSH_COMMAND', 'GIT_CONFIG_GLOBAL', 'GIT_EXEC_PATH' ] ],
+        ])('%s', (_pattern, variables) => {
+            for (const variable of variables) {
+                expect(isReservedVariable(variable), variable).toBe(true);
+                expect(() => RunEnvironment.of(directory, { [variable]: 'elsewhere' }), variable)
+                    .toThrow(`a project's directories can't be named ${ variable }, which the harness, its checks or the agents rely on`);
+            }
+        });
+
+        it('still lets a project name its own directories', () => {
+            for (const variable of [ 'VISITORS_DIR', 'LDAP_DIR', 'DYLDS_DIR', 'GITHUB_DIR', 'NODE_DATA_DIR' ]) {
+                expect(isReservedVariable(variable), variable).toBe(false);
+            }
+        });
     });
 
     it("protects the host's home in the checks' sandbox, and lets them read the npm cache in it, whatever their environment holds", () => {

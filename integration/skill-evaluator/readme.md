@@ -86,7 +86,8 @@ when there's any. A specs directory holds:
   variable, in the working copy, and no others. A directory's environment variable can't be one the checks, their
   sandbox or the agents rely on: `PATH`, `HOME`, `USER`, `LANG`, `TERM`, `TMPDIR`, `SHELL`, `LC_*`, `NO_PROXY`,
   `no_proxy`, `npm_config_*` in any case, the agents' homes and settings, such as `KIRO_HOME` and `COPILOT_AUTO_UPDATE`,
-  or their credentials, such as `KIRO_API_KEY`
+  or their credentials, such as `KIRO_API_KEY`, nor one that changes which code a program loads when it starts:
+  `NODE_OPTIONS`, `NODE_PATH`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `DYLD_*`, `LD_*` and `GIT_*`
 - `rules/<rule>/`: `README.md`, whose frontmatter has the rule's `title`, its `source`, as
   `<package>/<skill>/<path>#<section>`, and optionally `followsTheProject`; and its examples. A pattern rule also has
   `rule.yml`, an ast-grep rule that finds violations, and `applies.yml`, one that finds the code the rule applies to.
