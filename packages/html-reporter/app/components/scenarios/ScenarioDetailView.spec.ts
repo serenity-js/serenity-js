@@ -374,23 +374,19 @@ function scenarioWithVideoHistory({ run42RecordedVideo = true }: { run42Recorded
             },
         ],
         history: [
-            {
-                timestamp: '2024-06-13T09:00:00.000Z', label: '#41',
-                outcomes: { passed: 1, failed: 0, pending: 0, skipped: 0, compromised: 0, error: 0 },
-                duration: 100, slowest: 100, fastest: 100, average: 100,
-            },
-            {
-                timestamp: '2024-06-14T10:00:00.000Z', label: '#42',
-                outcomes: { passed: 1, failed: 0, pending: 0, skipped: 0, compromised: 0, error: 0 },
-                duration: 200, slowest: 200, fastest: 200, average: 200,
-            },
-            {
-                timestamp: '2024-06-15T14:30:00.000Z', label: '#43',
-                outcomes: { passed: 1, failed: 0, pending: 0, skipped: 0, compromised: 0, error: 0 },
-                duration: 150, slowest: 150, fastest: 150, average: 150,
-            },
+            passedRunSummary('2024-06-13T09:00:00.000Z', '#41', 100),
+            passedRunSummary('2024-06-14T10:00:00.000Z', '#42', 200),
+            passedRunSummary('2024-06-15T14:30:00.000Z', '#43', 150),
         ],
     });
+}
+
+function passedRunSummary(timestamp: string, label: string, duration: number) {
+    return {
+        timestamp, label,
+        outcomes: { passed: 1, failed: 0, pending: 0, skipped: 0, compromised: 0, error: 0 },
+        duration, slowest: duration, fastest: duration, average: duration,
+    };
 }
 
 const RECORDED_SCENARIO_ID = 'spec/recorded.spec.ts:4';
@@ -432,5 +428,42 @@ describe('ScenarioDetailView — historical run video', () => {
         await actor.attemptsTo(
             Ensure.that(view.hasVideo(), equals(false)),
         );
+    });
+
+    describe('when switching runs in a mounted view', () => {
+
+        // Execution history items, ordered oldest first. Run #41 has no entry, as the scenario didn't exist yet.
+        const RUN_42 = 0;
+        const RUN_43 = 1;
+
+        it('plays the video of each run selected', async ({ story, actor }) => {
+            const data = scenarioWithVideoHistory();
+            const view = story('components/scenarios/ScenarioDetailView/WithRouting', { ...data, scenarioId: RECORDED_SCENARIO_ID }).as(ScenarioDetailView);
+
+            await actor.attemptsTo(
+                Ensure.that(view.videoSource(), equals('test-runs/43/video-43.webm')),
+
+                view.executionHistory().clickRun(RUN_42),
+                Ensure.that(view.videoSource(), equals('test-runs/42/video-42.webm')),
+
+                view.executionHistory().clickRun(RUN_43),
+                Ensure.that(view.videoSource(), equals('test-runs/43/video-43.webm')),
+            );
+        });
+
+        it('removes the video player when the selected run has no recording, and restores it for a run that has one', async ({ story, actor }) => {
+            const data = scenarioWithVideoHistory({ run42RecordedVideo: false });
+            const view = story('components/scenarios/ScenarioDetailView/WithRouting', { ...data, scenarioId: RECORDED_SCENARIO_ID }).as(ScenarioDetailView);
+
+            await actor.attemptsTo(
+                Ensure.that(view.hasVideo(), equals(true)),
+
+                view.executionHistory().clickRun(RUN_42),
+                Ensure.that(view.hasVideo(), equals(false)),
+
+                view.executionHistory().clickRun(RUN_43),
+                Ensure.that(view.videoSource(), equals('test-runs/43/video-43.webm')),
+            );
+        });
     });
 });
