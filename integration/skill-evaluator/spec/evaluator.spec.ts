@@ -68,6 +68,19 @@ describe('the math.js evaluator of the local API server', () => {
             expect(await evaluator.evaluate('2 + 2', undefined)).toBe('4');
         });
 
+        // V8 can't throw these: it aborts the process that tried to allocate
+        it.each([ 'size(1:1e9)', 'size(range(1, 1e9))', 'size(zeros(1e9))', 'sum(1:3e7)' ])('%s, which aborts the process that evaluates it, and answers the next request as if nothing happened', async expression => {
+            await expect(evaluator.evaluate(expression, undefined)).rejects.toThrow(new Error('Evaluation ran out of memory (limit 128 MB)'));
+
+            expect(await evaluator.evaluate('2 + 2', undefined)).toBe('4');
+        });
+
+        it('a result longer than the limit', async () => {
+            await expect(evaluator.evaluate('ones(300, 300)', undefined)).rejects.toThrow('Result too long');
+
+            expect(await evaluator.evaluate('2 + 2', undefined)).toBe('4');
+        });
+
         it('an expression that takes longer than the limit, and answers the next request as if nothing happened', async () => {
             const impatient = new Evaluator({ timeoutMs: 300, memoryMb: 128, maxExpressionLength: 100, maxExpressions: 3 });
             try {

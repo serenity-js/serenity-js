@@ -87,7 +87,9 @@ when there's any. A specs directory holds:
   sandbox or the agents rely on: `PATH`, `HOME`, `USER`, `LANG`, `TERM`, `TMPDIR`, `SHELL`, `LC_*`, `NO_PROXY`,
   `no_proxy`, `npm_config_*` in any case, the agents' homes and settings, such as `KIRO_HOME` and `COPILOT_AUTO_UPDATE`,
   or their credentials, such as `KIRO_API_KEY`, nor one that changes which code a program loads when it starts:
-  `NODE_OPTIONS`, `NODE_PATH`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `DYLD_*`, `LD_*` and `GIT_*`
+  `NODE_OPTIONS`, `NODE_PATH`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `DYLD_*`, `LD_*` and `GIT_*`, or one of the network
+  settings, such as `HTTPS_PROXY` and `NODE_EXTRA_CA_CERTS`. The list names what the harness knows to change what a
+  program loads, so it isn't exhaustive
 - `rules/<rule>/`: `README.md`, whose frontmatter has the rule's `title`, its `source`, as
   `<package>/<skill>/<path>#<section>`, and optionally `followsTheProject`; and its examples. A pattern rule also has
   `rule.yml`, an ast-grep rule that finds violations, and `applies.yml`, one that finds the code the rule applies to.
@@ -348,9 +350,10 @@ type for an empty object or list only. One that isn't a JSON object or list sent
 the error page of `api.mathjs.org`'s Express app. An error in a handler gets a 500, so one request can't stop the
 server for the others.
 
-The agents' code sends the server its expressions, so it bounds them. It evaluates each in a thread of its own, which is
+The agents' code sends the server its expressions, so it bounds them. It evaluates each in a process of its own, which is
 stopped, and replaced, after 10 seconds or 256 MB, and answers with `Error: ` and the limit that was exceeded; it takes
-expressions of up to 1000 characters, 50 to a request, and a body of up to 100 kB; and it disables the math.js functions
+expressions of up to 1000 characters, 50 to a request, and a body of up to 100 kB, and answers with results of up to
+100,000 characters; and it disables the math.js functions
 that change what later expressions do, such as `import` and `createUnit`. It answers only requests for `127.0.0.1` or
 `localhost` on its port, with a 403 for any other `Host`, so a web page the user's browser has open can't reach it
 through another name that resolves there, and sends no CORS headers. It starts with `PATH` and `HOME` only, none of the

@@ -1,8 +1,7 @@
-// The thread that evaluates math.js expressions for server/evaluator.ts, so that one that runs out of memory or never
-// ends takes this thread down, and not the server. It answers each { expressions, precision } it's sent with
-// { result } or { error }, the message of math.js's error, and says { ready } once math.js is loaded.
-import { parentPort } from 'node:worker_threads';
-
+// The process that evaluates math.js expressions for server/evaluator.ts, so that one that runs out of memory, which
+// V8 can only abort a whole process for, or never ends, takes this process down, and not the server. It answers each
+// { expressions, precision } it's sent with { result } or { error }, the message of math.js's error, and says
+// { ready } once math.js is loaded.
 import { all, create } from 'mathjs';
 
 const math = create(all);
@@ -20,20 +19,27 @@ math.import(
     { override: true },
 );
 
+// a result this long is an answer the server would have to hold, and send, whole
+const MAX_RESULT_LENGTH = 100_000;
+
 function formatted(value: unknown, precision: number | undefined): string {
-    return precision === undefined ? format(value) : format(value, { precision });
+    const text = precision === undefined ? format(value) : format(value, { precision });
+    if (text.length > MAX_RESULT_LENGTH) {
+        throw new Error(`Result too long: ${ text.length } characters, and the limit is ${ MAX_RESULT_LENGTH }`);
+    }
+    return text;
 }
 
-parentPort!.on('message', ({ expressions, precision }: { expressions: string | string[], precision: number | undefined }) => {
+process.on('message', ({ expressions, precision }: { expressions: string | string[], precision: number | undefined }) => {
     try {
         const result = Array.isArray(expressions)
             ? (evaluate(expressions) as unknown[]).map(value => formatted(value, precision))
             : formatted(evaluate(expressions), precision);
-        parentPort!.postMessage({ result });
+        process.send!({ result });
     }
     catch (error) {
-        parentPort!.postMessage({ error: error instanceof Error ? error.message : String(error) });
+        process.send!({ error: error instanceof Error ? error.message : String(error) });
     }
 });
 
-parentPort!.postMessage({ ready: true });
+process.send!({ ready: true });

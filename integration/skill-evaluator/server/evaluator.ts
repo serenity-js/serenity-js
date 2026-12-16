@@ -1,14 +1,15 @@
 // Evaluates the math.js expressions of the local API server's callers, which are the agents' code, within limits, so that
 // no expression can stop the server, which every run of an evaluation shares: how long an expression, and how many of
-// them, it takes; how long, and how much memory, one evaluation may use, in a thread of its own; and no function that
-// changes what later expressions do. An expression that exceeds a limit is refused with an error, as api.mathjs.org
-// refuses one that takes too long, and the next gets a fresh thread.
-import { Worker } from 'node:worker_threads';
+// them, it takes; how long, and how much memory, one evaluation may use, in a process of its own, which V8 aborts when
+// it runs out of memory, whatever the expression; and no function that changes what later expressions do. An expression
+// that exceeds a limit is refused with an error, as api.mathjs.org refuses one that takes too long, and the next gets a
+// fresh process.
+import { type ChildProcess, fork } from 'node:child_process';
 
 export interface EvaluatorLimits {
     /** How long one evaluation may take, before it's stopped */
     timeoutMs: number;
-    /** How much memory the thread that evaluates may use, before it's stopped */
+    /** How much memory the process that evaluates may use, before V8 aborts it */
     memoryMb: number;
     /** How long an expression may be, in characters */
     maxExpressionLength: number;
@@ -19,7 +20,7 @@ export interface EvaluatorLimits {
 export class Evaluator {
 
     private readonly limits: EvaluatorLimits;
-    private worker: Worker | undefined;
+    private process: ChildProcess | undefined;
     private queue: Promise<unknown> = Promise.resolve();
 
     constructor(limits: EvaluatorLimits) {
@@ -41,7 +42,7 @@ export class Evaluator {
         if (tooLong !== undefined) {
             return Promise.reject(new Error(`Expression too long: ${ tooLong.length } characters, and the limit is ${ this.limits.maxExpressionLength }`));
         }
-        // one at a time, since a thread that's stopped for one expression would take another's with it
+        // one at a time, since a process that's stopped for one expression would take another's with it
         const answer = this.queue.then(() => this.run(expression, precision));
         this.queue = answer.catch(() => undefined);
         return answer;
@@ -51,40 +52,55 @@ export class Evaluator {
         await this.stop();
     }
 
-    private stop(): Promise<number | undefined> {
-        const worker = this.worker;
-        this.worker = undefined;
-        return worker === undefined ? Promise.resolve(undefined) : worker.terminate();
+    private stop(): Promise<void> {
+        const evaluating = this.process;
+        this.process = undefined;
+        if (evaluating === undefined || evaluating.exitCode !== null || evaluating.signalCode !== null) {
+            return Promise.resolve();
+        }
+        return new Promise(resolve => {
+            evaluating.once('exit', () => resolve());
+            evaluating.kill('SIGKILL');
+        });
     }
 
-    /** The thread that evaluates, started if there is none, once it has loaded math.js: that's not what the timeout limits */
-    private async start(): Promise<Worker> {
-        if (this.worker === undefined) {
-            const worker = new Worker(new URL('./evaluator-worker.ts', import.meta.url), {
-                resourceLimits: { maxOldGenerationSizeMb: this.limits.memoryMb },
+    /** The process that evaluates, started if there is none, once it has loaded math.js: that's not what the timeout limits */
+    private async start(): Promise<ChildProcess> {
+        if (this.process === undefined) {
+            const evaluating = fork(new URL('./evaluator-worker.ts', import.meta.url), [], {
+                execArgv: [ `--max-old-space-size=${ this.limits.memoryMb }` ],
+                stdio: [ 'ignore', 'ignore', 'ignore', 'ipc' ],
             });
-            this.worker = worker;
+            this.process = evaluating;
             // one that's gone, whatever took it, is replaced by the next evaluation's
-            worker.once('exit', () => {
-                if (this.worker === worker) {
-                    this.worker = undefined;
+            evaluating.once('exit', () => {
+                if (this.process === evaluating) {
+                    this.process = undefined;
                 }
             });
             await new Promise<void>((resolve, reject) => {
-                worker.once('message', () => resolve());
-                worker.once('error', reject);
+                const onMessage = () => {
+                    evaluating.off('exit', onExit);
+                    resolve();
+                };
+                const onExit = () => {
+                    evaluating.off('message', onMessage);
+                    reject(new Error('Worker terminated unexpectedly'));
+                };
+                evaluating.once('message', onMessage);
+                evaluating.once('exit', onExit);
             });
         }
-        return this.worker;
+        return this.process;
     }
 
     private async run(expressions: string | string[], precision: number | undefined): Promise<string | string[]> {
         const { timeoutMs, memoryMb } = this.limits;
-        const worker = await this.start();
+        const evaluating = await this.start();
         return new Promise((resolve, reject) => {
             const settle = (finish: () => void) => {
                 clearTimeout(timer);
-                worker.off('message', onMessage).off('error', onError).off('exit', onExit);
+                evaluating.off('message', onMessage).off('exit', onExit);
                 finish();
             };
             const timer = setTimeout(() => settle(() => {
@@ -93,16 +109,13 @@ export class Evaluator {
             }), timeoutMs);
             const onMessage = ({ result, error }: { result?: string | string[], error?: string }) =>
                 settle(() => error === undefined ? resolve(result as string | string[]) : reject(new Error(error)));
-            const onError = (error: Error & { code?: string }) => settle(() => {
-                void this.stop();
-                reject(error.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new Error(`Evaluation ran out of memory (limit ${ memoryMb } MB)`) : error);
+            // V8 aborts a process that's out of memory, with SIGABRT, or exit code 134 where a shell reports it so
+            const onExit = (code: number | null, signal: NodeJS.Signals | null) => settle(() => {
+                this.process = undefined;
+                reject(signal === 'SIGABRT' || code === 134 ? new Error(`Evaluation ran out of memory (limit ${ memoryMb } MB)`) : new Error('Worker terminated unexpectedly'));
             });
-            const onExit = () => settle(() => {
-                this.worker = undefined;
-                reject(new Error('Worker terminated unexpectedly'));
-            });
-            worker.on('message', onMessage).on('error', onError).on('exit', onExit);
-            worker.postMessage({ expressions, precision });
+            evaluating.on('message', onMessage).on('exit', onExit);
+            evaluating.send({ expressions, precision });
         });
     }
 }
