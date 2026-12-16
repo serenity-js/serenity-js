@@ -24,7 +24,7 @@ import { checkTemplateCommit, lockfileWithout, type Packed, packPackages, prepar
 import { Comparison } from '../results/comparison.ts';
 import { EvaluationDirectory } from '../results/evaluation-directory.ts';
 import { ResultsDirectory } from '../results/results-directory.ts';
-import type { RunRecord } from '../results/schemas.ts';
+import type { PlannedRun, RunRecord } from '../results/schemas.ts';
 import { Summary } from '../results/summary.ts';
 import { RunConditions } from '../run-conditions.ts';
 import { RunRepository } from '../run-repository.ts';
@@ -63,8 +63,8 @@ export interface RunCasesDependencies {
     userHome: string;
     /** The project the runs start from: the template at `template.commit`, with the packages and their skills installed */
     prepare: (condition: ProjectName, template: { directory: string, commit: string }, savedLockfile: string) => string;
-    /** Starts the local API server, logging to `log`, for as long as `use` takes, which can read the requests it logged */
-    withServer: <T>(log: string, use: (server: { urls: ApiServerUrls, requests(): ServerRequest[] }) => Promise<T>) => Promise<T>;
+    /** Starts the local API server, logging to `log`, for as long as `use` takes, which can read the requests it logged, and ask why it stopped, if it has */
+    withServer: <T>(log: string, use: (server: { urls: ApiServerUrls, requests(): ServerRequest[], stopped(): string | undefined }) => Promise<T>) => Promise<T>;
     /** The tools the agents' shell commands run, as the host's PATH has them, such as node */
     tools: ToolDirectories;
     /** The TMPDIR of the run with ID `id`, its own, as runTemporaryDirectory has it */
@@ -238,6 +238,17 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
     const notTested: Array<{ id: string, what: string }> = [];
     // a run whose agent sent its tests to another host than the local API server, which its sandbox blocked, as it should
     const sentElsewhere: Array<{ id: string, what: string, hosts: readonly string[] }> = [];
+    // the error that stops the evaluation when the local API server has exited since it started: the run in progress,
+    // whose requests it may have answered, or not, and those after it, which would be scored against nothing
+    const serverStopped = (server: { stopped(): string | undefined }, planned: PlannedRun): StopsTheEvaluation | undefined => {
+        const why = server.stopped();
+        if (why === undefined) {
+            return undefined;
+        }
+        const notStarted = schedule.slice(planned.order).map(({ run }) => run.id);
+        return new StopsTheEvaluation(`run ${ planned.id }: the local API server stopped, ${ why }; it affected ${ planned.id }, whose results can't be trusted${
+            notStarted.length > 0 ? `, and ${ notStarted.join(', ') }, which ${ notStarted.length === 1 ? 'was' : 'were' } not started` : '' }`);
+    };
     const agentRequests = (server: { requests(): ServerRequest[] }) => server.requests().filter(request => ! request.probe).length;
     // what to say of the runs that were tried, once they all have been, or the evaluation stopped: it logs those it
     // names, and returns what it fails for
@@ -338,7 +349,17 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
                     const why = whyOf(error as Error & { stderr?: unknown });
                     failed.push({ id: planned.id, why });
                     log(`${ ran }, couldn't be run: ${ why }`);
+                    const stopped = serverStopped(server, planned);
+                    if (stopped !== undefined) {
+                        log(`${ ran }, stopped the evaluation: ${ stopped.message }`);
+                        throw stopped;
+                    }
                     continue;
+                }
+                const diedDuringRun = serverStopped(server, planned);
+                if (diedDuringRun !== undefined) {
+                    log(`${ ran }, stopped the evaluation: ${ diedDuringRun.message }`);
+                    throw diedDuringRun;
                 }
                 try {
                     const record = await scoring.score(planned, found, specs.projects.get(found.definition.project)!, performed, server, requested);
@@ -359,6 +380,11 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
                     const why = whyOf(error as Error & { stderr?: unknown });
                     unscored.push({ id: planned.id, why });
                     log(`${ ran }, couldn't be scored: ${ why }`);
+                }
+                const diedWhileScoring = serverStopped(server, planned);
+                if (diedWhileScoring !== undefined) {
+                    log(`${ ran }, stopped the evaluation: ${ diedWhileScoring.message }`);
+                    throw diedWhileScoring;
                 }
             }
         });

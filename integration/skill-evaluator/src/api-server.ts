@@ -35,6 +35,8 @@ export interface ApiServer {
     requests(): ServerRequest[];
     /** What the server printed, such as the error it stopped with */
     output(): string;
+    /** How the server exited, and what it last printed, if it did, though the harness hadn't stopped it; `undefined` while it runs */
+    stopped(): string | undefined;
     stop(): Promise<void>;
 }
 
@@ -79,7 +81,13 @@ export function apiServerEnvironment(host: NodeJS.ProcessEnv): Record<string, st
 export function startApiServer({ port, log }: { port: number, log: string }): Promise<ApiServer> {
     mkdirSync(dirname(log), { recursive: true });
     writeFileSync(log, '');
+    let stopping = false;
+    let exit: string | undefined;
     const server = startDaemon(process.execPath, [ join(evalRoot, 'server', 'server.ts'), '--port', String(port), '--log', log ], apiServerEnvironment(process.env));
+    server.exited.then(code => {
+        const last = server.output().trim().split('\n').at(-1);
+        exit = stopping ? undefined : `exited with ${ code }${ last ? `: ${ last }` : '' }`;
+    });
     return new Promise((resolve, reject) => {
         server.exited.then(code => reject(server.output().includes('EADDRINUSE')
             ? portInUse(port)
@@ -91,7 +99,11 @@ export function startApiServer({ port, log }: { port: number, log: string }): Pr
                     urls: urlsOf(port),
                     requests: () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line) as ServerRequest),
                     output: () => server.output(),
-                    stop: () => server.stop(),
+                    stopped: () => exit,
+                    stop: () => {
+                        stopping = true;
+                        return server.stop();
+                    },
                 });
             }
         });

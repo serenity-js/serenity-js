@@ -165,6 +165,9 @@ describe('the run command', { timeout: 30_000 }, () => {
     /** The results of a condition of the evaluation, with skills unless it's said */
     const resultsOf = (condition: ProjectName = 'with-skills') => new ResultsDirectory(join(args.out, condition), nodeFilesystem());
 
+    // what the local API server says of why it stopped, once it has, as ApiServer's stopped() does
+    let serverStopped: string | undefined;
+
     const dependencies = (overrides: Partial<RunCasesDependencies> = {}): RunCasesDependencies => ({
         config,
         host: { PATH: '/usr/bin:/bin', HOME: '/no-such-home/user', KIRO_API_KEY: 'kiro-key', COPILOT_GITHUB_TOKEN: 'github_pat_1' },
@@ -179,7 +182,7 @@ describe('the run command', { timeout: 30_000 }, () => {
             writeFileSync(lockfile, JSON.stringify({ packages: { 'node_modules/@serenity-js/core': { resolved: 'file:../tarballs/serenity-js-core.tgz', integrity: 'sha512-core' } } }));
             return project;
         },
-        withServer: (log, use) => (serverLogs.push(log), use({ urls: { mathjs: 'http://127.0.0.1:4170/v4/', frankfurter: 'http://127.0.0.1:4170/v1' }, requests: () => [ ...requests ] })),
+        withServer: (log, use) => (serverLogs.push(log), use({ urls: { mathjs: 'http://127.0.0.1:4170/v4/', frankfurter: 'http://127.0.0.1:4170/v1' }, requests: () => [ ...requests ], stopped: () => serverStopped })),
         tools: ToolDirectories.of([ '/no-such-home/user/.nvm/versions/node/v24.11.0' ], '/no-such-home/user'),
         temporaryDirectory: id => join(root, 'tmp', id),
         startAgent: agent,
@@ -206,6 +209,7 @@ describe('the run command', { timeout: 30_000 }, () => {
     });
 
     beforeEach(() => {
+        serverStopped = undefined;
         root = mkdtempSync(join(tmpdir(), 'skill-evaluator-run-'));
         specs = join(root, 'specs');
         cpSync(FIXTURE, specs, { recursive: true });
@@ -471,6 +475,35 @@ describe('the run command', { timeout: 30_000 }, () => {
         started = [];
         await expect(runCases({ ...args, agents: [ 'kiro', 'copilot' ], out: join(root, 'out-4') }, dependencies({ checks: failing, probe: async urls => urls }))).rejects.toThrow(
             new StopsTheEvaluation("run aaaa0001: the local API server doesn't answer: http://127.0.0.1:4170/v4/?expr=1; 3 of 4 runs weren't started"),
+        );
+        expect(started).toHaveLength(1);
+    });
+
+    it("stops when the local API server died during a run, without scoring it, and names the run, and the runs it didn't start", async () => {
+        const killing: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            serverStopped = 'exited with 134: FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory';
+            return finished;
+        };
+
+        await expect(runCases({ ...args, agents: [ 'kiro' ] }, dependencies({ startAgent: killing }))).rejects.toThrow(
+            new StopsTheEvaluation("run aaaa0001: the local API server stopped, exited with 134: FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory; it affected aaaa0001, whose results can't be trusted, and aaaa0002, which was not started"),
+        );
+        expect(started).toHaveLength(1);
+        expect(resultsOf().hasResult('aaaa0001')).toBe(false);
+    });
+
+    it('stops when the local API server died while it scored a run, and says which runs that leaves unstarted', async () => {
+        const dying: RunCasesDependencies['checks'] = (command, checkArgs, { logFile }) => {
+            writeFileSync(logFile, '');
+            if (checkArgs.includes('test')) {
+                serverStopped = 'exited with null';
+            }
+            return { exitCode: 0, log: '', sandboxed: true };
+        };
+
+        await expect(runCases({ ...args, agents: [ 'kiro', 'copilot' ] }, dependencies({ checks: dying }))).rejects.toThrow(
+            new StopsTheEvaluation("run aaaa0001: the local API server stopped, exited with null; it affected aaaa0001, whose results can't be trusted, and aaaa0002, aaaa0003, aaaa0004, which were not started"),
         );
         expect(started).toHaveLength(1);
     });
