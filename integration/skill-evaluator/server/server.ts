@@ -5,7 +5,9 @@
 //   or status 400 and the error; POST /v4 with { expr, precision } answers with { result, error } as JSON, where expr
 //   is an expression or a list of them; without expr, with status 400 and the error as text/html; and with a body
 //   that isn't a JSON object or list, with status 400 and Express's error page. Its errors are
-//   "Error: " and math.js's message, whatever the error's type. It evaluates them with the pinned mathjs package
+//   "Error: " and math.js's message, whatever the error's type. It evaluates them with the pinned mathjs package, within
+//   the limits of ./evaluator.ts, so that no expression can stop the server, and answers one that exceeds them with an
+//   error, as api.mathjs.org does
 // - the Frankfurter API v1: GET /v1/latest?base=&symbols= answers with fixed rates, in Frankfurter's format
 //
 // Usage: node server/server.ts --port <port> --log <file>
@@ -13,16 +15,12 @@
 import { appendFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
-import { evaluate, format } from 'mathjs';
+import { Evaluator } from './evaluator.ts';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // math.js
 
 type Precision = number | undefined;
-
-function formatted(value: unknown, precision: Precision): string {
-    return precision === undefined ? format(value) : format(value, { precision });
-}
 
 function precisionOf(value: unknown): Precision {
     const number = typeof value === 'string' && value !== '' ? Number(value) : value;
@@ -36,13 +34,18 @@ function errorOf(error: unknown): string {
     return `Error: ${ error instanceof Error ? error.message : String(error) }`;
 }
 
-function mathjsGet(url: URL, response: ServerResponse): void {
+// what one evaluation may use, and how much of an expression it takes: far more than the cases' scenarios need, and
+// far less than it takes to stop the server. A request body is limited to what Express's JSON parser takes by default.
+const evaluator = new Evaluator({ timeoutMs: 10_000, memoryMb: 256, maxExpressionLength: 1_000, maxExpressions: 50 });
+const MAX_BODY_BYTES = 100 * 1024;
+
+async function mathjsGet(url: URL, response: ServerResponse): Promise<void> {
     const expression = url.searchParams.get('expr');
     if (expression === null) {
         return send(response, 400, HTML, 'Error: Required query parameter "expr" missing in url.');
     }
     try {
-        send(response, 200, HTML, formatted(evaluate(expression), precisionOf(url.searchParams.get('precision'))));
+        send(response, 200, HTML, await evaluator.evaluate(expression, precisionOf(url.searchParams.get('precision'))));
     }
     catch (error) {
         send(response, 400, HTML, errorOf(error));
@@ -69,7 +72,7 @@ function jsonBodyOf(body: string, contentType: string): object | undefined {
     }
 }
 
-function mathjsPost(body: string, contentType: string, response: ServerResponse): void {
+async function mathjsPost(body: string, contentType: string, response: ServerResponse): Promise<void> {
     const json = (status: number, result: string | string[] | null, error: string | null) =>
         send(response, status, 'application/json; charset=utf-8', JSON.stringify({ result, error }));
     const parsed = jsonBodyOf(body, contentType);
@@ -85,10 +88,9 @@ function mathjsPost(body: string, contentType: string, response: ServerResponse)
     const precision = precisionOf(request.precision);
     try {
         if (Array.isArray(request.expr)) {
-            const results = evaluate(request.expr.map(String)) as unknown[];
-            return json(200, results.map(result => formatted(result, precision)), null);
+            return json(200, await evaluator.evaluate(request.expr.map(String), precision), null);
         }
-        json(200, formatted(evaluate(request.expr), precision), null);
+        json(200, await evaluator.evaluate(request.expr, precision), null);
     }
     catch (error) {
         json(400, null, errorOf(error));
@@ -124,10 +126,20 @@ function send(response: ServerResponse, status: number, type: string, body: stri
     response.end(body);
 }
 
-function bodyOf(request: IncomingMessage): Promise<string> {
+/** The request's body, or `undefined` if it's longer than MAX_BODY_BYTES, of which it keeps nothing. */
+function bodyOf(request: IncomingMessage): Promise<string | undefined> {
     return new Promise((resolve, reject) => {
         let body = '';
-        request.on('data', chunk => body += chunk).on('end', () => resolve(body)).on('error', reject);
+        let bytes = 0;
+        request
+            .on('data', (chunk: Buffer) => {
+                bytes += chunk.length;
+                if (bytes <= MAX_BODY_BYTES) {
+                    body += chunk;
+                }
+            })
+            .on('end', () => resolve(bytes > MAX_BODY_BYTES ? undefined : body))
+            .on('error', reject);
     });
 }
 
@@ -153,7 +165,10 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
         return mathjsGet(url, response);
     }
     if (path === '/v4' && request.method === 'POST') {
-        return mathjsPost(await bodyOf(request), request.headers['content-type'] ?? '', response);
+        const body = await bodyOf(request);
+        return body === undefined
+            ? send(response, 413, HTML, 'Error: request entity too large')
+            : mathjsPost(body, request.headers['content-type'] ?? '', response);
     }
     if (path === '/v1/latest' && request.method === 'GET') {
         return frankfurterLatest(url, response);

@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { request as httpRequest } from 'node:http';
+import { type IncomingHttpHeaders, request as httpRequest } from 'node:http';
 import { Agent } from 'node:http';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -11,18 +11,23 @@ import { type ApiServer, ensurePortFree, freePort, serverRequestsOf, startApiSer
 import { unreachable } from '../src/outcome.ts';
 
 /** A request to the local server, with an agent of its own, so a proxy the environment names doesn't get in the way. */
-// `body` is sent as JSON, with its content type; `raw`, as it is, with `type`
-function call(url: string, { method = 'GET', body, raw, type }: { method?: string, body?: unknown, raw?: string, type?: string } = {}): Promise<{ status: number, type: string, body: string }> {
+// `body` is sent as JSON, with its content type; `raw`, as it is, with `type`; `host` replaces the Host header
+function callWithHeaders(url: string, { method = 'GET', body, raw, type, host }: { method?: string, body?: unknown, raw?: string, type?: string, host?: string } = {}): Promise<{ status: number, type: string, body: string, headers: IncomingHttpHeaders }> {
     const sent = raw ?? (body === undefined ? undefined : JSON.stringify(body));
     const contentType = type ?? (body === undefined ? undefined : 'application/json');
     return new Promise((resolve, reject) => {
-        const request = httpRequest(url, { method, agent: new Agent(), headers: contentType ? { 'content-type': contentType } : {} }, response => {
+        const request = httpRequest(url, { method, agent: new Agent(), headers: { ...contentType ? { 'content-type': contentType } : {}, ...host === undefined ? {} : { host } } }, response => {
             let text = '';
-            response.on('data', chunk => text += chunk).on('end', () => resolve({ status: response.statusCode!, type: String(response.headers['content-type']), body: text }));
+            response.on('data', chunk => text += chunk).on('end', () => resolve({ status: response.statusCode!, type: String(response.headers['content-type']), body: text, headers: response.headers }));
         });
         request.on('error', reject);
         request.end(sent);
     });
+}
+
+async function call(url: string, options: Parameters<typeof callWithHeaders>[1] = {}): Promise<{ status: number, type: string, body: string }> {
+    const { status, type, body } = await callWithHeaders(url, options);
+    return { status, type, body };
 }
 
 describe('the local API server', () => {
@@ -134,6 +139,37 @@ describe('the local API server', () => {
             [ 'a form',                                 { raw: 'expr=2%2B2', type: 'application/x-www-form-urlencoded' } ],
         ])("answers a POST of %s, which isn't a JSON object or list, with status 400 and Express's error page, and keeps answering", async (_, request) => {
             expect(await call(server.urls.mathjs, { method: 'POST', ...request })).toEqual({ status: 400, type: 'text/html; charset=utf-8', body: EXPRESS_BAD_REQUEST });
+            expect((await call(`${ server.urls.mathjs }?expr=2%2B2`)).body).toBe('4');
+        });
+    });
+
+    describe('limits', () => {
+
+        it('answers an expression that needs more memory than it allows with status 400 and the error, and keeps answering', async () => {
+            const response = await call(`${ server.urls.mathjs }?expr=${ encodeURIComponent('size(zeros(20000, 20000))') }`);
+
+            expect(response).toEqual({ status: 400, type: 'text/html; charset=utf-8', body: 'Error: Evaluation ran out of memory (limit 256 MB)' });
+            expect((await call(`${ server.urls.mathjs }?expr=2%2B2`)).body).toBe('4');
+        });
+
+        it('answers a POST of an expression that needs more memory than it allows with the error, and keeps answering', async () => {
+            const response = await call(server.urls.mathjs, { method: 'POST', body: { expr: 'size(zeros(20000, 20000))' } });
+
+            expect(response.status).toBe(400);
+            expect(JSON.parse(response.body)).toEqual({ result: null, error: 'Error: Evaluation ran out of memory (limit 256 MB)' });
+            expect((await call(`${ server.urls.mathjs }?expr=2%2B2`)).body).toBe('4');
+        });
+
+        it('refuses an expression longer than 1000 characters', async () => {
+            const response = await call(`${ server.urls.mathjs }?expr=${ encodeURIComponent(`1${ '+1'.repeat(600) }`) }`);
+
+            expect(response).toEqual({ status: 400, type: 'text/html; charset=utf-8', body: 'Error: Expression too long: 1201 characters, and the limit is 1000' });
+        });
+
+        it('refuses a POST of more than 100 kB with status 413, and keeps answering', async () => {
+            const response = await call(server.urls.mathjs, { method: 'POST', body: { expr: '1', padding: 'x'.repeat(200 * 1024) } });
+
+            expect(response.status).toBe(413);
             expect((await call(`${ server.urls.mathjs }?expr=2%2B2`)).body).toBe('4');
         });
     });
