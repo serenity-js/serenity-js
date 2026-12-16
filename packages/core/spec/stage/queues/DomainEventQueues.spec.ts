@@ -138,6 +138,38 @@ describe('DomainEventQueues', () => {
                 [ secondSceneStarts, lateSceneTagged ],
             ]);
         });
+
+        it('adds the events that arrive after the queue of their scene has been drained to the queue of the next scene that starts, even when a later scene of the same sequence is in progress', () => {
+            const
+                firstSceneId = new CorrelationId('scene-1'),
+                secondSceneId = new CorrelationId('scene-2'),
+                unrelatedSceneId = new CorrelationId('scene-3');
+
+            queues.enqueue(new SceneSequenceDetected(firstSceneId, firstScenario));
+            queues.enqueue(new SceneStarts(firstSceneId, firstScenario));
+            queues.drainQueueFor(firstSceneId);
+
+            const
+                secondSceneSequenceDetected = new SceneSequenceDetected(secondSceneId, firstScenario),
+                secondSceneStarts = new SceneStarts(secondSceneId, firstScenario),
+                lateSceneTagged = new SceneTagged(firstSceneId, tag),
+                unrelatedSceneStarts = new SceneStarts(unrelatedSceneId, secondScenario);
+
+            queues.enqueue(secondSceneSequenceDetected);
+            queues.enqueue(secondSceneStarts);
+            queues.enqueue(lateSceneTagged);
+
+            expect(eventsIn(queues)).to.deep.equal([
+                [ secondSceneSequenceDetected, secondSceneStarts ],
+            ]);
+
+            queues.enqueue(unrelatedSceneStarts);
+
+            expect(eventsIn(queues)).to.deep.equal([
+                [ secondSceneSequenceDetected, secondSceneStarts ],
+                [ unrelatedSceneStarts, lateSceneTagged ],
+            ]);
+        });
     });
 
     describe('when draining a queue', () => {
