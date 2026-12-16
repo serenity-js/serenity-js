@@ -93,12 +93,15 @@ jobs:
       - lint
       - compile
     runs-on: ubuntu-26.04
+    container:
+      image: ghcr.io/serenity-js/playwright:v1.65.1-resolute
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Node
-        uses: ./.github/actions/setup-node
+        uses: ./.github/actions/setup-node-container
         with:
+          browsers: 'protractor'
           node-version: 22.24.0
       - name: Download compiled libs
         uses: ./.github/actions/download-compressed-artifact
