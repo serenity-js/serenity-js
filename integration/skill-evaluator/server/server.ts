@@ -197,6 +197,12 @@ const server = createServer((request, response) => {
         }
     });
 });
+// the harness stops the server with SIGTERM: stop the process that evaluates too, which would otherwise run on, unlimited
+for (const signal of [ 'SIGTERM', 'SIGINT' ] as const) {
+    process.on(signal, () => {
+        void evaluator.close().finally(() => process.exit(0));
+    });
+}
 server.on('error', error => {
     // e.g. EADDRINUSE, which the harness turns into a message that names the port
     console.error(String(error));

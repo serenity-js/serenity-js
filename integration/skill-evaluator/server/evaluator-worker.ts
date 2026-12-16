@@ -19,7 +19,7 @@ math.import(
     { override: true },
 );
 
-// a result this long is an answer the server would have to hold, and send, whole
+// a result this long, each, is an answer the server would have to hold, and send, whole
 const MAX_RESULT_LENGTH = 100_000;
 
 function formatted(value: unknown, precision: number | undefined): string {
@@ -41,5 +41,8 @@ process.on('message', ({ expressions, precision }: { expressions: string | strin
         process.send!({ error: error instanceof Error ? error.message : String(error) });
     }
 });
+
+// the server that started this process is gone: nothing is waiting for an answer
+process.on('disconnect', () => process.exit(0));
 
 process.send!({ ready: true });

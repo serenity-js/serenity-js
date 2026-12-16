@@ -21,6 +21,7 @@ export class Evaluator {
 
     private readonly limits: EvaluatorLimits;
     private process: ChildProcess | undefined;
+    private stopping: Promise<void> = Promise.resolve();
     private queue: Promise<unknown> = Promise.resolve();
 
     constructor(limits: EvaluatorLimits) {
@@ -52,16 +53,16 @@ export class Evaluator {
         await this.stop();
     }
 
+    /** Kills the process that evaluates, if there is one, and resolves once it, and any that was killed before it, has exited. */
     private stop(): Promise<void> {
         const evaluating = this.process;
         this.process = undefined;
-        if (evaluating === undefined || evaluating.exitCode !== null || evaluating.signalCode !== null) {
-            return Promise.resolve();
-        }
-        return new Promise(resolve => {
-            evaluating.once('exit', () => resolve());
+        if (evaluating !== undefined && evaluating.exitCode === null && evaluating.signalCode === null) {
+            const exited = new Promise<void>(resolve => evaluating.once('exit', () => resolve()));
             evaluating.kill('SIGKILL');
-        });
+            this.stopping = Promise.all([ this.stopping, exited ]).then(() => undefined);
+        }
+        return this.stopping;
     }
 
     /** The process that evaluates, started if there is none, once it has loaded math.js: that's not what the timeout limits */
@@ -80,16 +81,24 @@ export class Evaluator {
             });
             await new Promise<void>((resolve, reject) => {
                 const onMessage = () => {
-                    evaluating.off('exit', onExit);
+                    evaluating.off('exit', onExit).off('error', onError);
                     resolve();
                 };
                 const onExit = () => {
-                    evaluating.off('message', onMessage);
+                    evaluating.off('message', onMessage).off('error', onError);
                     reject(new Error('Worker terminated unexpectedly'));
+                };
+                // a process that couldn't start, or be reached, which an unhandled 'error' event would take the server down for
+                const onError = (error: Error) => {
+                    evaluating.off('message', onMessage).off('exit', onExit);
+                    void this.stop();
+                    reject(error);
                 };
                 evaluating.once('message', onMessage);
                 evaluating.once('exit', onExit);
+                evaluating.once('error', onError);
             });
+            evaluating.on('error', () => undefined);
         }
         return this.process;
     }
@@ -109,13 +118,16 @@ export class Evaluator {
             }), timeoutMs);
             const onMessage = ({ result, error }: { result?: string | string[], error?: string }) =>
                 settle(() => error === undefined ? resolve(result as string | string[]) : reject(new Error(error)));
-            // V8 aborts a process that's out of memory, with SIGABRT, or exit code 134 where a shell reports it so
-            const onExit = (code: number | null, signal: NodeJS.Signals | null) => settle(() => {
+            // V8 aborts a process that's out of memory, with SIGABRT
+            const onExit = (_code: number | null, signal: NodeJS.Signals | null) => settle(() => {
                 this.process = undefined;
-                reject(signal === 'SIGABRT' || code === 134 ? new Error(`Evaluation ran out of memory (limit ${ memoryMb } MB)`) : new Error('Worker terminated unexpectedly'));
+                reject(signal === 'SIGABRT' ? new Error(`Evaluation ran out of memory (limit ${ memoryMb } MB)`) : new Error('Worker terminated unexpectedly'));
             });
             evaluating.on('message', onMessage).on('exit', onExit);
-            evaluating.send({ expressions, precision });
+            evaluating.send({ expressions, precision }, error => error && settle(() => {
+                void this.stop();
+                reject(error);
+            }));
         });
     }
 }

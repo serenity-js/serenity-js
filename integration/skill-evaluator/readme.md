@@ -353,8 +353,7 @@ server for the others.
 The agents' code sends the server its expressions, so it bounds them. It evaluates each in a process of its own, which is
 stopped, and replaced, after 10 seconds or 256 MB, and answers with `Error: ` and the limit that was exceeded; it takes
 expressions of up to 1000 characters, 50 to a request, and a body of up to 100 kB, and answers with results of up to
-100,000 characters; and it disables the math.js functions
-that change what later expressions do, such as `import` and `createUnit`. It answers only requests for `127.0.0.1` or
+100,000 characters each; and it disables the math.js functions that change what later expressions do, such as `import` and `createUnit`. It answers only requests for `127.0.0.1` or
 `localhost` on its port, with a 403 for any other `Host`, so a web page the user's browser has open can't reach it
 through another name that resolves there, and sends no CORS headers. It starts with `PATH` and `HOME` only, none of the
 host's credentials. When it exits while an evaluation runs, `run` stops, and names the run it affected and those it

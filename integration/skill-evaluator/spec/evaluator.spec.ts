@@ -81,6 +81,17 @@ describe('the math.js evaluator of the local API server', () => {
             expect(await evaluator.evaluate('2 + 2', undefined)).toBe('4');
         });
 
+        it('the evaluation under way, once the evaluator is closed, so that nothing keeps running behind it', async () => {
+            const closing = new Evaluator({ timeoutMs: 60_000, memoryMb: 128, maxExpressionLength: 100, maxExpressions: 3 });
+            const busy = closing.evaluate('det(random([1500, 1500]))', undefined);
+            const rejected = expect(busy).rejects.toThrow('Worker terminated unexpectedly');
+            await new Promise(resolve => setTimeout(resolve, 1_000));
+
+            await closing.close();
+
+            await rejected;
+        });
+
         it('an expression that takes longer than the limit, and answers the next request as if nothing happened', async () => {
             const impatient = new Evaluator({ timeoutMs: 300, memoryMb: 128, maxExpressionLength: 100, maxExpressions: 3 });
             try {
