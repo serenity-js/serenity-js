@@ -3175,8 +3175,8 @@ importers:
         specifier: 10.0.10
         version: 10.0.10
       '@types/restify':
-        specifier: 8.5.12
-        version: 8.5.12
+        specifier: 12.1.0
+        version: 12.1.0
       axios:
         specifier: 1.22.0
         version: 1.22.0(debug@4.4.3(supports-color@11.0.0))(supports-color@11.0.0)
@@ -5633,9 +5633,6 @@ packages:
   '@types/boom@7.3.5':
     resolution: {integrity: sha512-jBS0kU2s9W2sx+ILEyO4kxqIYLllqcUXTaVrBctvGptZ+4X3TWkkgY9+AmxdMPKrgiDDdLcfsaQCTu7bniLvgw==}
 
-  '@types/bunyan@1.8.11':
-    resolution: {integrity: sha512-758fRH7umIMk5qt5ELmRMff4mLDlN+xyYzC+dkPTdKwbSkJFvz6xwyScrytPU0QIBbRRwbiE8/BIg8bpajerNQ==}
-
   '@types/catbox@10.0.9':
     resolution: {integrity: sha512-4qXm1SmZurBMNFc/536+7gfbOlN43fWyoo4O0bdLqtpDK/cpuCYnEDou0Cl4naaMwuJ19rEwnuscR7tetGnTDA==}
 
@@ -5672,9 +5669,6 @@ packages:
 
   '@types/express@5.0.6':
     resolution: {integrity: sha512-sKYVuV7Sv9fbPIt/442koC7+IIwK5olP1KWeD88e/idgoJqDm3JV/YUiPwkoKK92ylff2MGxSz1CSjsXelx0YA==}
-
-  '@types/formidable@1.2.8':
-    resolution: {integrity: sha512-6psvrUy5VDYb+yaPJReF1WrRsz+FBwyJutK9Twz1Efa27tm07bARNIkK2B8ZPWq80dXqpKfrxTO96xrtPp+AuA==}
 
   '@types/hammerjs@2.0.46':
     resolution: {integrity: sha512-ynRvcq6wvqexJ9brDMS4BnBLzmr0e14d6ZJTEShTBWKymQiHwlAyGu0ZPEFI2Fh1U53F7tN9ufClWM5KvqkKOw==}
@@ -5792,8 +5786,8 @@ packages:
   '@types/responselike@1.0.3':
     resolution: {integrity: sha512-H/+L+UkTV33uf49PH5pCAUBVPNj2nDBXTN+qS1dOwyyg24l3CcicicCA7ca+HMvJBZcFgl5r8e+RR6elsb4Lyw==}
 
-  '@types/restify@8.5.12':
-    resolution: {integrity: sha512-tW9y4O/B0gNIhin/88PzLTPgolkzOOrFK0IfgdiiYjGgjXI+PDTwp7QThhQy0p0l5FuNy59NW2PXU3Qx3r5cOQ==}
+  '@types/restify@12.1.0':
+    resolution: {integrity: sha512-ekN/is1z6xOXzsuFPlvGVvgRh57p622PWcjGwkQ9R5rgPTCyZr+PjqBhum6JdElJZ32+TkhM5cFn0sYeL0pOCg==}
 
   '@types/selenium-webdriver@3.0.26':
     resolution: {integrity: sha512-dyIGFKXfUFiwkMfNGn1+F6b80ZjR3uSYv1j6xVJSDlft5waZ2cwkHW4e7zNzvq7hiEackcgvBpmnXZrI1GltPg==}
@@ -5824,9 +5818,6 @@ packages:
 
   '@types/sinonjs__fake-timers@8.1.5':
     resolution: {integrity: sha512-mQkU2jY8jJEF7YHjHvsQO8+3ughTL1mcnn96igfhONmR+fUPSKIkefQYpSe8bsly2Ep7oQbn/6VG5/9/0qcArQ==}
-
-  '@types/spdy@3.4.9':
-    resolution: {integrity: sha512-ZYGzQrZX6j4GEy9x9+e4bjWOPOiZqFPm/3GnZ9xS0SMJqs+FbNiF6hBzr8EjSF2Z6TFY/PzUWOswUiRcZxW3FQ==}
 
   '@types/stack-utils@2.0.3':
     resolution: {integrity: sha512-9aEbYZ3TbYMznPdcdr3SmIrLXwC/AKZXQeCf9Pgao5CKb8CyHuEX5jzWPTkvregvhRJHcpRO6BFoGW9ycaOkYw==}
@@ -15063,10 +15054,6 @@ snapshots:
 
   '@types/boom@7.3.5': {}
 
-  '@types/bunyan@1.8.11':
-    dependencies:
-      '@types/node': 26.6.12
-
   '@types/catbox@10.0.9': {}
 
   '@types/chai-as-promised@7.1.8':
@@ -15112,10 +15099,6 @@ snapshots:
       '@types/body-parser': 2.2.0
       '@types/express-serve-static-core': 5.1.4
       '@types/serve-static': 2.2.0
-
-  '@types/formidable@1.2.8':
-    dependencies:
-      '@types/node': 26.6.12
 
   '@types/hammerjs@2.0.46': {}
 
@@ -15239,12 +15222,9 @@ snapshots:
     dependencies:
       '@types/node': 22.20.8
 
-  '@types/restify@8.5.12':
+  '@types/restify@12.1.0':
     dependencies:
-      '@types/bunyan': 1.8.11
-      '@types/formidable': 1.2.8
       '@types/node': 26.6.12
-      '@types/spdy': 3.4.9
 
   '@types/selenium-webdriver@3.0.26': {}
 
@@ -15279,10 +15259,6 @@ snapshots:
   '@types/sinonjs__fake-timers@15.0.1': {}
 
   '@types/sinonjs__fake-timers@8.1.5': {}
-
-  '@types/spdy@3.4.9':
-    dependencies:
-      '@types/node': 26.6.12
 
   '@types/stack-utils@2.0.3': {}
 
