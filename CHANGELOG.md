@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.49.2](https://github.com/serenity-js/serenity-js/compare/v3.49.1...v3.49.2) (2026-12-16)
+
+### Bug Fixes
+
+* **core:** compare values as numbers in Numeric.max and Numeric.min ([549af0d](https://github.com/serenity-js/serenity-js/commit/549af0dd5227729c75a78d4872aa14db46423f1d))
+* **deps:** update dependency graceful-fs to v4.2.12 ([8749a7a](https://github.com/serenity-js/serenity-js/commit/8749a7a51ad1ab3f8ec24a0f207f19561271902f))
+* **deps:** update html reporter dependencies ([b84dc20](https://github.com/serenity-js/serenity-js/commit/b84dc203384a2a5bc773204664f451c8d0f1d407))
+* **deps:** update rest dependencies ([f3f349f](https://github.com/serenity-js/serenity-js/commit/f3f349f16e31c8f42d0762944237997043ecf0df))
+
+
 ## [3.49.1](https://github.com/serenity-js/serenity-js/compare/v3.49.0...v3.49.1) (2026-11-22)
 
 ### Bug Fixes
