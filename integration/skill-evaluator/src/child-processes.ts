@@ -207,7 +207,7 @@ export interface Daemon {
     output(): string;
     /** Calls `listener` with each chunk it prints from now on, and which of its outputs printed it */
     onOutput(listener: (chunk: string, stream: 'stdout' | 'stderr') => void): void;
-    /** Resolves with its exit code when it exits */
+    /** Resolves with its exit code once it has exited, and everything it printed has arrived */
     readonly exited: Promise<number | null>;
     /** Stops it, and resolves once it has exited */
     stop(): Promise<void>;
@@ -216,7 +216,7 @@ export interface Daemon {
 /** Starts `command` with `env` as its whole environment, none of the host's. */
 export function startDaemon(command: string, args: string[], env: NodeJS.ProcessEnv): Daemon {
     const child = spawn(command, args, { env, stdio: [ 'ignore', 'pipe', 'pipe' ] });
-    const exited = new Promise<number | null>(resolve => child.on('exit', code => resolve(code)));
+    const exited = new Promise<number | null>(resolve => child.on('close', code => resolve(code)));
     let output = '';
     const listeners: Array<(chunk: string, stream: 'stdout' | 'stderr') => void> = [];
     for (const stream of [ 'stdout', 'stderr' ] as const) {

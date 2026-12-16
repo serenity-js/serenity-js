@@ -142,5 +142,12 @@ describe('child processes', () => {
 
             expect(await daemon.exited).toBe(4);
         });
+
+        it('has everything a daemon printed by the time it resolves exited, even its last words', async () => {
+            const daemon = startDaemon(process.execPath, [ '-e', "process.stderr.write('last words\\n'.repeat(2000)); process.exit(4)" ], process.env);
+
+            expect(await daemon.exited).toBe(4);
+            expect(daemon.output()).toContain('last words\n'.repeat(2000));
+        });
     });
 });
