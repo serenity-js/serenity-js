@@ -167,7 +167,7 @@ describe('ClassDescriptionParser', () => {
                 description: 'invalid node module name',
                 value: '$%^',
                 expectedError: { type: ConfigurationError, message:
-                        `"$%^" doesn't seem like a valid module id:\n` +
+                    `"$%^" doesn't seem like a valid module id:\n` +
                         `- name can only contain URL-friendly characters`
                 }
             }
@@ -181,7 +181,7 @@ describe('ClassDescriptionParser', () => {
                 description: 'local module with no class',
                 value: './my-reporter:',
                 expectedError: { type: ConfigurationError, message:
-                        `Invalid class name in "./my-reporter:". If you want to import the default export from a given module, please use the module ID.\n` +
+                    `Invalid class name in "./my-reporter:". If you want to import the default export from a given module, please use the module ID.\n` +
                         `For example, valid class descriptions include "@serenity-js/serenity-bdd", "@serenity-js/serenity-bdd:default", "@serenity-js/serenity-bdd:SerenityBDD".`
                 }
             },
@@ -199,7 +199,7 @@ describe('ClassDescriptionParser', () => {
                 description: 'local module with class name that looks invalid (multiple colons)',
                 value: './my-reporter:my:class:name:with:multiple:colons',
                 expectedError: { type: ConfigurationError, message:
-                            `./my-reporter:my:class:name:with:multiple:colons is not a valid class description. Valid class description must be:\n` +
+                    `./my-reporter:my:class:name:with:multiple:colons is not a valid class description. Valid class description must be:\n` +
                             `- a module ID of a Node module providing a default export, e.g. "@serenity-js/serenity-bdd"\n` +
                             `- a module ID followed by a class name, e.g. "@serenity-js/core:StreamReporter"`
                 }

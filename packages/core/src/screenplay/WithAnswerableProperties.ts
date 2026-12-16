@@ -31,6 +31,6 @@ import type { Question } from './Question.js';
 export type WithAnswerableProperties<T> =
     T extends null | undefined ? T :
         T extends Question<Promise<infer A>> | Question<infer A> | Promise<infer A> ? Answerable<A> :
-            T extends object ? { [K in keyof T]: WithAnswerableProperties<T[K]> } :
-                Answerable<T>
+        T extends object ? { [K in keyof T]: WithAnswerableProperties<T[K]> } :
+        Answerable<T>
 ;
