@@ -56,6 +56,7 @@ trustPolicyIgnoreAfter: 525600 # 1 year, in minutes
 trustPolicyExclude:
   - "@wdio/logger@9.18.0" # dep of edgedriver
   - "ua-parser-js@1.0.41" # dep of wdio8
+  - "chromium-bidi@157.0.8090-0" # dep of puppeteer-core@26, published from Chromium infra without provenance
 blockExoticSubdeps: true
 patchedDependencies:
   typescript-docs-verifier@3.0.2: patches/typescript-docs-verifier@3.0.2.patch
