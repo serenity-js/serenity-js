@@ -68,7 +68,7 @@ export function complete(
     command: string,
     args: string[],
     { cwd, env, timeoutMs, maxBuffer, sandbox }:
-    { cwd: string, env: NodeJS.ProcessEnv, timeoutMs: number, maxBuffer?: number, sandbox?: { checks: ChecksSandbox, paths: SandboxPaths } },
+        { cwd: string, env: NodeJS.ProcessEnv, timeoutMs: number, maxBuffer?: number, sandbox?: { checks: ChecksSandbox, paths: SandboxPaths } },
 ): Completed {
     const started = sandbox ? sandbox.checks.wrap(command, args, sandbox.paths) : { command, args };
     try {
@@ -116,7 +116,7 @@ export async function spawnWithTimeout(
     command: string,
     args: string[],
     { cwd, env, stdout, stderr, timeoutMs, graceMs = GRACE_MS, openOutput = path => createWriteStream(path) }:
-    { cwd: string, env: NodeJS.ProcessEnv, stdout: string, stderr: string, timeoutMs: number, graceMs?: number, openOutput?: (path: string) => Writable },
+        { cwd: string, env: NodeJS.ProcessEnv, stdout: string, stderr: string, timeoutMs: number, graceMs?: number, openOutput?: (path: string) => Writable },
 ): Promise<Finished> {
     const started = Date.now();
     const child = spawn(command, args, { cwd, env, detached: true, stdio: [ 'ignore', 'pipe', 'pipe' ] });
