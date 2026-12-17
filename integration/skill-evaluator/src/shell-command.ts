@@ -496,6 +496,11 @@ export class ShellCommand {
      * gives one, as each `cd`, `pushd` and `popd` before it changes it, `cd -` included. A subshell keeps its directory
      * to itself: one in parentheses, in a command substitution, in a pipeline or in the background. A path the command
      * names relative to a directory it doesn't name, such as after `cd ~`, is left as it's written.
+     *
+     * A command right after `||` only runs when the one before it fails, so what it names isn't read, nor what a pipe
+     * or a line break carries on to. One after `&&`, or before `||`, is: in `a || b && c`, c runs when a succeeds.
+     * A list ends at `;`, an unescaped line break that doesn't follow an operator, `&`, or the parenthesis that closes
+     * the one it's in.
      */
     fileReads(cwd?: string): string[] {
         const directory = WorkingDirectory.at(cwd);
@@ -506,13 +511,21 @@ export class ShellCommand {
         // whether the command is part of a pipeline, whose commands each run in a subshell, and whether it's in backticks
         let piped = false;
         let inBackticks = false;
+        // whether the command is after a `||` of its list, which runs it only when the command before it fails, and the
+        // same for each list the parentheses, or backticks, around this one are in
+        let afterOr = false;
+        const outer: boolean[] = [];
+        // whether the last operator expects a command after it, so that a line break after it doesn't end the list
+        let expectsCommand = false;
         const endOfCommand = (operator?: string) => {
             const command = SimpleCommand.of(words, inputs);
             const inSubshell = piped || operator === '|' || operator === '|&' || operator === '&';
             if (command.changesDirectory() && ! inSubshell) {
                 directory.change(command);
             }
-            files.push(...command.files().flatMap(path => directory.resolve(path) ?? []));
+            if (! afterOr) {
+                files.push(...command.files().flatMap(path => directory.resolve(path) ?? []));
+            }
             words = [];
             inputs = [];
             redirect = undefined;
@@ -532,13 +545,30 @@ export class ShellCommand {
                 redirect = token;
             }
             else {
+                const empty = words.length === 0 && inputs.length === 0;
                 endOfCommand(token.operator);
                 piped = token.operator === '|' || token.operator === '|&';
                 if (token.operator === '(' || (token.operator === '`' && ! inBackticks)) {
                     directory.enterSubshell();
+                    outer.push(afterOr);
                 }
                 else if (token.operator === ')' || token.operator === '`') {
                     directory.leaveSubshell();
+                    afterOr = outer.pop() ?? false;
+                }
+                else if (token.operator === '||') {
+                    afterOr = true;
+                }
+                else if (token.operator === '&&') {
+                    // a command after && runs when the one before it succeeds, in its own list: not skipped, unless the
+                    // group it's in is
+                    afterOr = outer.at(-1) ?? false;
+                }
+                else if (token.operator === ';' || token.operator === ';;' || token.operator === '&' || (token.operator === '\n' && ! (empty && expectsCommand))) {
+                    afterOr = outer.at(-1) ?? false;
+                }
+                if (token.operator !== '\n' || ! empty) {
+                    expectsCommand = [ '||', '&&', '|', '|&' ].includes(token.operator);
                 }
                 inBackticks = token.operator === '`' ? ! inBackticks : inBackticks;
             }

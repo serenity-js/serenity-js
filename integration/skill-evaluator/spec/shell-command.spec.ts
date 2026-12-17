@@ -24,6 +24,40 @@ describe('ShellCommand', () => {
         expect(ShellCommand.parse('cat a/SKILL.md').fileReads()).toEqual([ 'a/SKILL.md' ]);
     });
 
+    describe('in a list of commands joined by && and ||', () => {
+
+        it.each([
+            [ 'after &&',                                 'test -d a && cat a/SKILL.md',                                  [ 'a/SKILL.md' ] ],
+            [ 'before ||',                                'cat a/SKILL.md || echo missing',                               [ 'a/SKILL.md' ] ],
+            [ 'before || and after &&',                   'cd a && cat SKILL.md || echo missing',                         [ 'a/SKILL.md' ] ],
+            [ 'in two lists, the second after a ;',       'cat a/SKILL.md || cat b/SKILL.md; cat c/SKILL.md',             [ 'a/SKILL.md', 'c/SKILL.md' ] ],
+            [ 'in two lists, the second after a newline', 'cat a/SKILL.md || cat b/SKILL.md\ncat c/SKILL.md',               [ 'a/SKILL.md', 'c/SKILL.md' ] ],
+            [ 'after a line break after &&, and before ||', 'test -d a &&\ncat a/SKILL.md || echo missing',               [ 'a/SKILL.md' ] ],
+            [ 'in a subshell, whose || ends with it',     '(cat a/SKILL.md || cat b/SKILL.md) && cat c/SKILL.md',         [ 'a/SKILL.md', 'c/SKILL.md' ] ],
+            [ 'after a && that follows a ||, which runs when the first succeeds', 'cat a/SKILL.md || cat b/SKILL.md && cat c/SKILL.md', [ 'a/SKILL.md', 'c/SKILL.md' ] ],
+        ])('counts a command that reads %s', (_, command, expected) => {
+            expect(ShellCommand.parse(command).fileReads()).toEqual(expected);
+        });
+
+        it.each([
+            [ 'right after ||',                      'cat a/SKILL.md || cat b/SKILL.md',                         [ 'a/SKILL.md' ] ],
+            [ 'after a command that fails',          'test -f missing || cat b/SKILL.md',                        [] ],
+            [ 'after a blank line after ||',         'cat a/SKILL.md ||\n\ncat b/SKILL.md',                     [ 'a/SKILL.md' ] ],
+            [ 'after a comment line after ||',       'cat a/SKILL.md ||\n# or\ncat b/SKILL.md',                 [ 'a/SKILL.md' ] ],
+            [ 'in a pipeline after ||, with a && after it', 'test -f a || cat b/SKILL.md | head && cat c/SKILL.md', [ 'c/SKILL.md' ] ],
+            [ 'after &&, in a group after ||',       'test -f a || (test -d b && cat c/SKILL.md); cat d/SKILL.md', [ 'd/SKILL.md' ] ],
+            [ 'in a command substitution after ||, after &&', 'test -f a || echo "$(test -d b && cat c/SKILL.md)"', [] ],
+            [ 'after || at the end of a line, whose list goes on in the next', 'cat a/SKILL.md ||\ncat b/SKILL.md',  [ 'a/SKILL.md' ] ],
+            [ 'after && and then ||, which runs when one of the two before it fails', 'test -d a && cat a/SKILL.md || cat b/SKILL.md', [ 'a/SKILL.md' ] ],
+            [ 'in a pipeline after ||',              'cat a/SKILL.md || cat b/SKILL.md | head',                  [ 'a/SKILL.md' ] ],
+            [ 'in a subshell after ||',              'cat a/SKILL.md || (cat b/SKILL.md)',                       [ 'a/SKILL.md' ] ],
+            [ 'in a command substitution after ||',  'cat a/SKILL.md || echo "$(cat b/SKILL.md)"',               [ 'a/SKILL.md' ] ],
+            [ 'after || on a line, not on the next', 'cat a/SKILL.md || cat b/SKILL.md &\ncat c/SKILL.md',      [ 'a/SKILL.md', 'c/SKILL.md' ] ],
+        ])("doesn't count a command that reads %s, which only runs when the one before it fails", (_, command, expected) => {
+            expect(ShellCommand.parse(command).fileReads()).toEqual(expected);
+        });
+    });
+
     describe('in commands like those of the recorded streams', () => {
 
         it.each([
