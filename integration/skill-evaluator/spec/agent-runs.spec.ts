@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { AgentRuns, type PreparedProject, type StartAgent } from '../src/agent-runs.ts';
+import { AgentRuns, type StartAgent } from '../src/agent-runs.ts';
 import { ToolDirectories } from '../src/agent-tools.ts';
 import { type AgentHomes, prepareAgentHomes } from '../src/agents/index.ts';
 import { CaseProjects } from '../src/case-references.ts';
@@ -15,7 +15,6 @@ import { ResultsDirectory } from '../src/results/results-directory.ts';
 import type { PlannedRun } from '../src/results/schemas.ts';
 import { RunRepository } from '../src/run-repository.ts';
 import { Specs } from '../src/specs.ts';
-import { copyTree, fingerprintOf } from '../src/tree.ts';
 import { Work } from '../src/work.ts';
 import { WorkingCopyPaths } from '../src/working-copy-paths.ts';
 
@@ -43,8 +42,6 @@ describe("an agent's run", () => {
     let work: string;
     let out: string;
     let started: Started[];
-    // the prepared project as it was when it was prepared, when a spec takes its fingerprint before changing it
-    let preparedProject: PreparedProject | undefined;
     const host = { PATH: '/usr/bin:/bin', HOME: '/home/user', KIRO_API_KEY: 'kiro-key', COPILOT_GITHUB_TOKEN: 'github_pat_1', GH_TOKEN: 'gho_1' };
 
     // the agent's own git, with none of the user's configuration
@@ -84,7 +81,6 @@ describe("an agent's run", () => {
         return new AgentRuns({
             projects: new CaseProjects({ filesystem, paths: new WorkingCopyPaths(filesystem) }),
             filesystem,
-            copyProject: copyTree,
             repository: new RunRepository({ run, filesystem, host, repositories: new Work(work).repositories }),
             prepareHomes: (directory, npmCache, tools, temporary): AgentHomes => prepareAgentHomes(directory, npmCache, tools, temporary),
             temporaryDirectory: id => join(root, 'tmp', id),
@@ -96,7 +92,6 @@ describe("an agent's run", () => {
             models: { kiro: 'claude-sonnet-5.5', copilot: 'auto' },
             runTimeoutMinutes: 30,
             host,
-            fingerprint: fingerprintOf,
         });
     };
 
@@ -105,7 +100,7 @@ describe("an agent's run", () => {
     const perform = (startAgent: StartAgent, run = planned()) => {
         const read = specs();
         const found = read.cases.get(run.case)!;
-        return runsWith(startAgent).perform(run, found, read.projects.get(found.definition.project)!, preparedProject ?? runsWith(startAgent).prepared(prepared), urls);
+        return runsWith(startAgent).perform(run, found, read.projects.get(found.definition.project)!, runsWith(startAgent).prepared(prepared), urls);
     };
 
     beforeEach(() => {
@@ -114,7 +109,6 @@ describe("an agent's run", () => {
         work = join(root, 'work');
         out = join(root, 'out');
         started = [];
-        preparedProject = undefined;
         mkdirSync(join(prepared, 'node_modules'), { recursive: true });
         writeFileSync(join(prepared, 'package.json'), `${ JSON.stringify(template, null, 2) }\n`);
     });
@@ -203,59 +197,21 @@ describe("an agent's run", () => {
         await expect(perform(failing)).rejects.toThrow(/^the agent left a repository in app\/\.git, .*; and the agent's run failed: no space left on device$/);
     });
 
-    it.each([
-        [ 'a skill file changed', () => writeFileSync(join(prepared, 'node_modules', 'skill.md'), '# changed\n') ],
-        [ 'a file added', () => writeFileSync(join(prepared, 'planted.ts'), 'export {};\n') ],
-        [ 'a link added', () => symlinkSync('/etc', join(prepared, 'node_modules', 'etc')) ],
-        [ 'a file removed', () => rmSync(join(prepared, 'package.json')) ],
-        [ "a file's mode changed", () => chmodSync(join(prepared, 'package.json'), 0o755) ],
-        [ 'the project replaced by a link to one just like it', () => {
-            renameSync(prepared, `${ prepared }-elsewhere`);
-            symlinkSync(`${ prepared }-elsewhere`, prepared);
-        } ],
-    ])("refuses to start a run from the prepared project when it isn't as it was prepared, with %s, as an earlier run's agent could have left it, before copying it", async (_, change) => {
-        writeFileSync(join(prepared, 'node_modules', 'skill.md'), '# a skill\n');
-        preparedProject = runsWith(agent()).prepared(prepared);
-        change();
-        try {
-            await expect(perform(agent())).rejects.toThrow(`the prepared project, in ${ prepared }, isn't as it was prepared: an earlier run's agent may have changed it`);
-            expect(started).toEqual([]);
-            expect(existsSync(new Work(work).run('aaaa0001'))).toBe(false);
-        }
-        finally {
-            chmodSync(join(prepared, 'node_modules'), 0o755);
-        }
-    });
+    it("starts each run from a copy of the prepared project that keeps an executable's mode, and a link as it is", async () => {
+        mkdirSync(join(prepared, 'node_modules', '.bin'), { recursive: true });
+        writeFileSync(join(prepared, 'node_modules', '.bin', 'tool'), '#!/bin/sh\n', { mode: 0o755 });
+        chmodSync(join(prepared, 'node_modules', '.bin', 'tool'), 0o755);
+        symlinkSync('../left-pad/index.js', join(prepared, 'node_modules', '.bin', 'pad'));
+        const seen: { mode?: number, link?: string } = {};
+        const looking: StartAgent = async (command, args, options) => {
+            seen.mode = statSync(join(options.cwd, 'node_modules', '.bin', 'tool')).mode & 0o777;
+            seen.link = readlinkSync(join(options.cwd, 'node_modules', '.bin', 'pad'));
+            return agent()(command, args, options);
+        };
 
-    it("refuses to start a run from a prepared project with a directory no one can read, before copying it, and says why it couldn't read it", async () => {
-        preparedProject = runsWith(agent()).prepared(prepared);
-        chmodSync(join(prepared, 'node_modules'), 0o000);
-        try {
-            await expect(perform(agent())).rejects.toThrow(new RegExp(`^the prepared project, in ${ prepared }, isn't as it was prepared: an earlier run's agent may have changed it, as reading it says: EACCES: permission denied, .*node_modules`));
-            expect(started).toEqual([]);
-            expect(existsSync(new Work(work).run('aaaa0001'))).toBe(false);
-        }
-        finally {
-            chmodSync(join(prepared, 'node_modules'), 0o755);
-        }
-    });
+        await perform(looking);
 
-    it("refuses to start a run whose copy of the prepared project isn't as the project is, such as one without the project's named pipe", async () => {
-        execFileSync('mkfifo', [ join(prepared, 'pipe') ]);
-        preparedProject = runsWith(agent()).prepared(prepared);
-
-        await expect(perform(agent())).rejects.toThrow(`the copy of the prepared project in ${ new Work(work).run('aaaa0001') } isn't as the project, in ${ prepared }, is`);
-        expect(started).toEqual([]);
-    });
-
-    it('starts a run from a copy of a project with files whose modes the umask would mask', async () => {
-        chmodSync(join(prepared, 'package.json'), 0o666);
-        mkdirSync(join(prepared, 'shared'), { mode: 0o777 });
-        chmodSync(join(prepared, 'shared'), 0o777);
-
-        await perform(agent());
-
-        expect(started).toHaveLength(1);
+        expect(seen).toEqual({ mode: 0o755, link: '../left-pad/index.js' });
     });
 
     it("says what the agent's sandbox refused its shell commands outside the working copy, however the path to the working copy is spelled", async () => {

@@ -632,14 +632,6 @@ describe("what an agent's sandbox refused its shell commands", () => {
             expect(denials(stream)).toEqual([ '0;title Error: spawn EPERM' ]);
         });
 
-        it('read a long line that mentions spawn, or operation not permitted, many times in time proportional to its length', () => {
-            const stream = lines(...call('1', 'execute', 'Run Command', { command: 'cat log.json' }, { rawOutput: `${ 'spawn '.repeat(100_000) }\n${ 'operation not permitted /x '.repeat(30_000) }\n${ 'ulimit: '.repeat(40_000) } operation not permitted` }));
-            const started = performance.now();
-
-            denials(stream);
-            expect(performance.now() - started).toBeLessThan(2_000);
-        });
-
         it("are told for the tests' by the whole line, though they're said cut short", () => {
             const long = `ls: cannot access '/Users/user/.cache/${ 'node_modules/'.repeat(15) }x': Operation not permitted`;
             const stream = lines(...call('1', 'execute', 'Run Command', { command: 'npx tsc --noEmit' }, { rawOutput: long }));

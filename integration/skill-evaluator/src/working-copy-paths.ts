@@ -42,16 +42,16 @@ export class RefusedPath extends Error {}
 
 /**
  * A working copy, with its real path resolved once, when it's made. A path in it is resolved through its links and
- * checked against that real path, so a sandboxed command that replaces the working copy, or a directory in it, with a
- * link between two of the harness's checks can't make a later write or delete escape it.
+ * checked against that real path, so a link in a template, such as one into its author's home directory, can't make a
+ * write or delete escape the working copy.
  */
 export class WorkingCopy {
 
     private readonly filesystem: Pick<Filesystem, 'resolve'>;
     /** Where it is, as its paths are joined onto */
     readonly root: string;
-    /** Its real path, resolved when it was made, before any sandboxed command ran */
-    readonly real: string;
+    /** Its real path, resolved when it was made */
+    private readonly real: string;
 
     constructor(filesystem: Pick<Filesystem, 'resolve'>, root: string, base: string) {
         this.filesystem = filesystem;
@@ -67,24 +67,6 @@ export class WorkingCopy {
      */
     named(path: string): string {
         return join(this.root, path);
-    }
-
-    /**
-     * Throws when the working copy no longer leads to its real path, as when a sandboxed command replaced it with a
-     * link, so nothing the harness does after the command, such as emptying a directory in it or running a check
-     * there, follows that link out of it
-     */
-    refuseMoved(): void {
-        let now: string;
-        try {
-            now = this.filesystem.resolve(this.root);
-        }
-        catch (error) {
-            throw new RefusedPath(`the working copy, ${ this.root }, isn't where it was when the run started: ${ (error as Error).message }`);
-        }
-        if (now !== this.real) {
-            throw new RefusedPath(`the working copy, ${ this.root }, isn't where it was when the run started: it leads to ${ now } now`);
-        }
     }
 
     /**
@@ -120,7 +102,7 @@ export class WorkingCopyPaths {
         this.filesystem = filesystem;
     }
 
-    /** The working copy at `root`, with its real path resolved now, before any sandboxed command runs */
+    /** The working copy at `root`, with its real path resolved now */
     of(root: string): WorkingCopy {
         return new WorkingCopy(this.filesystem, root, this.filesystem.resolve(root));
     }

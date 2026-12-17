@@ -35,14 +35,12 @@ export const SANDBOX_VARIABLES = [ 'HOME', 'TMPDIR', 'npm_config_cache' ] as con
 
 /**
  * The paths of the checks in `directory`, with the host's environment, never the checks' own: npm's cache is npm_config_cache, or
- * ~/.npm, and Node.js is installed in the prefix of `execPath`, which may be in HOME, as with nvm. With `isReal`,
- * `directory` is a real path the harness resolved before anything sandboxed ran, which is opened as it is, rather than
- * resolved again, so a link a sandboxed command left in its place since opens nothing else.
+ * ~/.npm, and Node.js is installed in the prefix of `execPath`, which may be in HOME, as with nvm.
  */
-export function sandboxPathsOf(env: NodeJS.ProcessEnv, directory: string, execPath: string = process.execPath, isReal = false): SandboxPaths {
+export function sandboxPathsOf(env: NodeJS.ProcessEnv, directory: string, execPath: string = process.execPath): SandboxPaths {
     const home = realPathOf(env.HOME ?? homedir());
     return {
-        writable: [ isReal ? directory : realPathOf(directory), realPathOf(env.TMPDIR ?? tmpdir()) ],
+        writable: [ realPathOf(directory), realPathOf(env.TMPDIR ?? tmpdir()) ],
         readable: [ realPathOf(env.npm_config_cache ?? join(home, '.npm')), realPathOf(dirname(dirname(execPath))) ],
         home,
     };

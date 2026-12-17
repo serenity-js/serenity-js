@@ -17,13 +17,12 @@ import { RefusedPath, type WorkingCopy, type WorkingCopyPaths } from './working-
 export type CheckResult = Pick<CommandResult, 'exitCode' | 'log' | 'sandboxed'>;
 
 /**
- * tsc or npm test, in `cwd`, logged to `logFile`, with the project's `directories` in its environment, and the sandbox
- * opening `realDirectory`, when it's given, as cwd's real path, rather than resolving cwd again
+ * tsc or npm test, in `cwd`, logged to `logFile`, with the project's `directories` in its environment
  */
 export type CheckCommand = (
     command: string,
     args: string[],
-    options: { cwd: string, logFile: string, timeoutMinutes: number, directories: Record<string, string>, realDirectory?: string },
+    options: { cwd: string, logFile: string, timeoutMinutes: number, directories: Record<string, string> },
 ) => CheckResult;
 
 /**
@@ -68,7 +67,7 @@ export class CaseProjects {
         this.paths = paths;
     }
 
-    /** The working copy at `directory`, with its real path resolved now, before any sandboxed command runs */
+    /** The working copy at `directory`, with its real path resolved now */
     at(directory: string): WorkingCopy {
         return this.paths.of(directory);
     }

@@ -96,10 +96,8 @@ export class RunEnvironment {
      * nothing the checks' environment holds can move the home the sandbox protects. They're the host's values of the
      * variables the checks get, HOME and TMPDIR, so npm's cache is the one in HOME that the checks' npm uses.
      */
-    sandboxPaths(host: NodeJS.ProcessEnv, realDirectory?: string): SandboxPaths {
-        return realDirectory === undefined
-            ? sandboxPathsOf(basicsOf(host), this.directory)
-            : sandboxPathsOf(basicsOf(host), realDirectory, process.execPath, true);
+    sandboxPaths(host: NodeJS.ProcessEnv): SandboxPaths {
+        return sandboxPathsOf(basicsOf(host), this.directory);
     }
 
     /**

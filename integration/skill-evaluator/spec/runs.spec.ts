@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { Writable } from 'node:stream';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -345,20 +345,6 @@ describe('sandboxed', () => {
             .toEqual([ '/work/npm-cache', '/Users/me/.nvm/versions/node/v24.15.0' ]);
     });
 
-    it("opens a working copy whose real path it's given as that path, without resolving it again, so one that became a link since opens nothing else", () => {
-        const root = mkdtempSync(join(tmpdir(), 'skill-evaluator-real-'));
-        try {
-            mkdirSync(join(root, 'elsewhere'));
-            symlinkSync(join(root, 'elsewhere'), join(root, 'run'));
-
-            expect(sandboxPathsOf({ HOME: '/Users/me', TMPDIR: '/var/folders/x/T/' }, join(root, 'run'), process.execPath, true).writable[0]).toBe(join(root, 'run'));
-            expect(sandboxPathsOf({ HOME: '/Users/me', TMPDIR: '/var/folders/x/T/' }, join(root, 'run'), process.execPath).writable[0]).toBe(realpathSync(join(root, 'elsewhere')));
-        }
-        finally {
-            rmSync(root, { recursive: true, force: true });
-        }
-    });
-
     it("lets the checks read the npm cache they use, ~/.npm, since they don't get the agents' shared cache in <work>", () => {
         const harness = { HOME: '/Users/me', TMPDIR: '/var/folders/x/T/', npm_config_cache: '/work/npm-cache' };
         const checks = RunEnvironment.of('/work/runs/x', {}).forChecks(harness);
@@ -477,26 +463,6 @@ describe('sandboxed', () => {
 
             expect(result.exitCode).toBe(0);
             expect(JSON.parse(result.log)).toEqual({ local: [ 'ok', 'ok' ], remote: false });
-        });
-
-        it("lets a check given its directory's real path write only there, though its directory has become a link to elsewhere", () => {
-            // in the home directory, since the system's temporary directory, which holds the run's, is the checks' TMPDIR
-            const elsewhere = join(homedir(), `.skill-evaluator-elsewhere-${ process.pid }`);
-            mkdirSync(elsewhere);
-            const link = join(dirname(directory), `${ basename(directory) }-moved`);
-            try {
-                symlinkSync(elsewhere, link);
-
-                const written = resultOf('/bin/sh', [ '-c', `echo inside > ${ directory }/written; echo moved > written` ], link, join(directory, 'check.log'), 1, { realDirectory: directory });
-
-                expect(written.exitCode).not.toBe(0);
-                expect(readFileSync(join(directory, 'written'), 'utf8')).toBe('inside\n');
-                expect(existsSync(join(elsewhere, 'written'))).toBe(false);
-            }
-            finally {
-                rmSync(link, { force: true });
-                rmSync(elsewhere, { recursive: true, force: true });
-            }
         });
 
         it('starts npm, with HOME unreadable', () => {

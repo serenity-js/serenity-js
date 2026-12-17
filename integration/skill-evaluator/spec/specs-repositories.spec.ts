@@ -95,17 +95,6 @@ describe('a .git in a specs directory', () => {
         expect(diffed).toEqual([]);
     });
 
-    it("is refused when it's a file, as a worktree's or a submodule's is, and whatever case its name is in", () => {
-        rmSync(join(specs, EXAMPLE, '.git'), { recursive: true });
-        writeFileSync(join(specs, 'cases', 'greet-a-visitor', 'expected', '.git'), `gitdir: ${ join(root, 'elsewhere') }\n`);
-        mkdirSync(join(specs, 'projects', 'greeter', 'fixture', 'src', '.GIT'), { recursive: true });
-
-        expect(Specs.read(specs, () => '').validate()).toEqual([
-            "cases/greet-a-visitor/expected/.git is a .git, which a specs directory may not have: git would take it for a repository's, and run what its configuration names",
-            "projects/greeter/fixture/src/.GIT is a .git, which a specs directory may not have: git would take it for a repository's, and run what its configuration names",
-        ]);
-    });
-
     it("is refused once, without the .git directories inside it, as a clone's submodules have them", () => {
         mkdirSync(join(specs, EXAMPLE, '.git', 'modules', 'sub', '.git'), { recursive: true });
 

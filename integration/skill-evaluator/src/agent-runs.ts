@@ -1,6 +1,8 @@
 // An agent's run on a case: a working copy of the prepared project, with the case's project laid over it and
 // committed, the agent started in it with homes of its own and the run's environment, and what it left: its stream,
 // its log, and the diff of what it changed since the run started.
+import { cpSync } from 'node:fs';
+
 import type { ToolDirectories } from './agent-tools.ts';
 import { adapterOf, type Agent, type AgentHomes } from './agents/index.ts';
 import { type ApiServerUrls, fillInUrls } from './api-server.ts';
@@ -24,28 +26,25 @@ export type StartAgent = (
     options: { cwd: string, env: NodeJS.ProcessEnv, stdout: string, stderr: string, timeoutMs: number },
 ) => Promise<Finished>;
 
-/** The project the runs start from, as it was prepared: where it is, and its fingerprint then */
+/** The project the runs start from, as it was prepared: where it is */
 export class PreparedProject {
 
-    static of(directory: string, fingerprint: string): PreparedProject {
-        return new PreparedProject(directory, fingerprint);
+    static of(directory: string): PreparedProject {
+        return new PreparedProject(directory);
     }
 
     readonly directory: string;
-    /** fingerprintOf the project, once it was prepared, which every run's copy of it is to have */
-    readonly fingerprint: string;
 
-    private constructor(directory: string, fingerprint: string) {
+    private constructor(directory: string) {
         this.directory = directory;
-        this.fingerprint = fingerprint;
     }
 
     toString(): string {
         return this.directory;
     }
 
-    toJSON(): { directory: string, fingerprint: string } {
-        return { directory: this.directory, fingerprint: this.fingerprint };
+    toJSON(): { directory: string } {
+        return { directory: this.directory };
     }
 }
 
@@ -60,7 +59,7 @@ export interface PerformedRun extends Finished {
     readonly testCommands: readonly string[];
     /** The hosts other than the local API server the tests were sent to, which the sandbox blocked, as its results save them */
     readonly testsSentTo: readonly string[];
-    /** The run's working copy, with its real path as it was before the agent ran */
+    /** The run's working copy */
     readonly workingCopy: WorkingCopy;
     /**
      * What the pattern rules score of the run: the files its diff added lines to, and the project's as it started, read
@@ -72,8 +71,6 @@ export interface PerformedRun extends Finished {
 export interface AgentRunsDependencies {
     projects: CaseProjects;
     filesystem: Pick<Filesystem, 'remove' | 'makeDirectory' | 'writeFile' | 'readFile' | 'resolve'>;
-    /** Copies the prepared project, with its node_modules, keeping its links and modes as they are */
-    copyProject: (from: string, to: string) => void;
     repository: RunRepository;
     /** Empty homes for a run, in `directory`, with npm's cache, which every run shares, in `npmCache`, and settings that let the agent's shell commands run `tools` */
     prepareHomes: (directory: string, npmCache: string, tools: ToolDirectories, temporary: string) => AgentHomes;
@@ -91,8 +88,6 @@ export interface AgentRunsDependencies {
     runTimeoutMinutes: number;
     /** The environment the harness runs in, whose basics and credentials the agents get some of */
     host: NodeJS.ProcessEnv;
-    /** What fingerprintOf says of a directory: every entry's path, kind and mode, a file's contents and a link's target */
-    fingerprint: (directory: string) => string;
 }
 
 export class AgentRuns {
@@ -103,42 +98,23 @@ export class AgentRuns {
         this.dependencies = dependencies;
     }
 
-    /** The project in `directory`, as it is now, once it's prepared and before any run, which every run's copy is to match */
+    /** The project in `directory`, once it's prepared and before any run, which every run copies */
     prepared(directory: string): PreparedProject {
-        return PreparedProject.of(directory, this.dependencies.fingerprint(directory));
+        return PreparedProject.of(directory);
     }
 
     /**
      * Runs the planned run's agent on `found`, its case, in a copy of `prepared`, the project with the packages
      * installed, with `project` laid over it, and the local API server's `urls` filled in. Saves the agent's stream,
-     * its log and the run's diff in the run's results. It refuses a project that isn't as it was prepared, which an
-     * earlier run's agent could have changed, were its sandbox to let it write there, before copying it, and a copy
-     * that isn't as the project is.
+     * its log and the run's diff in the run's results.
      */
     async perform(planned: PlannedRun, found: Case, project: Project, prepared: PreparedProject, urls: ApiServerUrls): Promise<PerformedRun> {
-        const { projects, filesystem, copyProject, repository, prepareHomes, temporaryDirectory, tools, locate, startAgent, work, results, models, runTimeoutMinutes, host, fingerprint } = this.dependencies;
+        const { projects, filesystem, repository, prepareHomes, temporaryDirectory, tools, locate, startAgent, work, results, models, runTimeoutMinutes, host } = this.dependencies;
 
-        // the project is checked before it's copied, since copying one an agent changed, such as to a link, or with a
-        // directory no one can read, could change files elsewhere, or stop the harness, and its copy is checked after
-        let now: string | undefined;
-        let unreadable: Error | undefined;
-        try {
-            now = fingerprint(prepared.directory);
-        }
-        catch (error) {
-            unreadable = error as Error;
-        }
-        if (now !== prepared.fingerprint) {
-            const said = unreadable === undefined ? '' : `, as reading it says: ${ unreadable.message.split('\n')[0] }`;
-            throw new Error(`the prepared project, in ${ prepared.directory }, isn't as it was prepared: an earlier run's agent may have changed it${ said }`, unreadable === undefined ? undefined : { cause: unreadable });
-        }
         const directory = work.run(planned.id);
         filesystem.remove(directory);
-        copyProject(prepared.directory, directory);
-        if (fingerprint(directory) !== prepared.fingerprint) {
-            throw new Error(`the copy of the prepared project in ${ directory } isn't as the project, in ${ prepared.directory }, is: it may have a named pipe or a socket, which aren't copied, or something changed one of them while it was copied`);
-        }
-        // its real path resolved now, before the agent runs, so the run's scoring can refuse one the agent moved
+        // with its node_modules, keeping its links as they are
+        cpSync(prepared.directory, directory, { recursive: true, verbatimSymlinks: true });
         const workingCopy = projects.at(directory);
         projects.layOver(workingCopy, project, urls);
         const start = repository.start(directory, exclusionsOf(project.definition));

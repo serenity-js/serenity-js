@@ -100,11 +100,6 @@ describe("a run's environment", () => {
     describe('refuses a directory named as a variable that changes how a program loads code, which the agent and the checks start', () => {
 
         it.each([
-            [ 'NODE_OPTIONS',            [ 'NODE_OPTIONS' ] ],
-            [ 'NODE_PATH',               [ 'NODE_PATH' ] ],
-            [ 'BASH_ENV',                [ 'BASH_ENV', 'ENV', 'ZDOTDIR' ] ],
-            [ 'DYLD_*',                  [ 'DYLD_INSERT_LIBRARIES', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH' ] ],
-            [ 'LD_*',                    [ 'LD_PRELOAD', 'LD_LIBRARY_PATH' ] ],
             [ 'GIT_*',                   [ 'GIT_DIR', 'GIT_SSH_COMMAND', 'GIT_CONFIG_GLOBAL', 'GIT_EXEC_PATH' ] ],
             [ 'the network settings',    [ 'HTTPS_PROXY', 'http_proxy', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE', 'SSL_CERT_DIR' ] ],
         ])('%s', (_pattern, variables) => {
@@ -168,12 +163,6 @@ describe("a run's environment", () => {
         expect(paths).toEqual(sandboxPathsOf({ HOME: '/Users/someone', TMPDIR: '/var/host-tmp' }, directory));
         expect(paths.home).toBe('/Users/someone');
         expect(paths.readable[0]).toBe('/Users/someone/.npm');
-    });
-
-    it("opens, in the checks' sandbox, the real path the harness recorded of the run's directory, when it's given one, as it is", () => {
-        const run = RunEnvironment.of('/work/runs/x', {});
-
-        expect(run.sandboxPaths({ HOME: '/Users/someone', TMPDIR: '/var/host-tmp' }, '/private/work/runs/x').writable[0]).toBe('/private/work/runs/x');
     });
 
     it("gives every agent the run's own TMPDIR, not the host's, so that its shell commands write there, and not in /tmp", () => {

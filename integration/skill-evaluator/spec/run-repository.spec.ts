@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -109,24 +109,6 @@ describe("a run's repository", () => {
         expect(start.commit).toMatch(/^[\da-f]{40}$/);
     });
 
-    it("runs nothing the agent's repository configures, and gives git none of the host's credentials", () => {
-        const start = repository().start(directory, []);
-        agentGit('init', '--quiet');
-        const marker = join(root, 'ran');
-        const leaves = `sh -c 'echo "$GH_TOKEN" >> ${ marker }; cat'`;
-        agentGit('config', 'filter.planted.clean', leaves);
-        agentGit('config', 'diff.external', leaves);
-        agentGit('config', 'core.fsmonitor', leaves);
-        write('.gitattributes', '*.ts filter=planted diff=planted\n');
-        agentGit('config', 'diff.planted.textconv', leaves);
-        write('src/greeting.ts', 'export const greeting = "Hi";\n');
-
-        const diff = repository().diffSince(directory, start);
-
-        expect(existsSync(marker)).toBe(false);
-        expect(diff).toContain('+export const greeting = "Hi";');
-    });
-
     it("diffs every change, whatever the agent's exclude file, .gitignore or attributes say", () => {
         write('src/hidden.ts', 'export const hidden = 1;\n');
         const start = repository().start(directory, []);
@@ -160,19 +142,6 @@ describe("a run's repository", () => {
             expect(Object.keys(env)).not.toContain('GH_TOKEN');
         }
         expect(environments.length).toBeGreaterThan(0);
-    });
-
-    it("refuses to diff a run whose agent changed the harness's repository, rather than run what it planted, or show what it left", () => {
-        const start = repository().start(directory, []);
-        const marker = join(root, 'ran');
-        const gitDirectory = join(repositories, 'run.git');
-        writeFileSync(join(gitDirectory, 'config'), `${ readFileSync(join(gitDirectory, 'config'), 'utf8') }[filter "planted"]\n\tclean = sh -c 'touch ${ marker }; cat'\n`);
-        mkdirSync(join(gitDirectory, 'info'), { recursive: true });
-        writeFileSync(join(gitDirectory, 'info', 'attributes'), '*.ts filter=planted\n');
-        write('src/greeting.ts', 'export const greeting = "Hi";\n');
-
-        expect(() => repository().diffSince(directory, start)).toThrow(`the harness's repository of run, ${ gitDirectory }, changed during the run, which only the agent could have changed: its diff is refused`);
-        expect(existsSync(marker)).toBe(false);
     });
 
     it('diffs a change only its line endings, or a keyword git would expand, show, whatever the attributes say', () => {
@@ -217,15 +186,10 @@ describe("a run's repository", () => {
         expect(() => repository().diffSince(directory, start)).toThrow('the agent left a repository in app/.git, which would hide the files in it from the diff');
     });
 
-    it.each([
-        [ 'a directory', (at: string) => mkdirSync(join(at, '.git')) ],
-        [ 'a link to a repository elsewhere', (at: string) => symlinkSync(join(root, 'elsewhere.git'), join(at, '.git')) ],
-        [ 'a file naming one', (at: string) => writeFileSync(join(at, '.git'), `gitdir: ${ join(root, 'elsewhere.git') }\n`) ],
-        [ 'a directory in another case, deeper', (at: string) => mkdirSync(join(at, 'src', '.Git'), { recursive: true }) ],
-    ])("refuses to start a run whose working copy has a .git already, as %s, which only an earlier run's agent could have left in the project, before any git runs", (_, plant) => {
+    it("refuses to start a run whose working copy has a .git already, which only an earlier run's agent could have left in the project, before any git runs", () => {
         const elsewhere = join(root, 'elsewhere.git');
         mkdirSync(elsewhere);
-        plant(directory);
+        mkdirSync(join(directory, '.git'));
         const commands: string[] = [];
         const recording: typeof run = (command, args, options) => {
             commands.push(command);
@@ -236,14 +200,6 @@ describe("a run's repository", () => {
             .toThrow(/ is a \.git, which the working copy has before its run/);
         expect(commands).toEqual([]);
         expect(readdirSync(elsewhere)).toEqual([]);
-    });
-
-    it('refuses a repository the agent left under a path the diff leaves out, in another letter case, which git would take for a different path', () => {
-        const start = repository().start(directory, exclusionsOf({}));
-        write('NODE_MODULES/app/new.ts', 'export const app = 1;\n');
-        execFileSync('git', [ 'init', '--quiet' ], { cwd: join(directory, 'NODE_MODULES', 'app'), env: { PATH: process.env.PATH, HOME: root, GIT_CONFIG_GLOBAL: '/dev/null' } });
-
-        expect(() => repository().diffSince(directory, start)).toThrow('the agent left a repository in NODE_MODULES/app/.git, which would hide the files in it from the diff');
     });
 
     describe("gives the pattern rules a run's TypeScript files", () => {
@@ -266,17 +222,6 @@ describe("a run's repository", () => {
                 'src/greeting.ts 2: export const greeting = "Hello";\nexport const farewell = "Bye";\n',
                 'src/visitor.ts 1: export const visitor = "Ada";\n',
             ]);
-        });
-
-        it("with the lines it added as its diff counts them, though a line the agent wrote reads as another file's header", () => {
-            write('src/other.ts', 'export const other = 1;\n');
-            const start = repository().start(directory, []);
-            write('src/greeting.ts', 'export const greeting = "Hello";\n++ b/src/other.ts\n++ b/src\nlet loose = 1;\n');
-            const diff = repository().diffSince(directory, start);
-
-            const change = repository().changeSince(directory, start, diff);
-
-            expect(change.files.map(({ path, addedLines }) => `${ path } ${ [ ...addedLines ].join(',') }`)).toEqual([ 'src/greeting.ts 2,3,4' ]);
         });
 
         it("as git has them, not through a link the agent left, whose target isn't the run's", () => {

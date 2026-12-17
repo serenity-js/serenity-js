@@ -961,20 +961,6 @@ describe('the run command', { timeout: 30_000 }, () => {
         expect(started.length).toBe(3);
     });
 
-    it('refuses every run after one whose agent changed the project the runs copy, and names them', async () => {
-        let first = true;
-        const tampering: StartAgent = async (command, startArgs, options) => {
-            if (first) {
-                first = false;
-                writeFileSync(join(root, 'prepared', 'with-skills', 'planted.ts'), 'export {};\n');
-            }
-            return agent(command, startArgs, options);
-        };
-
-        await expect(runCases(args, dependencies({ startAgent: tampering }))).rejects.toThrow(/^3 of 4 runs couldn't be run: aaaa0002 \(the prepared project, in .*, isn't as it was prepared: an earlier run's agent may have changed it\)/);
-        expect(started.length).toBe(1);
-    });
-
     it("says what a command a run couldn't run said went wrong, rather than the command", async () => {
         const failing: StartAgent = async () => {
             throw Object.assign(new Error('Command failed: git -c core.quotePath=false add --all'), { stderr: 'warning: something\nfatal: adding files failed\n' });

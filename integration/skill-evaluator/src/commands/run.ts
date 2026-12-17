@@ -31,7 +31,6 @@ import { RunRepository } from '../run-repository.ts';
 import { RunScoring, StopsTheEvaluation } from '../run-scoring.ts';
 import { preflightProblems } from '../runs.ts';
 import type { SandboxDenial } from '../sandbox-denials.ts';
-import { copyTree, fingerprintOf } from '../tree.ts';
 import { type ProjectName, Work } from '../work.ts';
 import { WorkingCopyPaths } from '../working-copy-paths.ts';
 import { counted, templateOf, validSpecs } from './specs-directory.ts';
@@ -187,7 +186,6 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
         const runs = new AgentRuns({
             projects,
             filesystem,
-            copyProject: copyTree,
             repository: runRepository,
             prepareHomes: prepareAgentHomes,
             temporaryDirectory,
@@ -199,7 +197,6 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
             models: config.models,
             runTimeoutMinutes: config.runTimeoutMinutes,
             host,
-            fingerprint: fingerprintOf,
         });
         const scoring = new RunScoring({
             projects,

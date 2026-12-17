@@ -94,7 +94,7 @@ if (import.meta.main) {
                     locate: command => new ToolFinder(nodeToolLookup()).locate(command, process.env),
                     temporaryDirectory: id => runTemporaryDirectory(tmpdir(), id),
                     checkPort: () => ensurePortFree(config.apiServer.port),
-                    checks: (command, commandArgs, { cwd, logFile, timeoutMinutes, directories, realDirectory }) => resultOf(command, commandArgs, cwd, logFile, timeoutMinutes, { directories, realDirectory }),
+                    checks: (command, commandArgs, { cwd, logFile, timeoutMinutes, directories }) => resultOf(command, commandArgs, cwd, logFile, timeoutMinutes, { directories }),
                     checksSandboxProblems: () => sandboxProblems(process.platform),
                     probe: urls => unreachable(urls),
                     commitOf: commitOf(run, process.env),

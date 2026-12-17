@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -45,15 +45,15 @@ describe("a run's scoring", () => {
     let workingCopy: WorkingCopy;
     let results: ResultsDirectory;
     let requests: ServerRequest[];
-    let ran: Array<{ command: string, args: string[], cwd: string, logFile: string, timeoutMinutes: number, directories: Record<string, string>, realDirectory: string | undefined, visitorsLeft: boolean }>;
+    let ran: Array<{ command: string, args: string[], cwd: string, logFile: string, timeoutMinutes: number, directories: Record<string, string>, visitorsLeft: boolean }>;
     let exitCodes: { tsc: number, test: number };
     let unreachable: string[];
     let probed: string[][];
 
     const request = (probe = false): ServerRequest => ({ at: new Date().toISOString(), method: 'GET', path: '/v4/?expr=2%2B2', probe });
 
-    const checks: CheckCommand = (command, args, { cwd, logFile, timeoutMinutes, directories, realDirectory }) => {
-        ran.push({ command, args, cwd, logFile, timeoutMinutes, directories, realDirectory, visitorsLeft: existsSync(join(cwd, 'visitors', 'left-by-the-agent.json')) });
+    const checks: CheckCommand = (command, args, { cwd, logFile, timeoutMinutes, directories }) => {
+        ran.push({ command, args, cwd, logFile, timeoutMinutes, directories, visitorsLeft: existsSync(join(cwd, 'visitors', 'left-by-the-agent.json')) });
         const tsc = args.includes('tsc');
         writeFileSync(logFile, `${ command } ${ args.join(' ') }\n`);
         if (! tsc) {
@@ -138,63 +138,11 @@ describe("a run's scoring", () => {
     it("runs tsc and npm test in the run's working copy, with its project's directories emptied first, and the logs in its results", async () => {
         await score(kiroStream());
 
-        // the working copy's real path as it was before the agent ran, for the checks' sandbox to open as it is
-        const real = realpathSync(directory);
-        expect(ran.map(({ command, args, cwd, logFile, timeoutMinutes, directories, realDirectory, visitorsLeft }) => ({ command: `${ command } ${ args.join(' ') }`, cwd, logFile, timeoutMinutes, directories, realDirectory, visitorsLeft }))).toEqual([
-            { command: 'npx tsc --noEmit', cwd: directory, logFile: results.run(planned.id).tscLog, timeoutMinutes: 10, directories: { VISITORS_DIR: 'visitors' }, realDirectory: real, visitorsLeft: false },
-            { command: 'npm test', cwd: directory, logFile: results.run(planned.id).testLog, timeoutMinutes: 10, directories: { VISITORS_DIR: 'visitors' }, realDirectory: real, visitorsLeft: false },
+        expect(ran.map(({ command, args, cwd, logFile, timeoutMinutes, directories, visitorsLeft }) => ({ command: `${ command } ${ args.join(' ') }`, cwd, logFile, timeoutMinutes, directories, visitorsLeft }))).toEqual([
+            { command: 'npx tsc --noEmit', cwd: directory, logFile: results.run(planned.id).tscLog, timeoutMinutes: 10, directories: { VISITORS_DIR: 'visitors' }, visitorsLeft: false },
+            { command: 'npm test', cwd: directory, logFile: results.run(planned.id).testLog, timeoutMinutes: 10, directories: { VISITORS_DIR: 'visitors' }, visitorsLeft: false },
         ]);
         expect(readFileSync(results.run(planned.id).testLog, 'utf8')).toBe('npm test\n');
-    });
-
-    it('refuses a run whose agent replaced its working copy with a link, rather than empty, or check, what the link leads to', async () => {
-        const outside = join(root, 'outside');
-        renameSync(directory, outside);
-        symlinkSync(outside, directory);
-
-        await expect(score(kiroStream())).rejects.toThrow(`the working copy, ${ directory }, isn't where it was when the run started: it leads to ${ realpathSync(outside) } now`);
-        expect([ ran, existsSync(join(outside, 'visitors', 'left-by-the-agent.json')), existsSync(results.run(planned.id).reply) ]).toEqual([ [], true, false ]);
-    });
-
-    it("refuses to run npm test in a working copy the type check replaced with a link, as the agent's code could have it do, nor score what it changed after", async () => {
-        const outside = join(root, 'outside');
-        const moving: CheckCommand = (command, args, options) => {
-            const result = checks(command, args, options);
-            if (args.includes('tsc')) {
-                renameSync(directory, outside);
-                symlinkSync(outside, directory);
-            }
-            return result;
-        };
-
-        await expect(score(kiroStream(), { with: { checks: moving } })).rejects.toThrow(`the working copy, ${ directory }, isn't where it was when the run started`);
-        expect(ran.map(({ command }) => command)).toEqual([ 'npx' ]);
-        expect(results.hasResult(planned.id)).toBe(false);
-    });
-
-    it('refuses to score a run whose npm test replaced the working copy with a link, since what its checks said came from what the link leads to', async () => {
-        const moving: CheckCommand = (command, args, options) => {
-            const result = checks(command, args, options);
-            if (args.includes('test')) {
-                renameSync(directory, join(root, 'outside'));
-                symlinkSync(join(root, 'outside'), directory);
-            }
-            return result;
-        };
-
-        await expect(score(kiroStream(), { with: { checks: moving } })).rejects.toThrow(`the working copy, ${ directory }, isn't where it was when the run started`);
-        expect(results.hasResult(planned.id)).toBe(false);
-    });
-
-    it("refuses a run whose agent made one of its project's directories a link out of the working copy, rather than empty what it leads to", async () => {
-        const outside = join(root, 'outside');
-        mkdirSync(outside);
-        writeFileSync(join(outside, 'keep.json'), '{}\n');
-        rmSync(join(directory, 'visitors'), { recursive: true });
-        symlinkSync(outside, join(directory, 'visitors'));
-
-        await expect(score(kiroStream())).rejects.toThrow(/directories\.VISITORS_DIR is visitors, which leads outside the working copy/);
-        expect([ ran, existsSync(join(outside, 'keep.json')) ]).toEqual([ [], true ]);
     });
 
     it("saves the agent's reply", async () => {

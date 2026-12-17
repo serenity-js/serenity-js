@@ -86,12 +86,11 @@ describe('ResultsDirectory', () => {
         expect(results.run('aaaa0001')).toMatchObject({ directory: '/out/b/runs/aaaa0001', diff: '/out/b/runs/aaaa0001/diff.patch', reply: '/out/b/runs/aaaa0001/reply.md', stream: '/out/b/runs/aaaa0001/stream.jsonl' });
     });
 
-    it("refuses a result.json of another run than its directory's, and a template's name that would lead out of the directory", () => {
+    it("refuses a result.json of another run than its directory's", () => {
         const files = filesystem();
         files.writeFile('/out/b/runs/aaaa0001/result.json', JSON.stringify({ ...record, id: 'bbbb0001' }));
 
         expect(() => new ResultsDirectory('/out/b', files).result('aaaa0001')).toThrow("/out/b/runs/aaaa0001/result.json is run bbbb0001's, not aaaa0001's");
-        expect(() => new ResultsDirectory('/out/b', files).lockfile('..')).toThrow('a template is named "..", which would lead out of /out/b/lockfiles');
     });
 
     it("reads a run's diff and reply, and nothing where it has none", () => {

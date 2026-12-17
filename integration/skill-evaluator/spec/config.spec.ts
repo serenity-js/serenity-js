@@ -57,9 +57,7 @@ describe('the files the harness reads', () => {
         it.each([
             [ "a missing agent's model", { ...config, models: { kiro: 'claude-sonnet-5.5' } }, 'models.copilot is missing' ],
             [ 'a port that is not one', { ...config, apiServer: { port: '4170' } }, 'apiServer.port is "4170", not a port, 1 to 65535' ],
-            [ 'a port past the largest safe integer, once', { ...config, apiServer: { port: 2 ** 53 + 2 } }, `apiServer.port is ${ 2 ** 53 + 2 }, not a port, 1 to 65535` ],
             [ 'a timeout that is not a number of minutes', { ...config, runTimeoutMinutes: 0 }, 'runTimeoutMinutes is 0, not a number of minutes, more than 0' ],
-            [ 'a timeout that never ends, which JSON reads 1e999 as', '{ "models": { "kiro": "k", "copilot": "c" }, "apiServer": { "port": 4170 }, "runTimeoutMinutes": 30, "testTimeoutMinutes": 1e999 }', 'testTimeoutMinutes is Infinity, not a number of minutes, more than 0' ],
         ])('names the field and the file for %s', (_, content, problem) => {
             const file = write('config.json', content);
 

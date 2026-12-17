@@ -66,7 +66,8 @@ ways it has gone wrong, each with what keeps it from going wrong again.
 - **A walk of a directory says what it does with links and modes**, since Node.js's defaults surprise:
   `Dirent.isFile()` is false for a link to a file, `readdirSync`'s `recursive` option follows links to directories,
   and a recursive `cpSync` masks each copied file's mode with the umask, though a single file's copy keeps it. `tree.ts`
-  walks without following links, and `copyTree` copies modes as they were
+  walks without following links, and a run's copy of the prepared project is made with `verbatimSymlinks`, so its links
+  stay as they are
 - **`String.replace` and `replaceAll` take a callback when the replacement comes from data**, as in
   `text.replaceAll(from, () => to)`, since in a string replacement `$&`, `$1` and `$$` expand
 - **A check that compares two sides fails when either side is missing something**: it checks both sides against each

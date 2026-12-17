@@ -36,15 +36,4 @@ describe("the skills a prepared project's packages ship", () => {
 
         expect(installed.missingOf([ 'greetings/writing-greetings/SKILL.md', 'greetings/writing-greetings/SKILL.md' ])).toEqual([ 'greetings/writing-greetings/SKILL.md' ]);
     });
-
-    it("don't include a file whose path leads out of its package's skills/, whatever is there", () => {
-        // each of them there, as the path leads to, outside the package's skills/
-        const files = filesystem('@serenity-js/core/package.json', 'skills/core/package.json');
-        files.writeFile(`${ project }/skills/screenplay/SKILL.md`, '# out of node_modules\n');
-        const installed = new InstalledSkills(project, files);
-
-        const out = [ '@serenity-js/core/serenity-js-screenplay/../../package.json', '@serenity-js/core/../package.json', '../screenplay/SKILL.md', '@serenity-js/../core/package.json' ];
-
-        expect(installed.missingOf(out)).toEqual(out);
-    });
 });

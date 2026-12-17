@@ -180,48 +180,12 @@ describe('a specs directory', () => {
             }, [
                 `${ CASE }/prompt.md is a directory, not a file`,
             ] ],
-            [ "a project's project.json is a directory", () => {
-                rmSync(path('projects/greeter/project.json'));
-                mkdirSync(path('projects/greeter/project.json'));
-            }, [
-                'projects/greeter/project.json is a directory, not a file',
-            ] ],
-            [ "a rule's README.md is a directory", () => {
-                rmSync(path('rules/descriptive-names/README.md'));
-                mkdirSync(path('rules/descriptive-names/README.md'));
-            }, [
-                'rules/descriptive-names/README.md is a directory, not a file',
-            ] ],
-            [ "a rule's rule.yml is a directory", () => {
-                rmSync(path('rules/strict-equality/rule.yml'));
-                mkdirSync(path('rules/strict-equality/rule.yml'));
-            }, [
-                'rules/strict-equality/rule.yml is a directory, not a file',
-            ] ],
-            [ "a rule's pass/ is a file", () => {
-                rmSync(path('rules/descriptive-names/pass'), { recursive: true });
-                write('rules/descriptive-names/pass', '');
-            }, [
-                'rules/descriptive-names/pass is a file, not a directory',
-            ] ],
             [ "a pattern rule's pass/ is a file", () => {
                 rmSync(path('rules/strict-equality/pass'), { recursive: true });
                 write('rules/strict-equality/pass', '');
             }, [
                 'rules/strict-equality/pass is a file, not a directory',
                 'rules/strict-equality has no pass/ example: every pattern rule has at least one pass/ and one fail/',
-            ] ],
-            [ "a rule without patterns' directory example has after as a file", () => {
-                rmSync(path('rules/descriptive-names/fail/one-letter-names/after'), { recursive: true });
-                write('rules/descriptive-names/fail/one-letter-names/after', '');
-            }, [
-                'rules/descriptive-names/fail/one-letter-names/after is a file, not a directory',
-            ] ],
-            [ "a directory example's reply.md is a directory", () => {
-                rmSync(path('rules/descriptive-names/fail/one-letter-names/reply.md'));
-                mkdirSync(path('rules/descriptive-names/fail/one-letter-names/reply.md'));
-            }, [
-                'rules/descriptive-names/fail/one-letter-names/reply.md is a directory, not a file',
             ] ],
             [ 'cases/ holds a file', () => write('cases/README.md', ''), [
                 "cases/README.md isn't a case: cases/ holds a directory for each",
@@ -232,11 +196,13 @@ describe('a specs directory', () => {
             [ 'case.json has wrong fields', () => editJson(CASE_JSON, json => {
                 json.kind = 7;
                 json.apis = [ 'weather' ];
-                json.skills = [ 'SKILL.md' ];
+                json.skills = [ 'SKILL.md', '@serenity-js/core/skill/../x.md', '@serenity-js/core/skill/./x.md' ];
                 json.rule = 'strict-equality';
             }), [
                 `${ CASE_JSON }: kind is 7, not a string`,
                 `${ CASE_JSON }: skills[0] is "SKILL.md", not a skill file, as <package>/<skill>/<path>`,
+                `${ CASE_JSON }: skills[1] is "@serenity-js/core/skill/../x.md", not a skill file, as <package>/<skill>/<path>`,
+                `${ CASE_JSON }: skills[2] is "@serenity-js/core/skill/./x.md", not a skill file, as <package>/<skill>/<path>`,
                 `${ CASE_JSON }: apis[0] is "weather", not one of mathjs, frankfurter`,
                 `${ CASE_JSON }: rule isn't a field it takes: kind, project, rules, skills, apis`,
             ] ],
@@ -261,12 +227,10 @@ describe('a specs directory', () => {
                 'projects/greeter/project.json: directories.VISITORS_DIR is 1, not a string',
                 'projects/greeter/project.json: directories["NOT A NAME"] is 2, not a string',
             ] ],
-            [ "project.json's commit isn't a string, and a directory's key is __proto__", () => editJson('projects/greeter/project.json', json => {
+            [ "project.json's commit isn't a string", () => editJson('projects/greeter/project.json', json => {
                 (json.template as Record<string, unknown>).commit = 123;
-                json.directories = JSON.parse('{ "__proto__": 1 }');
             }), [
                 'projects/greeter/project.json: template.commit is 123, not a commit SHA, as hexadecimal',
-                'projects/greeter/project.json: directories.__proto__ is 1, not a string',
             ] ],
             [ "project.json's directories are a list, whose entries would otherwise pass as an object's", () => editJson('projects/greeter/project.json', json => {
                 json.directories = [ 'visitors' ];

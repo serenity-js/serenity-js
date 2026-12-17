@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -325,57 +325,6 @@ describe("checking a specs directory's references", () => {
             symlinkSync(outside, join(templateProject, 'visitors'));
 
             await refused(`${ PROJECT_JSON }: directories.VISITORS_DIR is visitors, which leads outside the working copy, to ${ realpathSync(outside) }`);
-        });
-
-        it("a project's directory that's the working copy itself", async () => {
-            symlinkSync('.', join(templateProject, 'visitors'));
-
-            await refused(`${ PROJECT_JSON }: directories.VISITORS_DIR is visitors, which leads to the working copy itself`);
-        });
-
-        it('a link that leads nowhere, which a write would create the target of', async () => {
-            symlinkSync(join(root, 'nowhere', 'visitors'), join(templateProject, 'visitors'));
-
-            await refused(`${ PROJECT_JSON }: directories.VISITORS_DIR is visitors, which is a link to ${ join(root, 'nowhere', 'visitors') }, which doesn't exist`);
-        });
-
-        it("a replacement's file", async () => {
-            rmSync(join(templateProject, 'package.json'));
-            symlinkSync(join(outside, 'package.json'), join(templateProject, 'package.json'));
-
-            await refused(`${ PROJECT_JSON }: replacements[0].file is package.json, which leads outside the working copy, to ${ realpathSync(join(outside, 'package.json')) }`);
-        });
-
-        it("a file of the project's fixture, which would be copied", async () => {
-            symlinkSync(join(outside, 'src'), join(templateProject, 'src'));
-
-            await refused(`projects/greeter/fixture/src/visitors.ts leads outside the working copy, to ${ join(realpathSync(join(outside, 'src')), 'visitors.ts') }`);
-        });
-
-        it("a file of the case's reference, which would be written", async () => {
-            mkdirSync(join(outside, 'spec'));
-            symlinkSync(join(outside, 'spec'), join(templateProject, 'spec'));
-
-            await refused(`cases/greet-a-visitor/expected/spec/greeting.spec.ts leads outside the working copy, to ${ join(realpathSync(join(outside, 'spec')), 'greeting.spec.ts') }`);
-        });
-
-        it('the working copy itself, replaced with a link by an npm test between the two checks', async () => {
-            let swapped = false;
-
-            const check = await checkOf((command, _args, { cwd, logFile }) => {
-                if (command === 'npm' && ! swapped) {
-                    swapped = true;
-                    renameSync(cwd, `${ cwd }.moved`);
-                    symlinkSync(outside, cwd);
-                }
-                writeFileSync(logFile, '');
-                return { exitCode: 0, log: '' };
-            });
-
-            expect(check.ok).toBe(false);
-            expect(String(check)).toContain('greet-a-visitor: FAILED:');
-            expect(String(check)).toContain('leads outside the working copy');
-            expect(existsSync(join(outside, 'spec', 'greeting.spec.ts'))).toBe(false);
         });
     });
 });

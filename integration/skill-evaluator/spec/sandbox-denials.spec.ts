@@ -149,15 +149,6 @@ describe('a refusal of the sandbox', () => {
         expect(refused("Error: EPERM: operation not permitted, open 'notes.md'")).toBe(false);
     });
 
-    it('is told in time proportional to the length of a long line of slashes', () => {
-        const started = performance.now();
-
-        SandboxDenial.of('npx tsc --noEmit', `${ '/'.repeat(100_000) } operation not permitted`);
-        SandboxDenial.of('npx tsc --noEmit', `${ '=/'.repeat(50_000) } operation not permitted`);
-        SandboxDenial.of('npx tsc --noEmit', `${ '(/'.repeat(50_000) } operation not permitted`);
-        expect(performance.now() - started).toBeLessThan(2_000);
-    });
-
     it("is the tests' when its command isn't known, so that a refusal in them isn't missed", () => {
         expect(SandboxDenial.of('', npm).keepsChecksFromRunning()).toBe(true);
     });

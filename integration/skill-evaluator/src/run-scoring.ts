@@ -186,27 +186,20 @@ export class RunScoring {
 
     /**
      * tsc, then npm test, in the run's working copy, with the project's directories emptied first, so that nothing the
-     * agent's own test runs left there can make a scenario pass. It refuses a working copy the agent moved, and a
-     * directory of the project's that leads out of it. When npm test fails, the harness probes the APIs the case calls
+     * agent's own test runs left there can make a scenario pass. It refuses a directory of the project's that leads out of
+     * the working copy. When npm test fails, the harness probes the APIs the case calls
      * on the local API server, which stops the evaluation when one doesn't answer.
      */
     private async checked(planned: PlannedRun, found: Case, project: Project, workingCopy: WorkingCopy, files: { tscLog: string, testLog: string }, urls: ApiServerUrls): Promise<{ tsc: CheckResult, test: CheckResult }> {
         const { projects, filesystem, checks, probe, testTimeoutMinutes } = this.dependencies;
         const directories = project.definition.directories ?? {};
-        workingCopy.refuseMoved();
         for (const each of projects.directoriesIn(workingCopy, project)) {
             each.emptyWith(path => filesystem.remove(path));
         }
         const directory = workingCopy.root;
-        // the sandbox opens the working copy's real path as it was before the agent ran, not as it resolves when a check
-        // starts, which a process a check left behind could have changed since the working copy was last refused
-        const options = (logFile: string) => ({ cwd: directory, logFile, timeoutMinutes: testTimeoutMinutes, directories, realDirectory: workingCopy.real });
-        // each check runs the agent's code, which could replace the working copy with a link, so it's refused before
-        // each, and after the last, rather than have the checks' sandbox open what the link leads to
+        const options = (logFile: string) => ({ cwd: directory, logFile, timeoutMinutes: testTimeoutMinutes, directories });
         const tsc = checks('npx', [ 'tsc', '--noEmit' ], options(files.tscLog));
-        workingCopy.refuseMoved();
         const test = checks('npm', [ 'test' ], options(files.testLog));
-        workingCopy.refuseMoved();
         const down = test.exitCode === 0 ? [] : await probe(probesFor(found.definition.apis, urls));
         if (down.length > 0) {
             throw new StopsTheEvaluation(`run ${ planned.id }: the local API server doesn't answer: ${ down.join(', ') }`);

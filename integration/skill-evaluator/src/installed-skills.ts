@@ -21,12 +21,12 @@ export class InstalledSkills {
 
     /**
      * The files of `needed`, as a case names them, that the project's packages don't ship: those not in their
-     * package's `skills/`, in node_modules, and any whose path leads out of it, whatever is there; each once
+     * package's `skills/`, in node_modules; each once. A case names no path that leads out of it: specs.ts refuses one
      */
     missingOf(needed: readonly string[]): string[] {
         return [ ...new Set(needed) ].filter(file => {
             const [ , packageName, skill, path ] = SKILL_FILE.exec(file) ?? [];
-            if (path === undefined || [ ...packageName.split('/'), skill, ...path.split('/') ].some(segment => segment === '.' || segment === '..')) {
+            if (path === undefined) {
                 return true;
             }
             return ! this.filesystem.exists(join(this.project, 'node_modules', packageName, 'skills', skill, path));

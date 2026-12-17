@@ -72,7 +72,9 @@ const CASE = z.strictObject({
     kind: aString,
     project: aString,
     rules: listOf(aString),
-    skills: listOf(z.string({ error: SKILL_FILE_EXPECTED }).regex(SKILL_FILE, { error: SKILL_FILE_EXPECTED })),
+    // a path that leads out of the package's skills/ isn't one: a segment of `.` or `..`
+    skills: listOf(z.string({ error: SKILL_FILE_EXPECTED }).regex(SKILL_FILE, { error: SKILL_FILE_EXPECTED })
+        .refine(file => file.split('/').every(segment => segment !== '.' && segment !== '..'), { error: SKILL_FILE_EXPECTED })),
     apis: listOf(z.enum(APIS, { error: `one of ${ APIS.join(', ') }` })),
 }, { error: 'an object' });
 

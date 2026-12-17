@@ -192,12 +192,10 @@ each once, from its tarball, with no `overrides`; a project that has one from th
 `--conditions without-skills` alone, the project without skills resolves its own lockfile. It packs, installs them, and runs `npx skills`, with the
 basics of your environment and your proxies and certificate authorities, a proxy's URL with any password it holds, but
 none of your environment's credentials, the agents' included, nor its `npm_config_*` settings, in any case: npm reads
-yours from `~/.npmrc`. It takes a fingerprint of each project then.
+yours from `~/.npmrc`.
 
-Each run is refused unless the project still has that fingerprint, since an earlier run's agent may have changed it.
-Once one has, every later run is refused, and the error names each. Otherwise the run gets a copy of the project, with
-its modes, refused unless it has that fingerprint too, with its case's project laid over it, as `check-references` lays
-it, in `<work>/runs/<id>/`, and homes of its own, in `<work>/homes/<id>/`, with a `TMPDIR` of its own,
+Each run gets a copy of the project, with its links and modes as they are, with its case's project laid over it, as
+`check-references` lays it, in `<work>/runs/<id>/`, and homes of its own, in `<work>/homes/<id>/`, with a `TMPDIR` of its own,
 `skill-evaluator-<id>` in the system's temporary directory, whose path is short enough for a socket's, which macOS limits
 to 104 bytes, and which is removed once the agent is done. Its `TMPPREFIX` is `<TMPDIR>/zsh`: zsh names the files of its
 here-documents and `=(…)` process substitutions with the prefix `TMPPREFIX`, `/tmp/zsh` unless it's set, so they're
@@ -205,9 +203,8 @@ here-documents and `=(…)` process substitutions with the prefix `TMPPREFIX`, `
 writes its in `TMPDIR`. The copy is committed twice: in a repository of its own, in it, as a user's project has, which
 the agent may use as it likes, and in the harness's, outside it, in `<work>/repositories/`. An agent's sandbox may let
 it write there, as Copilot's defaults may, and as Kiro's did while each run's `TMPDIR` was the system's, which holds the
-default `<work>`, so the harness refuses the run's diff when its repository changed during the run, as it does when the
-agent left a repository of its own in the working copy, which would hide its files, and refuses to start a run whose
-working copy has a `.git` already. The agent starts there with the case's prompt, the model `config.json` pins, and the
+default `<work>`, so the harness refuses the run's diff when the agent left a repository of its own in the working
+copy, which would hide its files, and refuses to start a run whose working copy has a `.git` already. The agent starts there with the case's prompt, the model `config.json` pins, and the
 environment the checks get too: the project's `directories`, each in the working copy. When it's done, or its time is
 up, the run saves the agent's stream and log, and `diff.patch`: what changed since the harness's commit, what the agent
 committed itself included, and none of what the harness installed or the project's code and tests write, with a file
@@ -312,9 +309,8 @@ were scored without files the packages don't ship, and which files. Each pattern
 what the run changed: the TypeScript files it added lines to, with those lines, as the diff's hunks count them, and the
 project's TypeScript files as the run started, each as the harness's repository of the run has it, so a link the agent
 left is no file of the run's, and nothing it points to is read. A judge rule, one without patterns, isn't scored. A run whose agent
-made one of the project's `directories` a link out of the working copy, or whose agent, or whose code in one of the
-checks, replaced the working copy with a link, couldn't be scored: the harness neither empties nor checks what the link
-leads to. `run` refuses to start where the harness can't sandbox its checks, as on Linux, or inside another sandbox.
+made one of the project's `directories` a link out of the working copy couldn't be scored: the harness neither empties
+nor checks what the link leads to. `run` refuses to start where the harness can't sandbox its checks, as on Linux, or inside another sandbox.
 
 The results go in `--out`, by default in `integration/skill-evaluator/target/<date and time>/`, which git ignores, a [results
 directory](#the-results-format) for each condition, `with-skills/` and `without-skills/`, with the local API server's
@@ -434,20 +430,16 @@ them, as a shell would.
 Each is to be fixed with a failing spec first:
 
 - **A process an agent started that left its process group, with `setsid`, outlives the agent.** Nothing stops it,
-  and if the agent's sandbox lets it write in `<work>`, it can change the harness's repository of its run between the
-  harness's check of it and git's reading of it, so the diff misses what the agent changed, or shows what it didn't,
-  or the harness's git reads configuration it planted. It can change a later run's copy of the prepared project, too,
-  once the harness has checked its fingerprint, or put a link in it while the harness sets its modes, which the
-  harness would follow. And an agent that can write in `<work>` could replace `<work>/runs` with a link, so that a
-  later run's copy is removed and made somewhere else. Every run shares npm's cache, in `<work>/npm-cache`, and the
-  project's manifest points at the packages' tarballs, in `<work>/tarballs`. The fingerprint covers neither, so an
-  agent that can write there can change what a later run's agent installs, should it run `npm install`. The
-  harness's repositories, the runs' copies, the tarballs and the cache should be where no run's agent can write
+  and the harness doesn't check what it did: if the agent's sandbox lets it write in `<work>`, it can change the
+  harness's repository of its run, so the diff misses what the agent changed, or shows what it didn't, or the
+  harness's git reads configuration it planted; the prepared project the runs copy, so later runs start from what it
+  left; `<work>/runs`; npm's cache, in `<work>/npm-cache`; and the packages' tarballs, in `<work>/tarballs`, which the
+  project's manifest points at. The harness relies on the agents' sandboxes to keep them out of `<work>`, and doesn't
+  check that they do
 - **A process the harness's tsc or npm test started outlives the check.** The checks run the agent's code, and only
   the check itself is waited for, and stopped at its timeout, not what it started, which keeps the check's sandbox:
-  it can write in the working copy, and the checks' `TMPDIR`, while later runs go on. The harness refuses a run whose
-  working copy became a link, before and after each check, and its sandbox opens the working copy's real path as it
-  was before the agent ran, but such a process could still change what a later check of the same run finds. The
+  it can write in the working copy, and the checks' `TMPDIR`, while later runs go on, and it could replace the working
+  copy with a link, which the harness doesn't check for: it could change what a later check of the same run finds. The
   checks should stop their process group, as the agents' runs do
 - **There's no deadline once the agent exits while a child keeps its output open.** The run's timeout stops when the
   agent exits, and a child that left its process group can hold the pipes open, though the harness stops the group.
