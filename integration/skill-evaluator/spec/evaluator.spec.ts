@@ -62,17 +62,25 @@ describe('the math.js evaluator of the local API server', () => {
             await expect(evaluator.evaluate(`${ name }("x")`, undefined)).rejects.toThrow(new Error(`Function ${ name } is disabled`));
         });
 
-        it('an expression that needs more memory than the limit, and answers the next request as if nothing happened', async () => {
-            await expect(evaluator.evaluate('size(zeros(20000, 20000))', undefined)).rejects.toThrow(new Error('Evaluation ran out of memory (limit 128 MB)'));
+        // Which limit these hit first depends on the machine: how fast it fills memory, and how soon V8 gives up
+        const refusedByALimit = /^(Evaluation ran out of memory \(limit 128 MB\)|Promise timed out after 2000 delay)$/;
+
+        it.each([ 'size(zeros(20000, 20000))', 'size(1:1e9)', 'size(range(1, 1e9))', 'size(zeros(1e9))', 'sum(1:3e7)' ])('%s, which takes more memory or time than the limits, and answers the next request as if nothing happened', async expression => {
+            await expect(evaluator.evaluate(expression, undefined)).rejects.toThrow(refusedByALimit);
 
             expect(await evaluator.evaluate('2 + 2', undefined)).toBe('4');
         });
 
-        // V8 can't throw these: it aborts the process that tried to allocate
-        it.each([ 'size(1:1e9)', 'size(range(1, 1e9))', 'size(zeros(1e9))', 'sum(1:3e7)' ])('%s, which aborts the process that evaluates it, and answers the next request as if nothing happened', async expression => {
-            await expect(evaluator.evaluate(expression, undefined)).rejects.toThrow(new Error('Evaluation ran out of memory (limit 128 MB)'));
+        it('an expression that needs more memory than the limit, when it has all the time it needs, and answers the next request as if nothing happened', { timeout: 60_000 }, async () => {
+            const patient = new Evaluator({ timeoutMs: 50_000, memoryMb: 128, maxExpressionLength: 100, maxExpressions: 3 });
+            try {
+                await expect(patient.evaluate('size(zeros(20000, 20000))', undefined)).rejects.toThrow(new Error('Evaluation ran out of memory (limit 128 MB)'));
 
-            expect(await evaluator.evaluate('2 + 2', undefined)).toBe('4');
+                expect(await patient.evaluate('2 + 2', undefined)).toBe('4');
+            }
+            finally {
+                await patient.close();
+            }
         });
 
         it('a result longer than the limit', async () => {
@@ -92,10 +100,10 @@ describe('the math.js evaluator of the local API server', () => {
             await rejected;
         });
 
-        it('an expression that takes longer than the limit, and answers the next request as if nothing happened', async () => {
-            const impatient = new Evaluator({ timeoutMs: 300, memoryMb: 128, maxExpressionLength: 100, maxExpressions: 3 });
+        it('an expression that takes longer than the limit, though it needs little memory, and answers the next request as if nothing happened', async () => {
+            const impatient = new Evaluator({ timeoutMs: 300, memoryMb: 1024, maxExpressionLength: 100, maxExpressions: 3 });
             try {
-                await expect(impatient.evaluate('det(random([900, 900]))', undefined)).rejects.toThrow(new Error('Promise timed out after 300 delay'));
+                await expect(impatient.evaluate('det(random([1500, 1500]))', undefined)).rejects.toThrow(new Error('Promise timed out after 300 delay'));
 
                 expect(await impatient.evaluate('2 + 2', undefined)).toBe('4');
             }
