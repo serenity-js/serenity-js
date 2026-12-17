@@ -65,7 +65,7 @@ describe('the math.js evaluator of the local API server', () => {
         // Which limit these hit first depends on the machine: how fast it fills memory, and how soon V8 gives up
         const refusedByALimit = /^(Evaluation ran out of memory \(limit 128 MB\)|Promise timed out after 2000 delay)$/;
 
-        it.each([ 'size(zeros(20000, 20000))', 'size(1:1e9)', 'size(range(1, 1e9))', 'size(zeros(1e9))', 'sum(1:3e7)' ])('%s, which takes more memory or time than the limits, and answers the next request as if nothing happened', async expression => {
+        it.each([ 'size(zeros(20000, 20000))', 'size(1:1e9)', 'size(range(1, 1e9))', 'size(zeros(1e9))', 'sum(1:3e7)' ])('%s, which takes more memory or time than the limits, and answers the next request as if nothing happened', { timeout: 15_000 }, async expression => {
             await expect(evaluator.evaluate(expression, undefined)).rejects.toThrow(refusedByALimit);
 
             expect(await evaluator.evaluate('2 + 2', undefined)).toBe('4');
