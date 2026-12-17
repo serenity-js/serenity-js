@@ -29,6 +29,10 @@ export class FakeDaemon implements Daemon {
 
     /** What it prints, as it would on its stdout or its stderr */
     print(text: string, stream: 'stdout' | 'stderr' = 'stdout'): void {
+        if (this.hasExited) {
+            // startDaemon resolves `exited` once everything the process printed has arrived, so nothing follows it
+            throw new Error('a daemon prints nothing once it has exited');
+        }
         this.printed += text;
         this.listeners.forEach(listener => listener(text, stream));
     }

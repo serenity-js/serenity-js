@@ -111,8 +111,15 @@ export class ApiServers {
             server.exited.then(code => reject(server.output().includes('EADDRINUSE')
                 ? portInUse(port)
                 : new Error(`the local API server didn't start on port ${ port }: it exited with ${ code }${ server.output() ? `: ${ server.output().trim() }` : '' }`)));
+            // the server prints "listening on <port>" on its own line, on its stdout, which may arrive in pieces
+            let stdout = '';
+            const listening = new RegExp(`(^|\\n)listening on ${ port }\\r?\\n`);
             server.onOutput((chunk, stream) => {
-                if (stream === 'stdout' && chunk.includes(`listening on ${ port }`)) {
+                if (stream !== 'stdout') {
+                    return;
+                }
+                stdout += chunk;
+                if (listening.test(stdout)) {
                     resolve({
                         port,
                         pid: server.pid,

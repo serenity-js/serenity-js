@@ -540,7 +540,7 @@ describe('the run command', { timeout: 30_000 }, () => {
         );
         expect(started).toHaveLength(1);
         expect(resultsOf().hasResult('aaaa0001')).toBe(false);
-        // run stopped the server it had stopped already, as withApiServer does, without a second kill
+        // stop was called once, by withApiServer, as the evaluation ended: run doesn't stop the server itself
         expect(doubles.started[0].daemon.stopCalls).toBe(1);
     });
 

@@ -71,6 +71,38 @@ describe('the process of the local API server', () => {
         expect(server.pid).toBe(4242);
     });
 
+    it('waits for the line that names its own port, not one that only starts with it, and for the whole line', async () => {
+        const { startDaemon, started } = fakeDaemons({ ready: false });
+        const pending = new ApiServers({ startDaemon, host }).start({ port: 4170, log });
+        let resolved = false;
+        void pending.then(() => resolved = true);
+        const settle = () => new Promise(resolve => setImmediate(resolve));
+
+        started[0].daemon.print('listening on 41700\n');
+        await settle();
+        expect(resolved, 'listening on 41700').toBe(false);
+
+        started[0].daemon.print('listening on 417');
+        await settle();
+        expect(resolved, 'a line that has not ended').toBe(false);
+
+        started[0].daemon.print('0\n');
+        await settle();
+        expect(resolved, 'listening on 4170, in two chunks').toBe(true);
+    });
+
+    it('does not take a line on its stderr for the server saying it listens', async () => {
+        const { startDaemon, started } = fakeDaemons({ ready: false });
+        const pending = new ApiServers({ startDaemon, host }).start({ port: 4170, log });
+        let resolved = false;
+        void pending.then(() => resolved = true);
+
+        started[0].daemon.print('listening on 4170\n', 'stderr');
+        await new Promise(resolve => setImmediate(resolve));
+
+        expect(resolved).toBe(false);
+    });
+
     it('refuses to start when the server exits first, saying what it printed, and which port is in use when it says EADDRINUSE', async () => {
         const crashing = fakeDaemons({ ready: false });
         const crashed = new ApiServers({ startDaemon: crashing.startDaemon, host }).start({ port: 4170, log });
