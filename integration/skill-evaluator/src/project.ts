@@ -407,6 +407,7 @@ export function problemsWithPackages(project: string, packed: readonly string[])
             .map(([ , entry ]) => entry.resolved ?? 'an unknown source');
         return [
             ...(copies.length === 1 ? [] : [ `node_modules holds ${ copies.length } copies of ${ name }: ${ copies.join(', ') }` ]),
+            ...(copies.length === 1 && copies[0] !== `node_modules/${ name }` ? [ `node_modules holds ${ name } only at ${ copies[0] }, not at node_modules/${ name }` ] : []),
             ...fromElsewhere.map(source => `${ name } was installed from ${ source }, not from its tarball: add it to the template's dependencies, so npm installs it from the tarball the harness packed`),
         ];
     });

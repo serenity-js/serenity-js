@@ -124,6 +124,18 @@ describe('the checks of a prepared project', () => {
             ]);
         });
 
+        it("reports a package that is only installed inside another's node_modules, where the template's own dependency on it would not put it", () => {
+            packageAt('node_modules/@serenity-js/web/node_modules/@serenity-js/core', '@serenity-js/core');
+            packageAt('node_modules/@serenity-js/web', '@serenity-js/web');
+            lockOf({
+                'node_modules/@serenity-js/web': 'file:../tarballs/serenity-js-web-3.49.0.tgz',
+                'node_modules/@serenity-js/web/node_modules/@serenity-js/core': 'file:../tarballs/serenity-js-core-3.49.0.tgz',
+            });
+
+            expect(problemsWithPackages(root, [ '@serenity-js/core', '@serenity-js/web' ]))
+                .toEqual([ 'node_modules holds @serenity-js/core only at node_modules/@serenity-js/web/node_modules/@serenity-js/core, not at node_modules/@serenity-js/core' ]);
+        });
+
         it('reports a package that was packed but is not installed, rather than pass a project that has none of them', () => {
             packageAt('node_modules/@serenity-js/core', '@serenity-js/core');
             lockOf({ 'node_modules/@serenity-js/core': 'file:../tarballs/serenity-js-core-3.49.0.tgz' });
@@ -341,6 +353,7 @@ describe('PACKAGES_WITH_SKILLS', () => {
             .map(entry => entry.name)
             .sort();
 
+        expect(shipping, 'a package with skills/ in this clone').not.toEqual([]);
         expect(shipping.filter(name => ! (PACKAGES_WITH_SKILLS as readonly string[]).includes(name))).toEqual([]);
     });
 });
