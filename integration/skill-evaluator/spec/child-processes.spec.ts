@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { CommandDidNotStart, complete, runBuffer, startDaemon } from '../src/child-processes.ts';
+import { CommandDidNotStart, complete, startDaemon } from '../src/child-processes.ts';
 import type { ChecksSandbox } from '../src/sandbox.ts';
 
 describe('child processes', () => {
@@ -20,16 +20,6 @@ describe('child processes', () => {
         directory = mkdtempSync(join(tmpdir(), 'skill-evaluator-child-processes-'));
     });
     afterEach(() => rmSync(directory, { recursive: true, force: true }));
-
-    describe('runBuffer', () => {
-
-        it('returns what the command printed as bytes, and gives it its input', () => {
-            const output = runBuffer('/bin/cat', [], { input: Buffer.from([ 0, 1, 2 ]) });
-
-            expect(Buffer.isBuffer(output)).toBe(true);
-            expect([ ...output ]).toEqual([ 0, 1, 2 ]);
-        });
-    });
 
     describe('complete', () => {
 

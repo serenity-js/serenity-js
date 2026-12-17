@@ -10,7 +10,7 @@ import { adapterOf, versionOf } from '../src/agents/index.ts';
 import { spawnWithTimeout } from '../src/child-processes.ts';
 import { RunEnvironment } from '../src/run-environment.ts';
 import { modelProblem, preflightProblems, resultOf } from '../src/runs.ts';
-import { checksSandbox, checksSandboxFor, SANDBOX_EXEC, sandboxed, sandboxPathsOf, sandboxProblems, sandboxProfile } from '../src/sandbox.ts';
+import { checksSandbox, checksSandboxFor, SANDBOX_EXEC, sandboxPathsOf, sandboxProblems, sandboxProfile } from '../src/sandbox.ts';
 
 describe("an agent's command", () => {
 
@@ -297,13 +297,6 @@ describe('sandboxed', () => {
 
     const paths = { writable: [ '/work/runs/x', '/var/folders/x/T' ], readable: [ '/Users/me/.npm', '/Users/me/.nvm/versions/node/v24.15.0' ], home: '/Users/me' };
 
-    it("runs the harness's commands under sandbox-exec, with the profile of the run's paths", () => {
-        expect(sandboxed('npm', [ 'test' ], paths)).toEqual({
-            command: '/usr/bin/sandbox-exec',
-            args: [ '-p', sandboxProfile(paths), 'npm', 'test' ],
-        });
-    });
-
     it("writes only in the run's directory and TMPDIR, reads nothing in HOME outside them, npm's cache and Node.js, and reaches only localhost", () => {
         expect(sandboxProfile(paths)).toBe([
             '(version 1)',
@@ -418,7 +411,7 @@ describe('sandboxed', () => {
         const check = (command: string, args: string[]) => resultOf(command, args, directory, join(directory, 'check.log'), 1);
 
         it('lets a command write in its directory, but not in the home directory', () => {
-            const { command, args } = sandboxed('/bin/sh', [ '-c', `echo inside > ${ directory }/written; echo outside > ${ outside } || true` ], sandboxPathsOf(process.env, directory));
+            const { command, args } = checksSandboxFor('darwin', { executable: SANDBOX_EXEC }).wrap('/bin/sh', [ '-c', `echo inside > ${ directory }/written; echo outside > ${ outside } || true` ], sandboxPathsOf(process.env, directory));
             execFileSync(command, args, { stdio: 'ignore' });
 
             expect(readFileSync(join(directory, 'written'), 'utf8')).toBe('inside\n');

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { type ApiServer, ensurePortFree, freePort, serverRequestsOf, startApiServer, withApiServer } from '../src/api-server.ts';
+import { type ApiServer, ensurePortFree, freePort, startApiServer, withApiServer } from '../src/api-server.ts';
 import { describeNeedingAPort } from './needs-a-port.ts';
 
 /** A request to the local server, with an agent of its own, so a proxy the environment names doesn't get in the way. */
@@ -101,18 +101,5 @@ describeNeedingAPort(() => {
             expect(status).toBe(200);
             await expect(call(url)).rejects.toThrow(/ECONNREFUSED/);
         });
-    });
-});
-
-describe('serverRequestsOf', () => {
-
-    const request = (probe: boolean) => ({ at: '2026-11-13T00:00:00.000Z', method: 'GET', path: '/v4/?expr=1', probe });
-
-    it("tells the agent's requests from those of the harness's checks, which came after the agent finished", () => {
-        expect(serverRequestsOf([ request(false), request(false), request(false), request(false), request(false) ], 2)).toEqual({ agent: 2, checks: 3 });
-    });
-
-    it("doesn't count the harness's probes as requests of its checks", () => {
-        expect(serverRequestsOf([ request(false), request(true) ], 1)).toEqual({ agent: 1, checks: 0 });
     });
 });

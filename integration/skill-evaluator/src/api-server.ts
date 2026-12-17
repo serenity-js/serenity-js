@@ -158,12 +158,3 @@ export function startApiServer(options: { port: number, log: string }): Promise<
 export function withApiServer<T>(log: string, port: number, use: (server: ApiServer) => Promise<T>): Promise<T> {
     return servers.with(log, port, use);
 }
-
-/**
- * The requests the server logged while the agent ran, the first `agent` of them, and those of the harness's tsc and
- * npm test after it, leaving out the harness's probes: they reach the server from outside the checks' sandbox.
- */
-export function serverRequestsOf(requests: ServerRequest[], agent: number): { agent: number, checks: number } {
-    return { agent, checks: requests.slice(agent).filter(request => ! request.probe).length };
-}
-

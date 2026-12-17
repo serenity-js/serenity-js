@@ -32,11 +32,6 @@ export function run(command: string, args: string[], options: RunOptions = {}): 
     return execFileSync(command, args, { ...optionsOf(options), encoding: 'utf8' });
 }
 
-/** Runs a command to completion, and returns its stdout as bytes, such as an archive; throws as `run` does. */
-export function runBuffer(command: string, args: string[], options: RunOptions = {}): Buffer {
-    return execFileSync(command, args, optionsOf(options));
-}
-
 /** A command that couldn't start says nothing about the run's code, so it stops the scoring rather than failing the run. */
 export class CommandDidNotStart extends Error {}
 

@@ -115,11 +115,6 @@ export function checksSandboxFor(
     return sandboxExec(platform, executable, start);
 }
 
-/** The harness's command, under sandbox-exec, with the profile of the run's paths. */
-export function sandboxed(command: string, args: string[], paths: SandboxPaths, executable: string = SANDBOX_EXEC): { command: string, args: string[] } {
-    return checksSandboxFor('darwin', { executable }).wrap(command, args, paths);
-}
-
 /**
  * Whether the harness can sandbox its checks here: sandbox-exec is macOS's, and can't start inside another sandbox.
  * Without it, the checks only run given --unsandboxed.
