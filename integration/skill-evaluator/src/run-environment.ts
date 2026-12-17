@@ -7,9 +7,8 @@ import type { ToolDirectories } from './agent-tools.ts';
 import { adapterOf, type Agent, type AgentHomes, AGENTS, homeVariables } from './agents/index.ts';
 import { SANDBOX_VARIABLES, type SandboxPaths, sandboxPathsOf } from './sandbox.ts';
 
-// what a command line needs to work, and nothing that would identify or authorise anything: COREPACK_HOME is where corepack
-// keeps the pnpm it downloaded, which starting pnpm needs
-const ENVIRONMENT_BASICS = [ 'PATH', 'HOME', 'USER', 'LANG', 'TERM', 'TMPDIR', 'SHELL', 'COREPACK_HOME' ];
+// what a command line needs to work, and nothing that would identify or authorise anything
+const ENVIRONMENT_BASICS = [ 'PATH', 'HOME', 'USER', 'LANG', 'TERM', 'TMPDIR', 'SHELL' ];
 
 /** The local API server is reached directly, never through a proxy the environment, or a sandbox, may name. */
 const NO_PROXY = { NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' };
@@ -18,6 +17,18 @@ const NO_PROXY = { NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localho
 export function basicsOf(host: NodeJS.ProcessEnv): Record<string, string> {
     return Object.fromEntries(Object.entries(host)
         .filter((entry): entry is [ string, string ] => entry[1] !== undefined && (ENVIRONMENT_BASICS.includes(entry[0]) || entry[0].startsWith('LC_'))));
+}
+
+// where corepack keeps the pnpm it downloaded, which starting pnpm needs
+const TOOL_SETTINGS = [ 'COREPACK_HOME' ];
+
+/**
+ * What the commands that prepare a project need of the host's tools, which a run, its checks and its agent don't: where
+ * corepack keeps the pnpm it downloaded.
+ */
+export function toolsOf(host: NodeJS.ProcessEnv): Record<string, string> {
+    return Object.fromEntries(Object.entries(host)
+        .filter((entry): entry is [ string, string ] => entry[1] !== undefined && TOOL_SETTINGS.includes(entry[0])));
 }
 
 // how the host reaches the network: its proxies, whether Node's own requests use them, and the certificate authorities it
@@ -48,7 +59,7 @@ const LOADER_VARIABLES = /^(NODE_OPTIONS|NODE_PATH|BASH_ENV|ENV|ZDOTDIR|DYLD_.*|
  */
 export function isReservedVariable(name: string): boolean {
     return [ ...ENVIRONMENT_BASICS, ...Object.keys(NO_PROXY), ...SANDBOX_VARIABLES, ...homeVariables(), ...AGENTS.flatMap(agent => adapterOf(agent).credentials) ].includes(name)
-        || name.startsWith('LC_') || /^npm_config_/i.test(name) || LOADER_VARIABLES.test(name) || NETWORK_SETTINGS.includes(name);
+        || name.startsWith('LC_') || /^npm_config_/i.test(name) || LOADER_VARIABLES.test(name) || NETWORK_SETTINGS.includes(name) || TOOL_SETTINGS.includes(name);
 }
 
 /** The environment of a run's processes, in its directory, with the directories its project's project.json names. */

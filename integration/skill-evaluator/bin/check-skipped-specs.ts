@@ -32,7 +32,7 @@ if (specs.length === 0 || specs.length !== report.numTotalTests) {
     throw new Error(`${ file } lists ${ specs.length } specs, but vitest counted ${ report.numTotalTests }`);
 }
 
-// a spec is under a describe path when its describes, from the first, hold the path, whatever describes it's nested in
+// a spec is under a describe path when the describes it's in hold the path, in a row, whatever describes it's nested in
 const isUnder = (describe: string, path: string) => ` > ${ describe } > `.includes(` > ${ path } > `);
 const skipped = specs.filter(spec => spec.status !== 'passed' && spec.status !== 'failed');
 const unexpected = skipped.filter(spec => ! allowed.some(path => isUnder(spec.describe, path)));

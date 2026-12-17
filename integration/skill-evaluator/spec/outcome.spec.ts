@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { agentFailureOf, exitedWithError, outcomeOf, probesFor } from '../src/outcome.ts';
+import { agentFailureOf, exitedWithError, outcomeOf, PROBE_HEADER, probesFor } from '../src/outcome.ts';
 import { describeNeedingAPort } from './needs-a-port.ts';
 
 describe('outcomeOf', () => {
@@ -86,9 +86,15 @@ describeNeedingAPort(() => {
 
         let server: Server;
         let reachable: string;
+        // whether each request the server got says it's one of the harness's probes
+        const probes: boolean[] = [];
 
         beforeAll(async () => {
-            server = createServer((_, response) => { response.statusCode = 404; response.end(); });
+            server = createServer((request, response) => {
+                probes.push(request.headers[PROBE_HEADER] !== undefined);
+                response.statusCode = 404;
+                response.end();
+            });
             await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
             reachable = `http://127.0.0.1:${ (server.address() as AddressInfo).port }/v4/?expr=1`;
         });
@@ -110,6 +116,14 @@ describeNeedingAPort(() => {
             const closed = 'http://127.0.0.1:9/latest';
 
             expect(await unreachable([ reachable, closed ])).toEqual([ closed ]);
+        });
+
+        it("says in each request that it's a probe, so the local API server doesn't log it as npm test's", async () => {
+            probes.length = 0;
+
+            await unreachable([ reachable ]);
+
+            expect(probes).toEqual([ true ]);
         });
     });
 });

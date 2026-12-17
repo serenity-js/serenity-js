@@ -8,7 +8,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { adapterOf, AGENTS } from './agents/index.ts';
 import { run as runToCompletion } from './child-processes.ts';
 import { evalRoot } from './config.ts';
-import { basicsOf, networkOf } from './run-environment.ts';
+import { basicsOf, networkOf, toolsOf } from './run-environment.ts';
 import { type ProjectName, Work } from './work.ts';
 
 /** The packages that ship skills, whose skills/ a project without skills has deleted from its node_modules. */
@@ -45,7 +45,7 @@ const posix = (path: string) => path.split(sep).join('/');
  * user has exported. They run as the user, though, with the user's HOME, so they can read the user's files.
  */
 function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): string {
-    return runToCompletion(command, args, { cwd, env: { ...basicsOf(process.env), ...networkOf(process.env), ...env }, stdio: [ 'ignore', 'pipe', 'pipe' ] });
+    return runToCompletion(command, args, { cwd, env: { ...basicsOf(process.env), ...networkOf(process.env), ...toolsOf(process.env), ...env }, stdio: [ 'ignore', 'pipe', 'pipe' ] });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

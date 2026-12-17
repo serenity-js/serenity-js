@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { ToolDirectories } from '../src/agent-tools.ts';
-import { isReservedVariable, RunEnvironment } from '../src/run-environment.ts';
+import { basicsOf, isReservedVariable, RunEnvironment, toolsOf } from '../src/run-environment.ts';
 import { sandboxPathsOf } from '../src/sandbox.ts';
 import { Specs } from '../src/specs.ts';
 
@@ -119,6 +119,23 @@ describe("a run's environment", () => {
             for (const variable of [ 'VISITORS_DIR', 'LDAP_DIR', 'DYLDS_DIR', 'GITHUB_DIR', 'NODE_DATA_DIR' ]) {
                 expect(isReservedVariable(variable), variable).toBe(false);
             }
+        });
+    });
+
+    describe('the directory corepack keeps pnpm in, which only the commands that prepare a project need', () => {
+
+        const withCorepack = { ...env, COREPACK_HOME: '/Users/someone/.cache/node/corepack' };
+
+        it("is the host's for the commands that prepare a project, and no run's, check's or agent's", () => {
+            expect(toolsOf(withCorepack)).toEqual({ COREPACK_HOME: '/Users/someone/.cache/node/corepack' });
+            expect(toolsOf(env)).toEqual({});
+            expect(basicsOf(withCorepack)).not.toHaveProperty('COREPACK_HOME');
+            expect(RunEnvironment.of(directory, {}).forChecks(withCorepack)).not.toHaveProperty('COREPACK_HOME');
+            expect(RunEnvironment.of(directory, {}).forAgent('kiro', homes, withCorepack, tools)).not.toHaveProperty('COREPACK_HOME');
+        });
+
+        it('is not a name a project can give a directory, since the commands that prepare it would then start pnpm from it', () => {
+            expect(() => RunEnvironment.of(directory, { COREPACK_HOME: 'corepack' })).toThrow("a project's directories can't be named COREPACK_HOME");
         });
     });
 

@@ -26,7 +26,12 @@ export function usePnpmHome(): void {
             before[name] = process.env[name];
         }
         Object.assign(process.env, { HOME: directory, COREPACK_HOME: join(directory, 'corepack'), NODE_USE_ENV_PROXY: '1' });
-        execFileSync('pnpm', [ '--version' ], { cwd: workspaceRoot, env: process.env, stdio: 'ignore' });
+        try {
+            execFileSync('pnpm', [ '--version' ], { cwd: workspaceRoot, env: process.env, encoding: 'utf8', stdio: 'pipe' });
+        }
+        catch (error) {
+            throw new Error(`pnpm didn't start with HOME ${ directory } and COREPACK_HOME ${ process.env.COREPACK_HOME }: ${ (error as { stderr?: string }).stderr ?? (error as Error).message }`, { cause: error });
+        }
     }, 120_000);
 
     afterAll(() => {
