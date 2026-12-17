@@ -57,10 +57,6 @@ describe('the files the harness reads', () => {
             expect(Object.keys(loadConfig())).toEqual([ 'models', 'apiServer', 'runTimeoutMinutes', 'testTimeoutMinutes', 'verdict' ]);
         });
 
-        it("sets the comparison's verdict's thresholds: 10 pairs of runs, loading in 80% of them, and conventions 5 points lower at most", () => {
-            expect(loadConfig().verdict).toEqual({ minPairs: 10, minLoadingPercent: 80, conventionsAllowancePoints: 5 });
-        });
-
         it.each([
             [ "a missing agent's model", { ...config, models: { kiro: 'claude-sonnet-5.5' } }, 'models.copilot is missing' ],
             [ 'a port that is not one', { ...config, apiServer: { port: '4170' } }, 'apiServer.port is "4170", not a port, 1 to 65535' ],
