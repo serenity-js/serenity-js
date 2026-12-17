@@ -348,19 +348,19 @@ export function prepareProject(
     writeFileSync(manifestPath, `${ JSON.stringify(withTarballs(JSON.parse(readFileSync(manifestPath, 'utf8')), tarballs), null, 2) }\n`);
     installDependencies(project, savedLockfile);
 
+    // the directories an agent's project needs, such as .kiro, which `npx skills` links into, in both projects
+    for (const needed of AGENTS.flatMap(agent => adapterOf(agent).skills.needs ?? [])) {
+        mkdirSync(join(project, needed), { recursive: true });
+    }
     if (name === 'without-skills') {
         removeShippedSkills(project);
     }
     else {
-        // the directories an agent's project needs before npx skills links into it, such as .kiro
-        for (const needed of AGENTS.flatMap(agent => adapterOf(agent).skills.needs ?? [])) {
-            mkdirSync(join(project, needed), { recursive: true });
-        }
         run('npx', [ '-y', SKILLS_CLI, ...SKILLS_SYNC ], project);
     }
 
     const problems = [
-        ...problemsWithPackages(project),
+        ...problemsWithPackages(project, Object.keys(tarballs)),
         ...problemsWithLinkedSkills(project, name === 'without-skills' ? [] : [ ...skillDirectories ]),
         ...(name === 'without-skills' ? problemsWithShippedSkills(project) : []),
     ];
@@ -391,14 +391,15 @@ function problemsWithShippedSkills(project: string): string[] {
 
 /**
  * Whether the project has each @serenity-js package once, installed from its tarball: a package npm took from the
- * registry, or a second copy, would run code the harness didn't pack.
+ * registry, or a second copy, would run code the harness didn't pack. `packed` are the packages the harness packed,
+ * which the project must have, whatever its lockfile lists.
  */
-export function problemsWithPackages(project: string): string[] {
+export function problemsWithPackages(project: string, packed: readonly string[]): string[] {
     const nodeModules = join(project, 'node_modules');
     const lock = JSON.parse(readFileSync(join(project, 'package-lock.json'), 'utf8')) as { packages: Record<string, { resolved?: string }> };
-    const names = new Set(Object.keys(lock.packages)
+    const names = new Set([ ...packed, ...Object.keys(lock.packages)
         .map(path => /(?:^|\/)node_modules\/(@serenity-js\/[^/]+)$/.exec(path)?.[1])
-        .filter((name): name is string => name !== undefined));
+        .filter((name): name is string => name !== undefined) ]);
     return [ ...names ].sort().flatMap(name => {
         const copies = copiesOf(nodeModules, name);
         const fromElsewhere = Object.entries(lock.packages)
@@ -406,7 +407,7 @@ export function problemsWithPackages(project: string): string[] {
             .map(([ , entry ]) => entry.resolved ?? 'an unknown source');
         return [
             ...(copies.length === 1 ? [] : [ `node_modules holds ${ copies.length } copies of ${ name }: ${ copies.join(', ') }` ]),
-            ...fromElsewhere.map(source => `${ name } was installed from ${ source }, not from its tarball`),
+            ...fromElsewhere.map(source => `${ name } was installed from ${ source }, not from its tarball: add it to the template's dependencies, so npm installs it from the tarball the harness packed`),
         ];
     });
 }

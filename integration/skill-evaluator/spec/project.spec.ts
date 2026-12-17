@@ -79,6 +79,8 @@ describe('the checks of a prepared project', () => {
 
     describe('problemsWithPackages', () => {
 
+        const ADD_IT = ": add it to the template's dependencies, so npm installs it from the tarball the harness packed";
+
         const lockOf = (resolved: Record<string, string>) => writeFileSync(join(root, 'package-lock.json'), JSON.stringify({
             packages: { '': {}, ...Object.fromEntries(Object.entries(resolved).map(([ path, from ]) => [ path, { resolved: from } ])) },
         }));
@@ -92,7 +94,7 @@ describe('the checks of a prepared project', () => {
                 'node_modules/left-pad': 'https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz',
             });
 
-            expect(problemsWithPackages(root)).toEqual([]);
+            expect(problemsWithPackages(root, [ '@serenity-js/core', '@serenity-js/rest' ])).toEqual([]);
         });
 
         it("reports a @serenity-js package npm took from the registry, which the tarballs' dependencies would do without overrides, if the template did not depend on it", () => {
@@ -103,7 +105,7 @@ describe('the checks of a prepared project', () => {
                 'node_modules/@serenity-js/web': 'https://registry.npmjs.org/@serenity-js/web/-/web-3.49.0.tgz',
             });
 
-            expect(problemsWithPackages(root)).toEqual([ '@serenity-js/web was installed from https://registry.npmjs.org/@serenity-js/web/-/web-3.49.0.tgz, not from its tarball' ]);
+            expect(problemsWithPackages(root, [ '@serenity-js/core' ])).toEqual([ `@serenity-js/web was installed from https://registry.npmjs.org/@serenity-js/web/-/web-3.49.0.tgz, not from its tarball${ ADD_IT }` ]);
         });
 
         it('reports a second copy of a @serenity-js package, wherever it is', () => {
@@ -116,10 +118,18 @@ describe('the checks of a prepared project', () => {
                 'node_modules/@serenity-js/web/node_modules/@serenity-js/core': 'https://registry.npmjs.org/@serenity-js/core/-/core-3.49.0.tgz',
             });
 
-            expect(problemsWithPackages(root)).toEqual([
+            expect(problemsWithPackages(root, [ '@serenity-js/core', '@serenity-js/web' ])).toEqual([
                 'node_modules holds 2 copies of @serenity-js/core: node_modules/@serenity-js/core, node_modules/@serenity-js/web/node_modules/@serenity-js/core',
-                '@serenity-js/core was installed from https://registry.npmjs.org/@serenity-js/core/-/core-3.49.0.tgz, not from its tarball',
+                `@serenity-js/core was installed from https://registry.npmjs.org/@serenity-js/core/-/core-3.49.0.tgz, not from its tarball${ ADD_IT }`,
             ]);
+        });
+
+        it('reports a package that was packed but is not installed, rather than pass a project that has none of them', () => {
+            packageAt('node_modules/@serenity-js/core', '@serenity-js/core');
+            lockOf({ 'node_modules/@serenity-js/core': 'file:../tarballs/serenity-js-core-3.49.0.tgz' });
+
+            expect(problemsWithPackages(root, [ '@serenity-js/core', '@serenity-js/rest' ])).toEqual([ 'node_modules holds 0 copies of @serenity-js/rest: ' ]);
+            expect(problemsWithPackages(root, [])).toEqual([]);
         });
     });
 
@@ -320,6 +330,18 @@ describe('installDependencies', () => {
 
         expect(commands).toEqual([ 'npm ci' ]);
         expect(readFileSync(join(project, 'package-lock.json'), 'utf8')).toBe('{ "resolved": "the first time" }');
+    });
+});
+
+describe('PACKAGES_WITH_SKILLS', () => {
+    it('names every package of the monorepo that has a skills/ directory, since the project without skills deletes only the skills of the packages that ship them', () => {
+        const packages = join(workspaceRoot, 'packages');
+        const shipping = readdirSync(packages, { withFileTypes: true })
+            .filter(entry => entry.isDirectory() && existsSync(join(packages, entry.name, 'skills')))
+            .map(entry => entry.name)
+            .sort();
+
+        expect(shipping.filter(name => ! (PACKAGES_WITH_SKILLS as readonly string[]).includes(name))).toEqual([]);
     });
 });
 
