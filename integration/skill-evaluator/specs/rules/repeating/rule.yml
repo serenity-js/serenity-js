@@ -1,0 +1,8 @@
+id: repeating
+language: TypeScript
+rule:
+  kind: call_expression
+  has: {field: function, kind: member_expression, has: {field: property, regex: ^forEach$}}
+  all:
+    - not: {has: {field: function, regex: '^List\.of\([\s\S]*\)\.forEach$'}}
+    - has: {field: arguments, has: {nthChild: 1, any: [{kind: arrow_function}, {kind: function_expression}], regex: ^async}}

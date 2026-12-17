@@ -1,0 +1,1 @@
+The calculation jobs service also accepts jobs as files: it picks up an expression written to a file in the directory given by JOBS_DIR, and writes the result to a file of the same name in the directory given by RESULTS_DIR. Add a scenario that submits a job by writing a file, and checks the result file.
