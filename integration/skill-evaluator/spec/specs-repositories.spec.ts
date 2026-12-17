@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { run } from '../src/child-processes.ts';
 import { gitDirectoryDiff } from '../src/rules.ts';
+import { Specs } from '../src/specs.ts';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'specs');
 
@@ -63,6 +64,13 @@ describe('a .git in a specs directory', () => {
         }
 
         expect(existsSync(marker)).toBe(true);
+    });
+
+    it('is allowed beside cases/, rules/ and projects/, where a specs directory that is a clone of its own has it', () => {
+        rmSync(join(specs, EXAMPLE, '.git'), { recursive: true });
+        setUpGit([ 'init', '--quiet' ], specs);
+
+        expect(Specs.read(specs, gitDirectoryDiff(run)).validate()).toEqual([]);
     });
 });
 
