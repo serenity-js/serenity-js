@@ -13,7 +13,7 @@ import { basicsOf, networkOf } from './run-environment.ts';
 import { type ProjectName, Work } from './work.ts';
 
 /** The packages that ship skills, which a project without skills gets repacked without them. */
-const PACKAGES_WITH_SKILLS = [ 'core', 'mocha' ] as const;
+export const PACKAGES_WITH_SKILLS = [ 'core', 'mocha' ] as const;
 
 /** The skills/ directories the packages that ship skills have in `root`, the monorepo, those it has */
 export function shippedSkillDirectories(root: string): string[] {
