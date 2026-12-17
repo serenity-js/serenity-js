@@ -102,14 +102,18 @@ describe('child processes', () => {
 
     describe('startDaemon', () => {
 
-        it('collects what it prints, says which output printed each chunk, and stops it', async () => {
-            const daemon = startDaemon(process.execPath, [ '-e', "process.stdout.write('ready'); process.stderr.write('warning'); setInterval(() => {}, 1000)" ], process.env);
-            const chunks: string[] = [];
-            daemon.onOutput((chunk, stream) => chunks.push(`${ stream }: ${ chunk }`));
+        // a sandbox may start Node with NODE_USE_SYSTEM_CA, which makes it print an error of its own on stderr, here and there
+        const withoutSystemCa = (host: NodeJS.ProcessEnv): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(host).filter(([ name ]) => name !== 'NODE_USE_SYSTEM_CA'));
+
+        it('collects what it prints, says which output printed it, and stops it', async () => {
+            const daemon = startDaemon(process.execPath, [ '-e', "process.stdout.write('ready'); process.stderr.write('warning'); setInterval(() => {}, 1000)" ], withoutSystemCa(process.env));
+            // what each output printed, however it was split into chunks
+            const printed = { stdout: '', stderr: '' };
+            daemon.onOutput((chunk, stream) => printed[stream] += chunk);
 
             await new Promise<void>(resolve => {
                 const waiting = setInterval(() => {
-                    if (daemon.output().includes('ready') && daemon.output().includes('warning')) {
+                    if (printed.stdout.includes('ready') && printed.stderr.includes('warning')) {
                         clearInterval(waiting);
                         resolve();
                     }
@@ -117,8 +121,8 @@ describe('child processes', () => {
             });
             await daemon.stop();
 
-            // Node itself may print warnings of its own, on stderr, in some environments
-            expect(chunks).toEqual(expect.arrayContaining([ 'stderr: warning', 'stdout: ready' ]));
+            expect(printed).toEqual({ stdout: 'ready', stderr: 'warning' });
+            expect(daemon.output()).toHaveLength('readywarning'.length);
             expect(await daemon.exited).toBeNull();
         });
 
@@ -138,13 +142,13 @@ describe('child processes', () => {
         });
 
         it('resolves exited with the exit code of a daemon that exits by itself', async () => {
-            const daemon = startDaemon(process.execPath, [ '-e', 'process.exit(4)' ], process.env);
+            const daemon = startDaemon(process.execPath, [ '-e', 'process.exit(4)' ], withoutSystemCa(process.env));
 
             expect(await daemon.exited).toBe(4);
         });
 
         it('has everything a daemon printed by the time it resolves exited, even its last words', async () => {
-            const daemon = startDaemon(process.execPath, [ '-e', "process.stderr.write('last words\\n'.repeat(2000)); process.exit(4)" ], process.env);
+            const daemon = startDaemon(process.execPath, [ '-e', "process.stderr.write('last words\\n'.repeat(2000)); process.exit(4)" ], withoutSystemCa(process.env));
 
             expect(await daemon.exited).toBe(4);
             expect(daemon.output()).toContain('last words\n'.repeat(2000));
