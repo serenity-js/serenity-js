@@ -9,7 +9,7 @@ import { expect } from './expect';
 describe('The skills of @serenity-js/core', function () {
 
     // filesInTarball already lists the files with `npm pack --dry-run --json`, without building a tarball, but starting npm
-    // and having it resolve the package's files took over 30 seconds on a Windows CI runner
+    // and having it resolve the package's files can take over 30 seconds on a Windows CI runner
     this.timeout(120_000);
 
     const packageRoot = path.resolve(import.meta.dirname, '..');
