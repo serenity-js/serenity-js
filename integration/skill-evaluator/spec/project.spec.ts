@@ -467,6 +467,7 @@ describe('packagesNeededBy', () => {
     });
 });
 
+// each spec starts pnpm, which a loaded runner takes seconds to do
 describe('packPackages', { timeout: 30_000 }, () => {
 
     let workspace: string;
@@ -587,7 +588,8 @@ describe('packPackages', { timeout: 30_000 }, () => {
     });
 });
 
-// packs @serenity-js/core as it's compiled in this monorepo, as CI's integration jobs have it, after the compile job
+// packs @serenity-js/core as it's compiled in this monorepo, as CI's integration jobs have it, after the compile job; pnpm
+// packs each of the packages the template needs, and is started for each
 describe('the packages the harness packs, from its own dependencies', { timeout: 60_000 }, () => {
 
     let root: string;

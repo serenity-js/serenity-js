@@ -139,7 +139,7 @@ describe('spawnWithTimeout', () => {
             cwd: directory, env: process.env, stdout: join(directory, 'stdout'), stderr: join(directory, 'stderr'), timeoutMs: 60_000, openOutput: failing,
         })).rejects.toThrow('no space left on device');
         expect(Date.now() - started).toBeLessThan(10_000);
-    }, 30_000);
+    }, 30_000); // starts Node.js to print 4 MB, and stops it; a loaded runner takes seconds to start one
 
     it("rejects at once when its output can't be saved, though a process that left the group keeps that output open", async ({ onTestFinished }) => {
         const failing = () => new Writable({
@@ -174,7 +174,7 @@ describe('spawnWithTimeout', () => {
         })).rejects.toThrow('no space left on device');
         // well within graceMs: the output that can't be saved is let go of at once, rather than waited for
         expect(Date.now() - started).toBeLessThan(3_000);
-    }, 30_000);
+    }, 30_000); // starts Node.js and a detached sleep, and waits for what's left of graceMs, 10 s, to be skipped
 
     it('waits for the other output only as long as graceMs, when a process that left the group holds it', async ({ onTestFinished }) => {
         const failing = () => new Writable({
@@ -206,7 +206,7 @@ describe('spawnWithTimeout', () => {
             openOutput: path => path.endsWith('stdout') ? failing() : createWriteStream(path),
         })).rejects.toThrow('no space left on device');
         expect(Date.now() - started).toBeLessThan(5_000);
-    }, 30_000);
+    }, 30_000); // starts Node.js and a detached sleep, and waits for graceMs, 1 s
 
     it('leaves no timer running once it has settled, whenever an output fails', () => {
         // in a process of its own, whose exit says whether anything was left running. An output that fails after the
@@ -230,7 +230,7 @@ describe('spawnWithTimeout', () => {
 
             expect(Date.now() - started, `an output failing ${ name }`).toBeLessThan(10_000);
         }
-    }, 120_000);
+    }, 120_000); // starts two Node.js processes, each of which runs to its own timeout, of 400 ms and 5 s
 
     it("keeps all of the other output when one can't be saved, however slowly the other is written", async () => {
         const failing = () => new Writable({
@@ -255,7 +255,7 @@ describe('spawnWithTimeout', () => {
             openOutput: path => path.endsWith('stdout') ? failing() : slowly(),
         })).rejects.toThrow('no space left on device');
         expect(kept).toBe(1_000_000);
-    }, 30_000);
+    }, 30_000); // writes 1 MB through a writer that takes 50 ms a chunk, after starting Node.js
 
     it("rejects, rather than throws, when the command can't start for a reason spawn throws, such as a working directory that's a file", async () => {
         writeFileSync(join(directory, 'a-file'), '');
@@ -280,7 +280,7 @@ describe('spawnWithTimeout', () => {
         execFileSync(process.execPath, [ '--input-type=module', '-e', script ], { stdio: 'ignore', timeout: 30_000 });
 
         expect(Date.now() - started).toBeLessThan(10_000);
-    }, 40_000);
+    }, 40_000); // starts a Node.js process that loads TypeScript, whose exit says whether anything was left running
 
     it('stops every process the agent left in its group when it exits in time, so none of them goes on changing its working copy', async () => {
         // as in the spec below: the FIFO's reader ends when the child that holds it exits, which an agent's exit alone
@@ -298,7 +298,7 @@ describe('spawnWithTimeout', () => {
         await childExited;
 
         expect(result).toMatchObject({ exitCode: 0, timedOut: false });
-    }, 15_000);
+    }, 15_000); // starts a shell and a process of its own, and waits for each to open a FIFO
 
     it('stops the agent, and every process it started, when it runs out of time, and says it timed out', async () => {
         // the agent's child holds the write end of a FIFO, and nothing else does, so the reader's end of it comes exactly
