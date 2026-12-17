@@ -91,10 +91,11 @@ when there's any. A specs directory holds:
   settings, such as `HTTPS_PROXY` and `NODE_EXTRA_CA_CERTS`. The list names what the harness knows to change what a
   program loads, so it isn't exhaustive
 - `rules/<rule>/`: `README.md`, whose frontmatter has the rule's `title`, its `source`, as
-  `<package>/<skill>/<path>#<section>`, and optionally `followsTheProject`; and its examples. A pattern rule also has
+  `<package>/<skill>/<path>#<section>`, and optionally `followsTheProject`. A pattern rule also has its examples,
   `rule.yml`, an ast-grep rule that finds violations, and `applies.yml`, one that finds the code the rule applies to.
-  A rule with the README alone has no patterns, and nothing scores it yet. `validate` refuses a rule with one of
-  `rule.yml` and `applies.yml` but not the other
+  A judge rule has the README alone: it's documented, and the cases that exercise it name it, but nothing scores it,
+  since there's no judge yet, and its examples come back with one. `validate` says which rules aren't scored, and
+  refuses a rule with one of `rule.yml` and `applies.yml` but not the other
 
 A specs directory may not contain a symbolic link under `cases/`, `projects/` or `rules/`, hidden ones included: the
 harness reads and copies those trees, and writes over them, outside the checks' sandbox, so `validate` refuses any link
@@ -117,7 +118,8 @@ directory as `id`, or the directory and `.applies`; `@ast-grep/napi` runs their 
 - `project`: no violation counts when any file had one before the change, or a changed file has one on a line the
   change didn't add
 
-Every rule has at least one `pass/` and one `fail/` example, and may have `n-a/` ones. An example is a `.ts` file, all
+Every pattern rule has at least one `pass/` and one `fail/` example, and may have `n-a/` ones; a rule without a
+`rule.yml` needs none, and has the ones it has checked for their layout. An example is a `.ts` file, all
 of it added, or a directory with `after/`, and optionally `before/`, whose added lines are
 `git diff --no-index before after`'s, with `request.md` and `reply.md` for a rule about the request or the reply.
 `validate` scores every pattern rule's examples, with the code that scores an agent's change, and reports each
@@ -309,7 +311,7 @@ runs start, `run` says which cases need skill files none of which the packages s
 were scored without files the packages don't ship, and which files. Each pattern rule of the specs gets its verdict on
 what the run changed: the TypeScript files it added lines to, with those lines, as the diff's hunks count them, and the
 project's TypeScript files as the run started, each as the harness's repository of the run has it, so a link the agent
-left is no file of the run's, and nothing it points to is read. A rule without patterns isn't scored. A run whose agent
+left is no file of the run's, and nothing it points to is read. A rule without patterns, a judge rule, isn't scored. A run whose agent
 made one of the project's `directories` a link out of the working copy, or whose agent, or whose code in one of the
 checks, replaced the working copy with a link, couldn't be scored: the harness neither empties nor checks what the link
 leads to. `run` refuses to start where the harness can't sandbox its checks, as on Linux, or inside another sandbox.
