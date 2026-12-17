@@ -542,9 +542,10 @@ describe('packPackages', { timeout: 30_000 }, () => {
     });
 
     it('gives pnpm the directory the host keeps its corepack downloads in, which it needs to start pnpm', () => {
-        const recorded = environmentOfPnpm({ COREPACK_HOME: process.env.COREPACK_HOME! });
+        const recorded = environmentOfPnpm({ COREPACK_HOME: process.env.COREPACK_HOME ?? join(workspace, 'corepack') });
 
-        expect(recorded.COREPACK_HOME).toBe(process.env.COREPACK_HOME);
+        expect(recorded.COREPACK_HOME).toBe(process.env.COREPACK_HOME ?? join(workspace, 'corepack'));
+        expect(recorded.COREPACK_HOME).toBeTruthy();
     });
 
     it('gives pnpm the proxies and certificate authorities the host names', () => {

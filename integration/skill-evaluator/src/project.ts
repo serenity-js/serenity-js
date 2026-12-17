@@ -45,7 +45,7 @@ const posix = (path: string) => path.split(sep).join('/');
  * user has exported. They run as the user, though, with the user's HOME, so they can read the user's files.
  */
 function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): string {
-    return runToCompletion(command, args, { cwd, env: { ...basicsOf(process.env), ...networkOf(process.env), ...toolsOf(process.env), ...env }, stdio: [ 'ignore', 'pipe', 'pipe' ] });
+    return runToCompletion(command, args, { cwd, env: { ...basicsOf(process.env), ...networkOf(process.env), ...env }, stdio: [ 'ignore', 'pipe', 'pipe' ] });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -291,7 +291,7 @@ export function packPackages(template: { directory: string, commit: string }, ou
             throw new Error(`${ directory } has no lib/: compile the packages first, with make COMPILE_SCOPE=libs compile in the monorepo's root`);
         }
         // without the package's scripts, such as a prepack that builds it: it's packed as it's compiled
-        const { filename } = JSON.parse(run('pnpm', [ 'pack', '--json', '--ignore-scripts', '--pack-destination', destination ], directory)) as { filename: string };
+        const { filename } = JSON.parse(run('pnpm', [ 'pack', '--json', '--ignore-scripts', '--pack-destination', destination ], directory, toolsOf(process.env))) as { filename: string };
         return [ name, filename ];
     }));
     return { tarballs };
