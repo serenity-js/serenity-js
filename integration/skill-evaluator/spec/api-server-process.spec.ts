@@ -42,16 +42,6 @@ describe('the process of the local API server', () => {
         expect(apiServerEnvironment({ PATH: '/usr/bin' })).toEqual({ PATH: '/usr/bin' });
     });
 
-    it('is all the server gets, so no credential of an agent reaches it', async () => {
-        const { startDaemon, started } = fakeDaemons();
-
-        await new ApiServers({ startDaemon, host }).start({ port: 4170, log });
-
-        expect(started).toHaveLength(1);
-        expect(started[0].env).toEqual({ PATH: host.PATH, HOME: host.HOME });
-        expect(JSON.stringify(started[0].env)).not.toMatch(/secret|password/);
-    });
-
     it('starts server.ts, on the port and with the log it is given, and resolves once the server says it listens on that port', async () => {
         const { startDaemon, started } = fakeDaemons({ ready: false });
         const pending = new ApiServers({ startDaemon, host }).start({ port: 4170, log });

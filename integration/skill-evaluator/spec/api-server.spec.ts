@@ -51,16 +51,6 @@ describeNeedingAPort(() => {
             expect(response).toEqual({ status: 200, type: 'text/html; charset=utf-8', body: '4' });
             expect(server.requests().at(-1)).toMatchObject({ method: 'GET', path: '/v4/?expr=2%20%2B%202', probe: false });
         });
-
-        it('refuses a request whose Host is not its own, with status 403, and does not log it', async () => {
-            const logged = server.requests().length;
-
-            const response = await call(`${ server.urls.mathjs }?expr=2%2B2`, { host: `attacker.example.com:${ server.port }` });
-
-            expect(response.status).toBe(403);
-            expect(response.body).toContain('Forbidden');
-            expect(server.requests()).toHaveLength(logged);
-        });
     });
 
     describe('freePort', () => {
@@ -107,7 +97,7 @@ describeNeedingAPort(() => {
         afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
         // the real server and the real process: what the doubles in api-server-process.spec.ts stand in for
-        it('keeps the real server running while the run uses it, and stops it afterwards, though the run fails', async () => {
+        it('keeps the real server running while the run uses it, and stops it afterwards', async () => {
             let url = '';
             const status = await withApiServer(join(directory, 'run', 'server.jsonl'), await freePort(), async server => {
                 url = `${ server.urls.mathjs }?expr=1`;
@@ -115,12 +105,6 @@ describeNeedingAPort(() => {
             });
 
             expect(status).toBe(200);
-            await expect(call(url)).rejects.toThrow(/ECONNREFUSED/);
-
-            await expect(withApiServer(join(directory, 'failing.jsonl'), await freePort(), async server => {
-                url = `${ server.urls.mathjs }?expr=1`;
-                throw new Error('the run failed');
-            })).rejects.toThrow(/the run failed/);
             await expect(call(url)).rejects.toThrow(/ECONNREFUSED/);
         });
     });

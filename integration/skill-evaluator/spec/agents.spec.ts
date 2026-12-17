@@ -1,11 +1,10 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { ToolDirectories } from '../src/agent-tools.ts';
-import { adapterOf, ADAPTERS, AGENTS, credentialProblems, homeVariables, otherProblems, prepareAgentHomes, versionOf } from '../src/agents/index.ts';
+import { adapterOf, ADAPTERS, AGENTS, otherProblems, versionOf } from '../src/agents/index.ts';
 import { harnessSkillDirectories } from '../src/harness-skills.ts';
 import { parseCopilotStream, parseKiroStream } from '../src/streams.ts';
 
@@ -32,53 +31,6 @@ describe('the agents', () => {
             return ' GitHub Copilot CLI 1.0.114.\n';
         })).toBe('GitHub Copilot CLI 1.0.114.');
         expect(calls).toEqual([ { command: 'copilot', args: [ '--version' ], options: { stdio: [ 'ignore', 'pipe', 'ignore' ] } } ]);
-    });
-
-    describe("a run's homes", () => {
-
-        let directory: string;
-
-        beforeEach(() => {
-            directory = mkdtempSync(join(tmpdir(), 'skill-evaluator-agents-'));
-        });
-        afterEach(() => rmSync(directory, { recursive: true, force: true }));
-
-        it("have every agent's home, keyed by its home variable, with its constant variables, whichever agent the run is of", () => {
-            const homes = prepareAgentHomes(join(directory, '3f9c2a1e'), join(directory, 'npm-cache'), ToolDirectories.of([], '/home/user'), join(directory, 'tmp-3f9c2a1e'));
-
-            expect(homes).toEqual({
-                HOME: join(directory, '3f9c2a1e', 'home'),
-                TMPDIR: join(directory, 'tmp-3f9c2a1e'),
-                TMPPREFIX: join(directory, 'tmp-3f9c2a1e', 'zsh'),
-                npm_config_cache: join(directory, 'npm-cache'),
-                ...Object.fromEntries(AGENTS.flatMap(agent => [
-                    [ adapterOf(agent).homeVariable, join(directory, '3f9c2a1e', agent) ],
-                    ...Object.entries(adapterOf(agent).environment),
-                ])),
-            });
-            expect(readdirSync(join(directory, '3f9c2a1e')).sort()).toEqual([ 'copilot', 'home', 'kiro' ]);
-        });
-
-        it('are named by every variable they set, but HOME', () => {
-            expect(homeVariables()).toEqual([ 'KIRO_HOME', 'COPILOT_HOME', 'COPILOT_AUTO_UPDATE', 'npm_config_cache', 'TMPPREFIX' ]);
-        });
-    });
-
-    describe('credentials', () => {
-
-        const env = { KIRO_API_KEY: 'kiro-key', COPILOT_GITHUB_TOKEN: 'github_pat_1', GH_TOKEN: 'gho_1' };
-
-        it('give each agent its own credential only', () => {
-            expect(adapterOf('kiro').credentialOf(env)).toEqual({ KIRO_API_KEY: 'kiro-key' });
-            expect(adapterOf('copilot').credentialOf(env)).toEqual({ COPILOT_GITHUB_TOKEN: 'github_pat_1' });
-            expect(adapterOf('copilot').credentialOf({ GH_TOKEN: 'gho_1' })).toEqual({});
-            expect(AGENTS.map(agent => adapterOf(agent).credentials)).toEqual([ [ 'KIRO_API_KEY' ], [ 'COPILOT_GITHUB_TOKEN' ] ]);
-        });
-
-        it("say what's missing for the agents about to run, in the order of the agents, whatever order they're given in", () => {
-            expect(credentialProblems([ 'copilot', 'kiro' ], {})).toEqual([ adapterOf('kiro').credentialProblem({}), adapterOf('copilot').credentialProblem({}) ]);
-            expect(credentialProblems([ 'copilot' ], { COPILOT_GITHUB_TOKEN: 'github_pat_1' })).toEqual([]);
-        });
     });
 
     it("say what else of the user's would reach their runs: Copilot's personal skills only", () => {

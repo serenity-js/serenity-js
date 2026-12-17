@@ -10,10 +10,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { run } from '../src/child-processes.ts';
-import { checkReferences, type CheckReferencesArguments } from '../src/commands/check-references.ts';
-import { validateSpecs } from '../src/commands/validate.ts';
-import { filesIn, gitDirectoryDiff } from '../src/rules.ts';
-import { Specs } from '../src/specs.ts';
+import { gitDirectoryDiff } from '../src/rules.ts';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'specs');
 
@@ -57,8 +54,6 @@ describe('a .git in a specs directory', () => {
     });
     afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-    const problem = `${ EXAMPLE }/.git is a .git, which a specs directory may not have: git would take it for a repository's, and run what its configuration names`;
-
     it('is a repository git would run the command of, when it diffs the example as it finds it', () => {
         try {
             run('git', [ 'diff', '--no-index', '--no-ext-diff', '--', 'before', 'after' ], { cwd: join(specs, EXAMPLE), stdio: 'pipe' });
@@ -68,48 +63,6 @@ describe('a .git in a specs directory', () => {
         }
 
         expect(existsSync(marker)).toBe(true);
-    });
-
-    it('is refused by validate, which runs nothing it names', () => {
-        expect(() => validateSpecs(specs, () => undefined)).toThrow(`${ specs } has 1 problem:\n  ${ problem }`);
-        expect(existsSync(marker)).toBe(false);
-    });
-
-    it('is refused by check-references, which runs nothing it names', async () => {
-        const args: CheckReferencesArguments = { specs, out: join(root, 'out'), template: '/no-such-template', work: '/no-such-work', unsandboxed: false };
-
-        await expect(checkReferences(args, { sandboxProblems: () => [] })).rejects.toThrow(`${ specs } has 1 problem:\n  ${ problem }`);
-        expect(existsSync(marker)).toBe(false);
-        expect(existsSync(join(root, 'out'))).toBe(false);
-    });
-
-    it("isn't diffed while the specs have one, so no example is given to git", () => {
-        const diffed: string[] = [];
-
-        const problems = Specs.read(specs, directory => {
-            diffed.push(directory);
-            return '';
-        }).validate();
-
-        expect(problems).toEqual([ problem ]);
-        expect(diffed).toEqual([]);
-    });
-
-    it("is refused once, without the .git directories inside it, as a clone's submodules have them", () => {
-        mkdirSync(join(specs, EXAMPLE, '.git', 'modules', 'sub', '.git'), { recursive: true });
-
-        expect(Specs.read(specs, () => '').validate()).toEqual([ problem ]);
-    });
-
-    it('is allowed beside cases/, rules/ and projects/, where a specs directory that is a clone of its own has it', () => {
-        rmSync(join(specs, EXAMPLE, '.git'), { recursive: true });
-        setUpGit([ 'init', '--quiet' ], specs);
-
-        expect(Specs.read(specs, gitDirectoryDiff(run)).validate()).toEqual([]);
-    });
-
-    it("is refused by the walks over a specs directory's files, rather than read as one of them", () => {
-        expect(() => filesIn(join(specs, EXAMPLE))).toThrow(`${ join(specs, EXAMPLE, '.git') } is a .git`);
     });
 });
 

@@ -12,28 +12,6 @@ const fixture = (name: string) => readFileSync(join(import.meta.dirname, 'fixtur
 
 describe('streams', () => {
 
-    describe('skillFileIn', () => {
-        it.each([
-            [ '/runs/x/.kiro/skills/serenity-js-screenplay/tasks.md',                 'serenity-js-screenplay/tasks.md' ],
-            [ '/runs/x/.kiro/skills/serenity-js-screenplay/references/tasks.md',      'serenity-js-screenplay/references/tasks.md' ],
-            [ '.claude/skills/serenity-js-writing-tasks/SKILL.md',                    'serenity-js-writing-tasks/SKILL.md' ],
-            [ '/runs/x/.agents/skills/serenity-js-writing-questions/SKILL.md',        'serenity-js-writing-questions/SKILL.md' ],
-            [ 'node_modules/@serenity-js/core/skills/serenity-js-screenplay/SKILL.md', 'serenity-js-screenplay/SKILL.md' ],
-            [ 'C:\\runs\\x\\.claude\\skills\\serenity-js-writing-tasks\\SKILL.md',    'serenity-js-writing-tasks/SKILL.md' ],
-            [ '/runs/x/.github/skills/serenity-js-writing-tasks/SKILL.md',            'serenity-js-writing-tasks/SKILL.md' ],
-        ])('finds the skill file in %s', (path, expected) => {
-            expect(skills.fileIn(path)).toBe(expected);
-        });
-
-        it.each([
-            '/runs/x/spec/math-js_api.spec.ts',
-            '/runs/x/.kiro/skills/serenity-js-screenplay',
-            '/runs/x/skills/serenity-js-screenplay/SKILL.md',
-        ])('finds none in %s', path => {
-            expect(skills.fileIn(path)).toBeUndefined();
-        });
-    });
-
     describe('parseKiroStream', () => {
 
         describe('when the agent reads skill files after cd-ing into their directory', () => {

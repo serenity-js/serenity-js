@@ -299,7 +299,7 @@ describe('the run command', { timeout: 30_000 }, () => {
             expect(readFileSync(join(args.out, 'comparison.md'), 'utf8')).toContain('| kiro | 1/1 (100%) | 1/1 (100%) | 0 |');
         });
 
-        it("refuses results that have runs in a condition it isn't asked to run, or from before the conditions had directories of their own, rather than empty their server's log", async () => {
+        it("refuses results that have runs in either condition, or from before the conditions had directories of their own, rather than empty their server's log or mix the runs of two evaluations", async () => {
             mkdirSync(join(args.out, 'without-skills'), { recursive: true });
             writeFileSync(join(args.out, 'without-skills', 'plan.json'), '[]\n');
             writeFileSync(join(args.out, 'server.jsonl'), '{"at":"then"}\n');
@@ -311,6 +311,13 @@ describe('the run command', { timeout: 30_000 }, () => {
             writeFileSync(join(args.out, 'plan.json'), '[]\n');
             await expect(runCases(args, dependencies())).rejects.toThrow(`${ args.out } has runs already: give another --out, or none, for a new one in target/`);
             expect(prepared).toEqual([]);
+
+            // in either condition, whichever it's asked to run, and with a plan of its own it doesn't empty
+            rmSync(join(args.out, 'plan.json'));
+            mkdirSync(join(args.out, 'with-skills'), { recursive: true });
+            writeFileSync(join(args.out, 'with-skills', 'plan.json'), '[]\n');
+            await expect(runCases(bothConditions(), dependencies())).rejects.toThrow(`${ args.out } has runs already, in with-skills: give another --out, or none, for a new one in target/`);
+            expect(readFileSync(join(args.out, 'with-skills', 'plan.json'), 'utf8')).toBe('[]\n');
         });
 
         it("saves each condition's summary, and their comparison, when it stops, and one condition's summary when the other's can't be", async () => {
@@ -351,14 +358,6 @@ describe('the run command', { timeout: 30_000 }, () => {
             expect(logged.filter(message => message.includes('scored without skill files'))).toEqual([
                 "1 of 1 run with skills was scored without skill files its case needs, which the packages don't ship: greet-a-visitor (@example/greetings/writing-greetings/SKILL.md): aaaa0001",
             ]);
-        });
-
-        it('refuses results that have runs in either condition already', async () => {
-            mkdirSync(join(args.out, 'without-skills'), { recursive: true });
-            writeFileSync(join(args.out, 'without-skills', 'plan.json'), '[]\n');
-
-            await expect(runCases(bothConditions(), dependencies())).rejects.toThrow(`${ args.out } has runs already, in without-skills: give another --out, or none, for a new one in target/`);
-            expect(prepared).toEqual([]);
         });
     });
 
@@ -640,20 +639,6 @@ describe('the run command', { timeout: 30_000 }, () => {
         });
 
         await expect(runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ withServer: failing }))).rejects.toThrow('the local API server stopped');
-
-        expect(JSON.parse(readFileSync(join(args.out, 'with-skills', 'summary.json'), 'utf8')).runs).toBe(1);
-    });
-
-    it('saves the summary of the runs it scored when it stops, too', async () => {
-        const otherModel: StartAgent = async (command, agentArgs, options) => {
-            const finished = await agent(command, agentArgs, options);
-            if (options.cwd.endsWith('aaaa0002')) {
-                writeFileSync(options.stdout, testedStream.replace('claude-sonnet-5.5', 'claude-haiku-4.5'));
-            }
-            return finished;
-        };
-
-        await expect(runCases({ ...args, agents: [ 'kiro' ] }, dependencies({ startAgent: otherModel }))).rejects.toThrow(StopsTheEvaluation);
 
         expect(JSON.parse(readFileSync(join(args.out, 'with-skills', 'summary.json'), 'utf8')).runs).toBe(1);
     });
@@ -967,15 +952,6 @@ describe('the run command', { timeout: 30_000 }, () => {
         };
 
         await expect(runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ startAgent: failing }))).rejects.toThrow("1 of 1 run couldn't be run: aaaa0001 (fatal: adding files failed)");
-    });
-
-    it('refuses results that already have a plan, rather than mix the runs of two evaluations', async () => {
-        mkdirSync(join(args.out, 'with-skills'), { recursive: true });
-        writeFileSync(join(args.out, 'with-skills', 'plan.json'), '[]\n');
-
-        await expect(runCases(args, dependencies())).rejects.toThrow(`${ args.out } has runs already, in with-skills: give another --out, or none, for a new one in target/`);
-        expect(prepared).toEqual([]);
-        expect(readFileSync(join(args.out, 'with-skills', 'plan.json'), 'utf8')).toBe('[]\n');
     });
 
     it("refuses specs that aren't valid, with every problem, before it prepares anything", async () => {

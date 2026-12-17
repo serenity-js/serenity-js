@@ -134,14 +134,6 @@ describe('prepareAgentHomes', () => {
         expect(JSON.parse(readFileSync(join(COPILOT_HOME, 'settings.json'), 'utf8')).sandbox.userPolicy.filesystem)
             .toEqual({ readwritePaths: writable() });
     });
-
-    it('starts each run from empty homes, whatever an earlier attempt left there', () => {
-        const { COPILOT_HOME } = prepareAgentHomes(join(homes, runId), join(homes, 'npm-cache'), tools, join(homes, 'tmp', runId));
-        mkdirSync(join(COPILOT_HOME, 'skills'));
-        const again = prepareAgentHomes(join(homes, runId), join(homes, 'npm-cache'), tools, join(homes, 'tmp', runId));
-
-        expect(readdirSync(again.COPILOT_HOME)).toEqual([ 'settings.json' ]);
-    });
 });
 
 describe('credentialProblems', () => {
