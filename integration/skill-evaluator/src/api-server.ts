@@ -35,8 +35,6 @@ export interface ApiServer {
     requests(): ServerRequest[];
     /** What the server printed, such as the error it stopped with */
     output(): string;
-    /** The process id of the server, which a spec can stop it by */
-    pid: number | undefined;
     /** How the server exited, and what it last printed, if it did, though the harness hadn't stopped it; `undefined` while it runs */
     stopped(): string | undefined;
     stop(): Promise<void>;
@@ -122,7 +120,6 @@ export class ApiServers {
                 if (listening.test(stdout)) {
                     resolve({
                         port,
-                        pid: server.pid,
                         urls: urlsOf(port),
                         requests: () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line) as ServerRequest),
                         output: () => server.output(),

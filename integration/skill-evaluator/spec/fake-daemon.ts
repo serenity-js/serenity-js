@@ -5,7 +5,6 @@ import type { Daemon } from '../src/child-processes.ts';
 /** A daemon a spec controls: what it prints, and when it exits */
 export class FakeDaemon implements Daemon {
 
-    readonly pid = 4242;
     /** How many times the logic under test stopped it */
     stopCalls = 0;
     readonly exited: Promise<number | null>;

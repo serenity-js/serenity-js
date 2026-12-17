@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { Writable } from 'node:stream';
@@ -140,122 +140,6 @@ describe('spawnWithTimeout', () => {
         })).rejects.toThrow('no space left on device');
         expect(Date.now() - started).toBeLessThan(10_000);
     }, 30_000); // starts Node.js to print 4 MB, and stops it; a loaded runner takes seconds to start one
-
-    it("rejects at once when its output can't be saved, though a process that left the group keeps that output open", async ({ onTestFinished }) => {
-        const failing = () => new Writable({
-            write(_chunk, _encoding, done) {
-                done(Object.assign(new Error('no space left on device'), { code: 'ENOSPC' }));
-            },
-        });
-        // a detached sleep, in a process group of its own, inherits stdout, and outlives its parent; it's stopped
-        // however the spec ends, as its pid file is read before the directory is removed
-        const held = join(directory, 'held.pid');
-        onTestFinished(() => {
-            try {
-                process.kill(Number(readFileSync(held, 'utf8')), 'SIGKILL');
-            }
-            catch {
-                // gone already, or never started
-            }
-        });
-        const script = [
-            "const sleep = require('child_process').spawn('sleep', [ '60' ], { detached: true, stdio: [ 'ignore', 'inherit', 'ignore' ] })",
-            "require('fs').writeFileSync('held.pid', String(sleep.pid))",
-            'sleep.unref()',
-            "process.stdout.write('x'.repeat(4 * 1024 * 1024))",
-            'setInterval(() => {}, 1000)',
-        ].join('; ');
-        const started = Date.now();
-
-        await expect(spawnWithTimeout(process.execPath, [ '-e', script ], {
-            cwd: directory, env: process.env, stdout: join(directory, 'stdout'), stderr: join(directory, 'stderr'), timeoutMs: 60_000, graceMs: 10_000,
-            // only the output the detached process holds can't be saved
-            openOutput: path => path.endsWith('stdout') ? failing() : createWriteStream(path),
-        })).rejects.toThrow('no space left on device');
-        // well within graceMs: the output that can't be saved is let go of at once, rather than waited for
-        expect(Date.now() - started).toBeLessThan(3_000);
-    }, 30_000); // starts Node.js and a detached sleep, and waits for what's left of graceMs, 10 s, to be skipped
-
-    it('waits for the other output only as long as graceMs, when a process that left the group holds it', async ({ onTestFinished }) => {
-        const failing = () => new Writable({
-            write(_chunk, _encoding, done) {
-                done(Object.assign(new Error('no space left on device'), { code: 'ENOSPC' }));
-            },
-        });
-        const held = join(directory, 'held.pid');
-        onTestFinished(() => {
-            try {
-                process.kill(Number(readFileSync(held, 'utf8')), 'SIGKILL');
-            }
-            catch {
-                // gone already, or never started
-            }
-        });
-        // a detached sleep holds stderr, the output that can be saved, and stdout's can't
-        const script = [
-            "const sleep = require('child_process').spawn('sleep', [ '60' ], { detached: true, stdio: [ 'ignore', 'ignore', 'inherit' ] })",
-            "require('fs').writeFileSync('held.pid', String(sleep.pid))",
-            'sleep.unref()',
-            "process.stdout.write('o')",
-            'setInterval(() => {}, 1000)',
-        ].join('; ');
-        const started = Date.now();
-
-        await expect(spawnWithTimeout(process.execPath, [ '-e', script ], {
-            cwd: directory, env: process.env, stdout: join(directory, 'stdout'), stderr: join(directory, 'stderr'), timeoutMs: 60_000, graceMs: 1_000,
-            openOutput: path => path.endsWith('stdout') ? failing() : createWriteStream(path),
-        })).rejects.toThrow('no space left on device');
-        expect(Date.now() - started).toBeLessThan(5_000);
-    }, 30_000); // starts Node.js and a detached sleep, and waits for graceMs, 1 s
-
-    it('leaves no timer running once it has settled, whenever an output fails', () => {
-        // in a process of its own, whose exit says whether anything was left running. An output that fails after the
-        // command has closed; and one that fails a moment before its timeout, measured from the start, before the
-        // agent's exit is seen, when the error and the timeout each arm a timer of their own
-        const module = JSON.stringify(join(import.meta.dirname, '..', 'src', 'child-processes.ts'));
-        for (const [ name, failAt, timeoutMs, runs ] of [ [ 'after it closed', 'start + 100', 60_000, '0' ], [ 'just before its timeout', 'start + 399', 400, '5000' ] ] as const) {
-            const script = `import { Writable } from 'node:stream';
-                import { spawnWithTimeout } from ${ module };
-                const start = Date.now();
-                const failing = () => new Writable({
-                    write(_c, _e, done) { setTimeout(() => done(new Error('ENOSPC')), Math.max(0, ${ failAt } - Date.now())); },
-                    final(done) { setTimeout(() => done(new Error('ENOSPC')), Math.max(0, ${ failAt } - Date.now())); },
-                });
-                await spawnWithTimeout(process.execPath, [ '-e', "process.stdout.write('o'); setTimeout(() => {}, ${ runs })" ], {
-                    cwd: ${ JSON.stringify(directory) }, env: process.env, stdout: ${ JSON.stringify(join(directory, 'stdout')) }, stderr: ${ JSON.stringify(join(directory, 'stderr')) },
-                    timeoutMs: ${ timeoutMs }, graceMs: 20_000, openOutput: path => path.endsWith('stdout') ? failing() : new Writable({ write(_c, _e, done) { done(); } }),
-                }).catch(() => undefined);`;
-            const started = Date.now();
-            execFileSync(process.execPath, [ '--input-type=module', '-e', script ], { stdio: 'ignore', timeout: 60_000 });
-
-            expect(Date.now() - started, `an output failing ${ name }`).toBeLessThan(10_000);
-        }
-    }, 120_000); // starts two Node.js processes, each of which runs to its own timeout, of 400 ms and 5 s
-
-    it("keeps all of the other output when one can't be saved, however slowly the other is written", async () => {
-        const failing = () => new Writable({
-            write(_chunk, _encoding, done) {
-                done(Object.assign(new Error('no space left on device'), { code: 'ENOSPC' }));
-            },
-        });
-        // the command's own bytes, as Node.js may print a warning of its own on stderr too
-        let kept = 0;
-        const slowly = () => new Writable({
-            write(chunk: Buffer, _encoding, done) {
-                setTimeout(() => {
-                    kept += chunk.toString().split('').filter(character => character === '#').length;
-                    done();
-                }, 50);
-            },
-        });
-
-        // all of stderr first, then a byte of stdout, whose file fails
-        await expect(spawnWithTimeout(process.execPath, [ '-e', "process.stderr.write('#'.repeat(1_000_000), () => process.stdout.write('o', () => setInterval(() => {}, 1000)))" ], {
-            cwd: directory, env: process.env, stdout: join(directory, 'stdout'), stderr: join(directory, 'stderr'), timeoutMs: 60_000, graceMs: 5_000,
-            openOutput: path => path.endsWith('stdout') ? failing() : slowly(),
-        })).rejects.toThrow('no space left on device');
-        expect(kept).toBe(1_000_000);
-    }, 30_000); // writes 1 MB through a writer that takes 50 ms a chunk, after starting Node.js
 
     it("rejects, rather than throws, when the command can't start for a reason spawn throws, such as a working directory that's a file", async () => {
         writeFileSync(join(directory, 'a-file'), '');

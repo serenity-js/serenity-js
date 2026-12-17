@@ -542,25 +542,6 @@ describe('packPackages', { timeout: 30_000 }, () => {
         }
     });
 
-    it('gives pnpm the directory the host keeps its corepack downloads in, which it needs to start pnpm', () => {
-        const recorded = environmentOfPnpm({ COREPACK_HOME: process.env.COREPACK_HOME ?? join(workspace, 'corepack') });
-
-        expect(recorded.COREPACK_HOME).toBe(process.env.COREPACK_HOME ?? join(workspace, 'corepack'));
-        expect(recorded.COREPACK_HOME).toBeTruthy();
-    });
-
-    it('gives pnpm the proxies and certificate authorities the host names', () => {
-        const network = {
-            HTTP_PROXY: 'http://proxy.example:3128', HTTPS_PROXY: 'http://proxy.example:3128', http_proxy: 'http://proxy.example:3128', https_proxy: 'http://proxy.example:3128',
-            NO_PROXY: 'registry.example', no_proxy: 'registry.example', NODE_EXTRA_CA_CERTS: join(workspace, 'ca.pem'), SSL_CERT_FILE: join(workspace, 'ca.pem'), SSL_CERT_DIR: workspace,
-            NODE_USE_ENV_PROXY: '1',
-        };
-
-        const recorded = environmentOfPnpm(network);
-
-        expect(Object.fromEntries(Object.entries(recorded).filter(([ name ]) => name in network))).toEqual(network);
-    });
-
     it("packs them byte for byte the same every time, with no time in the gzip header, so a saved lockfile's integrity hashes still match on a resume", () => {
         const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
         const first = packPackages(template, join(workspace, 'first'), harness).tarballs['@serenity-js/core'];

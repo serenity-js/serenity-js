@@ -68,7 +68,6 @@ describe('the process of the local API server', () => {
         expect(started[0].args.slice(-4)).toEqual([ '--port', '4170', '--log', log ]);
         expect(started[0].args[0]).toMatch(/server[/\\]server\.ts$/);
         expect(server.urls.mathjs).toBe('http://127.0.0.1:4170/v4/');
-        expect(server.pid).toBe(4242);
     });
 
     it('waits for the line that names its own port, not one that only starts with it, and for the whole line', async () => {

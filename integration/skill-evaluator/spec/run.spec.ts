@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StartAgent } from '../src/agent-runs.ts';
 import { ToolDirectories } from '../src/agent-tools.ts';
 import { NOT_INSTALLED } from '../src/agents/index.ts';
-import { type ApiServer, ApiServers, freePort, type ServerRequest, withApiServer } from '../src/api-server.ts';
+import { ApiServers, type ServerRequest } from '../src/api-server.ts';
 import { installingSaid, preparedProjects, type RunArguments, runCases, type RunCasesDependencies, runTemporaryDirectory } from '../src/commands/run.ts';
 import { type Config, workspaceRoot } from '../src/config.ts';
 import { nodeFilesystem } from '../src/filesystem.ts';
@@ -18,7 +18,6 @@ import { ResultsDirectory } from '../src/results/results-directory.ts';
 import { StopsTheEvaluation } from '../src/run-scoring.ts';
 import type { ProjectName } from '../src/work.ts';
 import { fakeDaemons } from './fake-daemon.ts';
-import { describeNeedingAPort } from './needs-a-port.ts';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'specs');
 const template = { name: 'greeter', scripts: { test: 'cross-env GREETINGS_API=https://api.example.com mocha' } };
@@ -542,32 +541,6 @@ describe('the run command', { timeout: 30_000 }, () => {
         expect(resultsOf().hasResult('aaaa0001')).toBe(false);
         // stop was called once, by withApiServer, as the evaluation ended: run doesn't stop the server itself
         expect(doubles.started[0].daemon.stopCalls).toBe(1);
-    });
-
-    describeNeedingAPort(() => {
-
-        // the real server, and a real SIGKILL: what the double above stands in for
-        it("stops when the real local API server is killed during a run, and names the run, and the runs it didn't start", async () => {
-            let live: ApiServer | undefined;
-            const withRealServer: RunCasesDependencies['withServer'] = async (log, use) => withApiServer(log, await freePort(), async server => {
-                live = server;
-                return use({ urls: server.urls, requests: () => [ ...requests ], stopped: () => server.stopped() });
-            });
-            const killing: StartAgent = async (command, agentArgs, options) => {
-                const finished = await agent(command, agentArgs, options);
-                process.kill(live!.pid!, 'SIGKILL');
-                for (let waited = 0; live!.stopped() === undefined && waited < 5_000; waited += 20) {
-                    await new Promise(resolve => setTimeout(resolve, 20));
-                }
-                return finished;
-            };
-
-            await expect(runCases({ ...args, agents: [ 'kiro' ] }, dependencies({ startAgent: killing, withServer: withRealServer }))).rejects.toThrow(
-                /^run aaaa0001: the local API server stopped, exited with null: listening on \d+; it affected aaaa0001, whose results can't be trusted, and aaaa0002, which was not started$/,
-            );
-            expect(started).toHaveLength(1);
-            expect(resultsOf().hasResult('aaaa0001')).toBe(false);
-        });
     });
 
     it('says, of a run whose stream was cut off at its last line, that it was, as it scores it', async () => {

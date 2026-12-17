@@ -103,8 +103,7 @@ export interface Finished {
 }
 
 // how long the command gets to stop after SIGTERM, before its process group is killed, and how long its output then
-// gets to close, before the harness stops waiting for it; and how long the other output gets to close, when one can't
-// be saved
+// gets to close, before the harness stops waiting for it
 const GRACE_MS = 10_000;
 
 /**
@@ -144,13 +143,11 @@ export async function spawnWithTimeout(
         outputs.forEach(output => output.end());
     };
     // an output that can't be written loses what the command prints to it, so the command is stopped, rather than left
-    // to fill its pipe and wait there until its timeout. That output's pipe is let go of; the other's still drains into
-    // its file, for as long as `graceMs`, which is as long as a process that left the group may hold it open
+    // to fill its pipe and wait there until its timeout
     outputs.forEach((output, index) => output.on('error', () => {
         sources[index].destroy();
         if (! closedYet) {
             signalGroup('SIGKILL');
-            abandon ??= setTimeout(stopWaiting, graceMs);
         }
     }));
     const timeout = setTimeout(() => {
@@ -203,8 +200,6 @@ export async function spawnWithTimeout(
 
 /** A command that runs until it's stopped, such as the local API server. */
 export interface Daemon {
-    /** Its process id, `undefined` if it didn't start */
-    readonly pid: number | undefined;
     /** Everything it has printed so far, stdout and stderr together, in the order it arrived */
     output(): string;
     /** Calls `listener` with each chunk it prints from now on, and which of its outputs printed it */
@@ -228,7 +223,6 @@ export function startDaemon(command: string, args: string[], env: NodeJS.Process
         });
     }
     return {
-        pid: child.pid,
         output: () => output,
         onOutput: listener => listeners.push(listener),
         exited,

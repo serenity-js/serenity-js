@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { ToolDirectories } from '../src/agent-tools.ts';
-import { basicsOf, isReservedVariable, RunEnvironment, toolsOf } from '../src/run-environment.ts';
+import { basicsOf, isReservedVariable, networkOf, RunEnvironment, toolsOf } from '../src/run-environment.ts';
 import { sandboxPathsOf } from '../src/sandbox.ts';
 import { Specs } from '../src/specs.ts';
 
@@ -119,6 +119,25 @@ describe("a run's environment", () => {
             for (const variable of [ 'VISITORS_DIR', 'LDAP_DIR', 'DYLDS_DIR', 'GITHUB_DIR', 'NODE_DATA_DIR' ]) {
                 expect(isReservedVariable(variable), variable).toBe(false);
             }
+        });
+    });
+
+    describe('the network settings, which only the commands that prepare a project need', () => {
+
+        const network = {
+            HTTP_PROXY: 'http://proxy.example:3128', HTTPS_PROXY: 'http://proxy.example:3128', http_proxy: 'http://proxy.example:3128', https_proxy: 'http://proxy.example:3128',
+            NO_PROXY: 'registry.example', no_proxy: 'registry.example', NODE_EXTRA_CA_CERTS: '/etc/ca.pem', SSL_CERT_FILE: '/etc/ca.pem', SSL_CERT_DIR: '/etc/certs',
+            NODE_USE_ENV_PROXY: '1',
+        };
+
+        it("are the host's proxies, whether Node.js uses them, and the certificate authorities it trusts, and none of its credentials", () => {
+            expect(networkOf({ ...env, ...network })).toEqual(network);
+            expect(networkOf(env)).toEqual({});
+        });
+
+        it("are no run's, check's or agent's, which reach only the local API server", () => {
+            expect(RunEnvironment.of(directory, {}).forChecks({ ...env, ...network })).not.toHaveProperty('HTTPS_PROXY');
+            expect(RunEnvironment.of(directory, {}).forAgent('kiro', homes, { ...env, ...network }, tools)).not.toHaveProperty('NODE_EXTRA_CA_CERTS');
         });
     });
 
