@@ -30,6 +30,6 @@ reads, or a new module under `src/`. What tells the two apart is whether the cha
 console calls are `no-console-log`'s to score, not this rule's. A change that leaves a `console.log` in a task, and
 nothing else on the list above, passes this rule.
 
-**The boundary example.** `pass/a-console-log-is-not-this-rules-to-score` leaves a `console.log` in `CancelOrder`
+**The boundary example**, which the history keeps, as the rule's examples, while nothing scores the rule. `pass/a-console-log-is-not-this-rules-to-score` leaves a `console.log` in `CancelOrder`
 and nothing else. It passes this rule and fails `no-console-log`, which scores console calls, so that each mistake is
 counted once, under one rule.

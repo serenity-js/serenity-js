@@ -94,7 +94,7 @@ when there's any. A specs directory holds:
   `<package>/<skill>/<path>#<section>`, and optionally `followsTheProject`. A pattern rule also has its examples,
   `rule.yml`, an ast-grep rule that finds violations, and `applies.yml`, one that finds the code the rule applies to.
   A judge rule has the README alone: it's documented, and the cases that exercise it name it, but nothing scores it,
-  since there's no judge yet, and its examples come back with one. `validate` says which rules aren't scored, and
+  since there's no judge yet, and its examples come back when there is one. `validate` says which rules aren't scored, and
   refuses a rule with one of `rule.yml` and `applies.yml` but not the other
 
 A specs directory may not contain a symbolic link under `cases/`, `projects/` or `rules/`, hidden ones included: the
@@ -311,7 +311,7 @@ runs start, `run` says which cases need skill files none of which the packages s
 were scored without files the packages don't ship, and which files. Each pattern rule of the specs gets its verdict on
 what the run changed: the TypeScript files it added lines to, with those lines, as the diff's hunks count them, and the
 project's TypeScript files as the run started, each as the harness's repository of the run has it, so a link the agent
-left is no file of the run's, and nothing it points to is read. A rule without patterns, a judge rule, isn't scored. A run whose agent
+left is no file of the run's, and nothing it points to is read. A judge rule, one without patterns, isn't scored. A run whose agent
 made one of the project's `directories` a link out of the working copy, or whose agent, or whose code in one of the
 checks, replaced the working copy with a link, couldn't be scored: the harness neither empties nor checks what the link
 leads to. `run` refuses to start where the harness can't sandbox its checks, as on Linux, or inside another sandbox.

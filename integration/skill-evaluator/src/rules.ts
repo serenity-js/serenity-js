@@ -339,8 +339,8 @@ export class Rule {
 
         const examples = EXAMPLE_VERDICTS.flatMap(({ directory: kind, verdict }) => entriesIn(join(directory, kind))
             .flatMap(entry => Rule.example(join(directory, kind, entry), `${ shown }/${ kind }/${ entry }`, verdict, problems) ?? []));
-        // an example that isn't one is reported already, so it counts as one here; a rule without a rule.yml is only
-        // documented, since nothing scores it yet, and needs none: they're what its patterns are checked against
+        // an example that isn't one is reported already, so it counts as one here; examples are what a pattern rule's
+        // patterns are checked against, so only a pattern rule needs them: one without a rule.yml is documented, not scored
         if (hasRule) {
             problems.push(...EXAMPLE_VERDICTS.filter(({ verdict }) => verdict !== Verdict.notApplicable)
                 .filter(({ directory: kind }) => entriesIn(join(directory, kind)).length === 0)

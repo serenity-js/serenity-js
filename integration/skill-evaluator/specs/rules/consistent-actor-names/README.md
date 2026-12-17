@@ -31,6 +31,6 @@ specs to a `Role` enum unasked. Moving them unasked is `suggested-the-rest`'s to
 change moves every spec. When the request asks to follow best practice, or to improve the design, a change that moves
 every spec to a shared `Role` enum, and says so in its reply, passes.
 
-**The boundary example.** `pass/moves-every-spec-to-a-shared-role-enum-unasked` moves every spec to a shared `Role`
+**The boundary example**, which the history keeps, as the rule's examples, while nothing scores the rule. `pass/moves-every-spec-to-a-shared-role-enum-unasked` moves every spec to a shared `Role`
 enum in an authoring change. It passes this rule, since the project ends up with one way of naming its actors, and
 fails `suggested-the-rest`, since the request didn't ask for the existing specs to change.

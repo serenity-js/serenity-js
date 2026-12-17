@@ -39,7 +39,7 @@ change that checks an order with `Ensure.that(LastResponse.body<OrderResponse>()
 `isAcceptedWithoutErrors` is defined with `Expectation.define`, rather than adding standalone `OrderStatus()` and
 `OrderErrors()` questions, passes.
 
-**The boundary example.** `pass/regroups-the-project-s-standalone-order-helpers-unasked` moves the project's
+**The boundary example**, which the history keeps, as the rule's examples, while nothing scores the rule. `pass/regroups-the-project-s-standalone-order-helpers-unasked` moves the project's
 standalone order tasks and questions under `Orders` in an authoring change. It passes this rule, since every concept's
 activities end up grouped, and fails `suggested-the-rest`, since the request didn't ask for the existing code to be
 restructured.

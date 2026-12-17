@@ -24,6 +24,6 @@ Only the code the change added counts:
 a `Log.the` or a `StreamReporter` left in the project when the change is done is debugging code it doesn't need is
 `no-debugging-left`'s to score, not this rule's.
 
-**The boundary example.** `pass/logs-the-answer-with-log-the` debugs with `Log.the(OrderStatus('1234'))` instead of
+**The boundary example**, which the history keeps, as the rule's examples, while nothing scores the rule. `pass/logs-the-answer-with-log-the` debugs with `Log.the(OrderStatus('1234'))` instead of
 a console call, and leaves it in the scenario. It passes this rule, which asks for `Log.the` in place of console calls,
 and fails `no-debugging-left`, since the `Log.the` is debugging code the finished change doesn't need.
