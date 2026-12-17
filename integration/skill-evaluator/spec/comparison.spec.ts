@@ -54,7 +54,7 @@ describe('the comparison of the conditions, with skills and without', () => {
     });
 
     it("counts a run whose agent changed nothing as not correct, in both conditions' rates, as the summary does", () => {
-        const comparison = Comparison.of(runs('kiro', { correct: 6, noChanges: 2, of: 8 }), runs('kiro', { correct: 4, noChanges: 4, of: 8, skills: false }));
+        const comparison = compare(runs('kiro', { correct: 6, noChanges: 2, of: 8 }), runs('kiro', { correct: 4, noChanges: 4, of: 8, skills: false }));
 
         expect(comparison.byAgent.get('kiro')!.correct).toEqual({ withSkills: { count: 6, of: 8 }, withoutSkills: { count: 4, of: 8 }, points: 25 });
     });
