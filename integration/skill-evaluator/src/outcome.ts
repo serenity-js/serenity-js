@@ -35,19 +35,38 @@ export function probesFor(apis: Api[], urls: { mathjs: string, frankfurter: stri
 /** The header the harness's probes send, so the server's log tells them from the agent's and npm test's requests. */
 export const PROBE_HEADER = 'x-skill-evaluator-probe';
 
-/** The URLs that get no response within the timeout. Any response, even an error status, means the host is reachable. */
-export async function unreachable(urls: string[], timeoutMs = 10_000): Promise<string[]> {
-    const reached = await Promise.all(urls.map(url => new Promise<boolean>(resolve => {
-        // an agent of its own, so a proxy the environment names doesn't stand between the harness and the local server
-        const request = (url.startsWith('https:') ? httpsGet : httpGet)(url, { agent: url.startsWith('https:') ? new HttpsAgent() : new HttpAgent(), timeout: timeoutMs, headers: { [PROBE_HEADER]: '1' } }, response => {
-            response.resume();
-            resolve(true);
-        });
-        request.on('timeout', () => request.destroy());
-        request.on('error', () => resolve(false));
-    })));
-    return urls.filter((_, index) => ! reached[index]);
+/** The HTTP client the probe requests with: `http.get`, and `https.get` for an https URL, with an agent of its own, as `httpGet` has them */
+export type HttpGet = (
+    url: string,
+    options: { timeout?: number, headers?: Record<string, string> },
+    onResponse: (response: { resume(): unknown }) => void,
+) => { on(event: 'timeout' | 'error', listener: () => void): unknown, destroy(): unknown };
+
+// an agent of its own, so a proxy the environment names doesn't stand between the harness and the local server
+const httpGetOfItsOwn: HttpGet = (url, options, onResponse) => url.startsWith('https:')
+    ? httpsGet(url, { ...options, agent: new HttpsAgent() }, onResponse)
+    : httpGet(url, { ...options, agent: new HttpAgent() }, onResponse);
+
+/**
+ * A probe that requests with `get`: the URLs that get no response within the timeout. Any response, even an error status,
+ * means the host is reachable.
+ */
+export function probeWith({ get }: { get: HttpGet }): (urls: string[], timeoutMs?: number) => Promise<string[]> {
+    return async (urls, timeoutMs = 10_000) => {
+        const reached = await Promise.all(urls.map(url => new Promise<boolean>(resolve => {
+            const request = get(url, { timeout: timeoutMs, headers: { [PROBE_HEADER]: '1' } }, response => {
+                response.resume();
+                resolve(true);
+            });
+            request.on('timeout', () => request.destroy());
+            request.on('error', () => resolve(false));
+        })));
+        return urls.filter((_, index) => ! reached[index]);
+    };
 }
+
+/** The URLs that get no response within the timeout. Any response, even an error status, means the host is reachable. */
+export const unreachable = probeWith({ get: httpGetOfItsOwn });
 
 /**
  * Why the agent didn't do the run's work, or `undefined` when it did, as its stream says: it exited with an error, or

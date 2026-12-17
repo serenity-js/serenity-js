@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 
-import { startDaemon } from './child-processes.ts';
+import { type Daemon, startDaemon } from './child-processes.ts';
 import { evalRoot } from './config.ts';
 
 export interface ApiServerUrls {
@@ -79,49 +79,80 @@ export function apiServerEnvironment(host: NodeJS.ProcessEnv): Record<string, st
     return Object.fromEntries([ 'PATH', 'HOME' ].filter(name => host[name] !== undefined).map(name => [ name, host[name] as string ]));
 }
 
-/** Starts the local API server on `port`, logging its requests to `log`, which it empties first, and resolves once it listens. */
-export function startApiServer({ port, log }: { port: number, log: string }): Promise<ApiServer> {
-    mkdirSync(dirname(log), { recursive: true });
-    writeFileSync(log, '');
-    let stopping = false;
-    let exit: string | undefined;
-    const server = startDaemon(process.execPath, [ join(evalRoot, 'server', 'server.ts'), '--port', String(port), '--log', log ], apiServerEnvironment(process.env));
-    server.exited.then(code => {
-        const last = server.output().trim().split('\n').at(-1);
-        exit = stopping ? undefined : `exited with ${ code }${ last ? `: ${ last }` : '' }`;
-    });
-    return new Promise((resolve, reject) => {
-        server.exited.then(code => reject(server.output().includes('EADDRINUSE')
-            ? portInUse(port)
-            : new Error(`the local API server didn't start on port ${ port }: it exited with ${ code }${ server.output() ? `: ${ server.output().trim() }` : '' }`)));
-        server.onOutput((chunk, stream) => {
-            if (stream === 'stdout' && chunk.includes(`listening on ${ port }`)) {
-                resolve({
-                    port,
-                    pid: server.pid,
-                    urls: urlsOf(port),
-                    requests: () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line) as ServerRequest),
-                    output: () => server.output(),
-                    stopped: () => exit,
-                    stop: () => {
-                        stopping = true;
-                        return server.stop();
-                    },
-                });
-            }
-        });
-    });
+/** What starts and stops the local API server, which a spec can stand in for */
+export interface ApiServersDependencies {
+    /** Starts a command that runs until it's stopped, as startDaemon in child-processes.ts does */
+    startDaemon: (command: string, args: string[], env: NodeJS.ProcessEnv) => Daemon;
+    /** The environment the server's own is taken from */
+    host: NodeJS.ProcessEnv;
 }
 
-/** Runs `use` with a local API server on `port`, logging to `log`, and stops the server once `use` settles. */
-export async function withApiServer<T>(log: string, port: number, use: (server: ApiServer) => Promise<T>): Promise<T> {
-    const server = await startApiServer({ port, log });
-    try {
-        return await use(server);
+/** Starts the local API server, waits until it listens, notices it exit, and stops it, with the daemon it starts given. */
+export class ApiServers {
+
+    private readonly dependencies: ApiServersDependencies;
+
+    constructor(dependencies: ApiServersDependencies) {
+        this.dependencies = dependencies;
     }
-    finally {
-        await server.stop();
+
+    /** Starts the local API server on `port`, logging its requests to `log`, which it empties first, and resolves once it listens. */
+    start({ port, log }: { port: number, log: string }): Promise<ApiServer> {
+        mkdirSync(dirname(log), { recursive: true });
+        writeFileSync(log, '');
+        let stopping = false;
+        let exit: string | undefined;
+        const server = this.dependencies.startDaemon(process.execPath, [ join(evalRoot, 'server', 'server.ts'), '--port', String(port), '--log', log ], apiServerEnvironment(this.dependencies.host));
+        server.exited.then(code => {
+            const last = server.output().trim().split('\n').at(-1);
+            exit = stopping ? undefined : `exited with ${ code }${ last ? `: ${ last }` : '' }`;
+        });
+        return new Promise((resolve, reject) => {
+            server.exited.then(code => reject(server.output().includes('EADDRINUSE')
+                ? portInUse(port)
+                : new Error(`the local API server didn't start on port ${ port }: it exited with ${ code }${ server.output() ? `: ${ server.output().trim() }` : '' }`)));
+            server.onOutput((chunk, stream) => {
+                if (stream === 'stdout' && chunk.includes(`listening on ${ port }`)) {
+                    resolve({
+                        port,
+                        pid: server.pid,
+                        urls: urlsOf(port),
+                        requests: () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line) as ServerRequest),
+                        output: () => server.output(),
+                        stopped: () => exit,
+                        stop: () => {
+                            stopping = true;
+                            return server.stop();
+                        },
+                    });
+                }
+            });
+        });
     }
+
+    /** Runs `use` with a local API server on `port`, logging to `log`, and stops the server once `use` settles. */
+    async with<T>(log: string, port: number, use: (server: ApiServer) => Promise<T>): Promise<T> {
+        const server = await this.start({ port, log });
+        try {
+            return await use(server);
+        }
+        finally {
+            await server.stop();
+        }
+    }
+}
+
+// the real server: a process of its own, with the host's PATH and HOME
+const servers = new ApiServers({ startDaemon, host: process.env });
+
+/** Starts the real local API server on `port`, logging its requests to `log`, which it empties first, and resolves once it listens. */
+export function startApiServer(options: { port: number, log: string }): Promise<ApiServer> {
+    return servers.start(options);
+}
+
+/** Runs `use` with the real local API server on `port`, logging to `log`, and stops the server once `use` settles. */
+export function withApiServer<T>(log: string, port: number, use: (server: ApiServer) => Promise<T>): Promise<T> {
+    return servers.with(log, port, use);
 }
 
 /**

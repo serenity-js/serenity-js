@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { type IncomingHttpHeaders, request as httpRequest } from 'node:http';
 import { Agent } from 'node:http';
 import { createServer, type Server } from 'node:net';
@@ -106,7 +106,8 @@ describeNeedingAPort(() => {
         });
         afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
-        it('keeps the server running while the run uses it, and stops it afterwards', async () => {
+        // the real server and the real process: what the doubles in api-server-process.spec.ts stand in for
+        it('keeps the real server running while the run uses it, and stops it afterwards, though the run fails', async () => {
             let url = '';
             const status = await withApiServer(join(directory, 'run', 'server.jsonl'), await freePort(), async server => {
                 url = `${ server.urls.mathjs }?expr=1`;
@@ -115,23 +116,12 @@ describeNeedingAPort(() => {
 
             expect(status).toBe(200);
             await expect(call(url)).rejects.toThrow(/ECONNREFUSED/);
-        });
 
-        it('stops the server when the run fails too', async () => {
-            let url = '';
-            await expect(withApiServer(join(directory, 'server.jsonl'), await freePort(), async server => {
+            await expect(withApiServer(join(directory, 'failing.jsonl'), await freePort(), async server => {
                 url = `${ server.urls.mathjs }?expr=1`;
                 throw new Error('the run failed');
             })).rejects.toThrow(/the run failed/);
-
             await expect(call(url)).rejects.toThrow(/ECONNREFUSED/);
-        });
-
-        it("starts with an empty log, so a resumed run doesn't count the requests of the attempt before it", async () => {
-            const log = join(directory, 'server.jsonl');
-            writeFileSync(log, '{"at":"2026-11-13T00:00:00.000Z","method":"GET","path":"/v4/?expr=1"}\n');
-
-            expect(await withApiServer(log, await freePort(), async server => server.requests())).toEqual([]);
         });
     });
 });

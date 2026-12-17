@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StartAgent } from '../src/agent-runs.ts';
 import { ToolDirectories } from '../src/agent-tools.ts';
 import { NOT_INSTALLED } from '../src/agents/index.ts';
-import { type ApiServer, freePort, type ServerRequest, withApiServer } from '../src/api-server.ts';
+import { type ApiServer, ApiServers, freePort, type ServerRequest, withApiServer } from '../src/api-server.ts';
 import { installingSaid, preparedProjects, type RunArguments, runCases, type RunCasesDependencies, runTemporaryDirectory } from '../src/commands/run.ts';
 import { type Config, workspaceRoot } from '../src/config.ts';
 import { nodeFilesystem } from '../src/filesystem.ts';
@@ -17,6 +17,7 @@ import { shippedSkillDirectories } from '../src/project.ts';
 import { ResultsDirectory } from '../src/results/results-directory.ts';
 import { StopsTheEvaluation } from '../src/run-scoring.ts';
 import type { ProjectName } from '../src/work.ts';
+import { fakeDaemons } from './fake-daemon.ts';
 import { describeNeedingAPort } from './needs-a-port.ts';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'specs');
@@ -522,8 +523,30 @@ describe('the run command', { timeout: 30_000 }, () => {
         expect(started).toHaveLength(1);
     });
 
+    it("stops when the local API server exits during a run, as the logic that starts it and watches it says, and names the run, and the runs it didn't start", async () => {
+        const doubles = fakeDaemons();
+        const apiServers = new ApiServers({ startDaemon: doubles.startDaemon, host: { PATH: '/usr/bin', HOME: '/home/user' } });
+        const withWatchedServer: RunCasesDependencies['withServer'] = (log, use) => apiServers.with(log, 4170, server =>
+            use({ urls: server.urls, requests: () => [ ...requests ], stopped: () => server.stopped() }));
+        const killing: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            doubles.started[0].daemon.exitsWith(null);
+            await new Promise(resolve => setImmediate(resolve));
+            return finished;
+        };
+
+        await expect(runCases({ ...args, agents: [ 'kiro' ] }, dependencies({ startAgent: killing, withServer: withWatchedServer }))).rejects.toThrow(
+            new StopsTheEvaluation("run aaaa0001: the local API server stopped, exited with null: listening on 4170; it affected aaaa0001, whose results can't be trusted, and aaaa0002, which was not started"),
+        );
+        expect(started).toHaveLength(1);
+        expect(resultsOf().hasResult('aaaa0001')).toBe(false);
+        // run stopped the server it had stopped already, as withApiServer does, without a second kill
+        expect(doubles.started[0].daemon.stopCalls).toBe(1);
+    });
+
     describeNeedingAPort(() => {
 
+        // the real server, and a real SIGKILL: what the double above stands in for
         it("stops when the real local API server is killed during a run, and names the run, and the runs it didn't start", async () => {
             let live: ApiServer | undefined;
             const withRealServer: RunCasesDependencies['withServer'] = async (log, use) => withApiServer(log, await freePort(), async server => {
