@@ -7,8 +7,9 @@ import type { ToolDirectories } from './agent-tools.ts';
 import { adapterOf, type Agent, type AgentHomes, AGENTS, homeVariables } from './agents/index.ts';
 import { SANDBOX_VARIABLES, type SandboxPaths, sandboxPathsOf } from './sandbox.ts';
 
-// what a command line needs to work, and nothing that would identify or authorise anything
-const ENVIRONMENT_BASICS = [ 'PATH', 'HOME', 'USER', 'LANG', 'TERM', 'TMPDIR', 'SHELL' ];
+// what a command line needs to work, and nothing that would identify or authorise anything: COREPACK_HOME is where corepack
+// keeps the pnpm it downloaded, which starting pnpm needs
+const ENVIRONMENT_BASICS = [ 'PATH', 'HOME', 'USER', 'LANG', 'TERM', 'TMPDIR', 'SHELL', 'COREPACK_HOME' ];
 
 /** The local API server is reached directly, never through a proxy the environment, or a sandbox, may name. */
 const NO_PROXY = { NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' };
@@ -19,8 +20,9 @@ export function basicsOf(host: NodeJS.ProcessEnv): Record<string, string> {
         .filter((entry): entry is [ string, string ] => entry[1] !== undefined && (ENVIRONMENT_BASICS.includes(entry[0]) || entry[0].startsWith('LC_'))));
 }
 
-// how the host reaches the network: its proxies, and the certificate authorities it trusts, such as a company's
-const NETWORK_SETTINGS = [ 'HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'NO_PROXY', 'no_proxy', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE', 'SSL_CERT_DIR' ];
+// how the host reaches the network: its proxies, whether Node's own requests use them, and the certificate authorities it
+// trusts, such as a company's
+const NETWORK_SETTINGS = [ 'HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'NO_PROXY', 'no_proxy', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE', 'SSL_CERT_DIR', 'NODE_USE_ENV_PROXY' ];
 
 /**
  * How the host reaches the network, for the commands that prepare a project, which npm installs from the registry: its
