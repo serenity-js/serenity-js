@@ -46,6 +46,11 @@ function errorOf(error: unknown): string {
 export const LIMITS: EvaluatorLimits = { timeoutMs: 10_000, memoryMb: 256, maxExpressionLength: 1_000, maxExpressions: 50 };
 const MAX_BODY_BYTES = 100 * 1024;
 
+/** What the running server evaluates with: an Evaluator within LIMITS, whose child `dependencies` may start. */
+export function createEvaluator(dependencies?: ConstructorParameters<typeof Evaluator>[1]): Evaluator {
+    return new Evaluator(LIMITS, dependencies);
+}
+
 async function mathjsGet(url: URL, response: ServerResponse, evaluator: Evaluating): Promise<void> {
     const expression = url.searchParams.get('expr');
     if (expression === null) {
@@ -217,7 +222,7 @@ function argument(name: string): string {
 
 if (import.meta.main) {
     const port = Number(argument('--port'));
-    const evaluator = new Evaluator(LIMITS);
+    const evaluator = createEvaluator();
     const handle = createHandler({ port, log: argument('--log'), evaluator });
     const server = createServer((request, response) => void handle(request, response));
     // the harness stops the server with SIGTERM: stop the process that evaluates too, which would otherwise run on, unlimited

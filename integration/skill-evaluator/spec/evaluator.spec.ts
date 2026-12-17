@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { Evaluator } from '../server/evaluator.ts';
-import { LIMITS } from '../server/server.ts';
+import { createEvaluator, LIMITS } from '../server/server.ts';
 
 // an evaluation that never ends, on any machine, and needs next to no memory: a bignumber's factorial, a billion multiplications
 const endless = 'factorial(bignumber(1e9))';
@@ -110,7 +110,7 @@ describe('the math.js evaluator of the local API server', () => {
     describe('the limits of the production server', () => {
 
         /** An Evaluator whose child is a double that answers `1`, and says how it was started */
-        async function startedWith(limits: ConstructorParameters<typeof Evaluator>[0]): Promise<string[]> {
+        async function startedWith(make: (dependencies: ConstructorParameters<typeof Evaluator>[1]) => Evaluator): Promise<string[]> {
             const forked: string[][] = [];
             const fork = ((_module: unknown, _args: unknown, options: { execArgv: string[] }) => {
                 forked.push(options.execArgv);
@@ -126,19 +126,19 @@ describe('the math.js evaluator of the local API server', () => {
                 setImmediate(() => child.emit('message', { ready: true }));
                 return child;
             }) as unknown as typeof forkChild;
-            const evaluator = new Evaluator(limits, { fork });
+            const evaluator = make({ fork });
             await evaluator.evaluate('1', undefined);
             await evaluator.close();
             return forked[0];
         }
 
-        it("is a child started with V8's heap limit set to the memory the limits give it, which stops an expression that fills it", async () => {
-            expect(await startedWith({ timeoutMs: 1_000, memoryMb: 64, maxExpressionLength: 100, maxExpressions: 3 })).toEqual([ '--max-old-space-size=64' ]);
+        it("starts a child with V8's heap limit set to the memory the limits give it", async () => {
+            expect(await startedWith(dependencies => new Evaluator({ timeoutMs: 1_000, memoryMb: 64, maxExpressionLength: 100, maxExpressions: 3 }, dependencies))).toEqual([ '--max-old-space-size=64' ]);
         });
 
-        it('is 10 seconds, 256 MB, 1000 characters and 50 expressions, which no spec fills memory or waits to check, and the child gets 256 MB', async () => {
+        it('has the limits the server is documented with, which the server evaluates within, with a child limited to 256 MB', async () => {
             expect(LIMITS).toEqual({ timeoutMs: 10_000, memoryMb: 256, maxExpressionLength: 1_000, maxExpressions: 50 });
-            expect(await startedWith(LIMITS)).toEqual([ '--max-old-space-size=256' ]);
+            expect(await startedWith(createEvaluator)).toEqual([ '--max-old-space-size=256' ]);
         });
     });
 
