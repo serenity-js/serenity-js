@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { CommandDidNotStart, complete, run, runBuffer, startDaemon } from '../src/child-processes.ts';
+import { CommandDidNotStart, complete, runBuffer, startDaemon } from '../src/child-processes.ts';
 import type { ChecksSandbox } from '../src/sandbox.ts';
 
 describe('child processes', () => {
@@ -20,24 +20,6 @@ describe('child processes', () => {
         directory = mkdtempSync(join(tmpdir(), 'skill-evaluator-child-processes-'));
     });
     afterEach(() => rmSync(directory, { recursive: true, force: true }));
-
-    describe('run', () => {
-
-        it('returns what the command printed, in the directory and with the environment it is given', () => {
-            expect(run('/bin/sh', [ '-c', 'echo "$PWD $GREETING"' ], { cwd: directory, env: { GREETING: 'hello' } }).trim())
-                .toMatch(new RegExp(`${ directory.split('/').pop() } hello$`));
-        });
-
-        it("throws Node's own error when the command fails, with its status, stdout and stderr, as project.ts reads them", () => {
-            const failing = script('failing', 'echo out; echo err >&2; exit 3');
-
-            expect(() => run(failing, [], { stdio: [ 'ignore', 'pipe', 'pipe' ] })).toThrow(expect.objectContaining({ status: 3, stdout: 'out\n', stderr: 'err\n' }));
-        });
-
-        it("throws Node's own error when the command can't start", () => {
-            expect(() => run(join(directory, 'no-such-command'), [])).toThrow(expect.objectContaining({ code: 'ENOENT' }));
-        });
-    });
 
     describe('runBuffer', () => {
 

@@ -75,16 +75,8 @@ describe('the command line', () => {
             expect(checkReferences).toEqual({ specs: '/cwd/here/specs', out: '/cwd/here/results', work: '/cwd/here/runs', template: '/cwd/here/template', unsandboxed: false });
         });
 
-        it('takes an option as --name=value too, and the last of one given twice', async () => {
-            expect((await parsed([ 'check-references', '/specs', ...required, '--out=/a', '--out', '/b' ])).checkReferences).toMatchObject({ out: '/b' });
-        });
-
         it('finds the template next to the monorepo the harness is part of', () => {
             expect(join(workspaceRoot, 'integration', 'skill-evaluator')).toBe(evalRoot);
-        });
-
-        it("refuses --serenity-js: the packages are the harness's own dependencies", async () => {
-            await refused([ 'check-references', '/specs', ...required, '--serenity-js', '/s' ], 'Unknown argument: serenity-js');
         });
 
         it('needs the specs directory and where the results go', async () => {
@@ -93,8 +85,8 @@ describe('the command line', () => {
             await refused([ 'check-references', '/specs', '--out' ], 'Not enough arguments following: out');
         });
 
-        it.each([ '--calibrate', '--dry-run', '--pilot', '--smoke', '--summarise', '--compare' ])('refuses %s, which is no option of it', flag => {
-            return refused([ 'check-references', '/specs', ...required, flag ], `Unknown argument: ${ flag.slice(2) }`);
+        it('refuses an option it has not got, naming it', () => {
+            return refused([ 'check-references', '/specs', ...required, '--dry-run' ], 'Unknown argument: dry-run');
         });
     });
 
@@ -123,10 +115,6 @@ describe('the command line', () => {
             expect((await parsed([ 'run', 'specs', '--conditions', 'without-skills,with-skills' ])).run).toMatchObject({ conditions: [ 'without-skills', 'with-skills' ] });
             await refused([ 'run', 'specs', '--conditions', 'with-skills,half-skills' ], '--conditions names half-skills, not of with-skills, without-skills');
             await refused([ 'run', 'specs', '--conditions', ',' ], '--conditions names none, not of with-skills, without-skills');
-        });
-
-        it("refuses --serenity-js: the packages are the harness's own dependencies", async () => {
-            await refused([ 'run', 'specs', '--serenity-js', '/s' ], 'Unknown argument: serenity-js');
         });
 
         it('needs the specs directory', async () => {

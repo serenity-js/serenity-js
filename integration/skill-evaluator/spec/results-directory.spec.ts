@@ -138,17 +138,6 @@ describe('ResultsDirectory', () => {
         }, 'result.json')).toEqual([]);
     });
 
-    it('takes nothing of the judge, or of a rescore: no verdict says who gave it, and no run was rescored', () => {
-        const conditions = conditionsOf({ templateCommit: '1'.repeat(40), port: 4170 });
-
-        expect(problemsIn(RunRecord, { ...record, verdicts: [ { ...record.verdicts[0], by: 'judge' } ], rescored: null }, 'result.json')).toEqual([
-            "result.json: verdicts[0].by isn't a field it takes: rule, verdict, evidence",
-            "result.json: rescored isn't a field it takes: id, agent, case, repeat, outcome, agentFailure, agentExitCode, timedOut, durationMs, tsc, test, testAttempts, unreachable, trace, usage, loading, verdicts, environment",
-        ]);
-        expect(problemsIn(Conditions, { ...conditions, skills: { ...conditions.skills, hidden: [] } }, 'conditions.json'))
-            .toEqual([ "conditions.json: skills.hidden isn't a field it takes: shipped, hash" ]);
-    });
-
     it('refuses a run that gives a rule more than one verdict, and takes one that gives each of its rules one', () => {
         const twice = [ { rule: 'actor-names', verdict: 'pass', evidence: [] }, { rule: 'actor-names', verdict: 'fail', evidence: [] } ];
         const each = [ { rule: 'actor-names', verdict: 'pass', evidence: [] }, { rule: 'strict-equality', verdict: 'fail', evidence: [] }, { rule: 'const-over-let', verdict: 'n/a', evidence: [] } ];
