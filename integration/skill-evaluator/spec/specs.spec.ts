@@ -203,7 +203,13 @@ describe('a specs directory', () => {
                 write('rules/descriptive-names/pass', '');
             }, [
                 'rules/descriptive-names/pass is a file, not a directory',
-                'rules/descriptive-names has no pass/ example: every rule has at least one pass/ and one fail/',
+            ] ],
+            [ "a pattern rule's pass/ is a file", () => {
+                rmSync(path('rules/strict-equality/pass'), { recursive: true });
+                write('rules/strict-equality/pass', '');
+            }, [
+                'rules/strict-equality/pass is a file, not a directory',
+                'rules/strict-equality has no pass/ example: every pattern rule has at least one pass/ and one fail/',
             ] ],
             [ "a rule without patterns' directory example has after as a file", () => {
                 rmSync(path('rules/descriptive-names/fail/one-letter-names/after'), { recursive: true });
@@ -372,8 +378,8 @@ describe('a specs directory', () => {
             [ 'a rule has applies.yml without rule.yml', () => write('rules/descriptive-names/applies.yml', 'id: descriptive-names.applies\nlanguage: TypeScript\nrule:\n  kind: identifier\n'), [
                 'rules/descriptive-names has applies.yml, but no rule.yml: a pattern rule has both, and a rule without patterns has README.md only',
             ] ],
-            [ 'a rule has no fail/ example', () => rmSync(path('rules/descriptive-names/fail'), { recursive: true }), [
-                'rules/descriptive-names has no fail/ example: every rule has at least one pass/ and one fail/',
+            [ 'a pattern rule has no fail/ example', () => rmSync(path('rules/strict-equality/fail'), { recursive: true }), [
+                'rules/strict-equality has no fail/ example: every pattern rule has at least one pass/ and one fail/',
             ] ],
             [ "an example isn't one", () => write('rules/descriptive-names/pass/notes.md', ''), [
                 "rules/descriptive-names/pass/notes.md isn't an example: one is a .ts file, or a directory with after/",
@@ -396,6 +402,31 @@ describe('a specs directory', () => {
             expect(read(root).validate()).toEqual(problems);
         });
 
+        it('takes a rule without a rule.yml with no examples at all: it is documented, and not scored', () => {
+            rmSync(path('rules/descriptive-names/pass'), { recursive: true });
+            rmSync(path('rules/descriptive-names/fail'), { recursive: true });
+            rmSync(path('rules/descriptive-names/n-a'), { recursive: true });
+
+            expect(read(root).validate()).toEqual([]);
+            expect(read(root).rules.get('descriptive-names')!.examples).toEqual([]);
+        });
+
+        it('still checks the examples a rule without a rule.yml has, so they can come back with a judge', () => {
+            write('rules/descriptive-names/pass/notes.md', '');
+
+            expect(read(root).validate()).toEqual([ "rules/descriptive-names/pass/notes.md isn't an example: one is a .ts file, or a directory with after/" ]);
+        });
+
+        it('still needs a pass/ and a fail/ example of a pattern rule, which are what its patterns are checked against', () => {
+            rmSync(path('rules/strict-equality/pass'), { recursive: true });
+            rmSync(path('rules/strict-equality/fail'), { recursive: true });
+
+            expect(read(root).validate()).toEqual([
+                'rules/strict-equality has no pass/ example: every pattern rule has at least one pass/ and one fail/',
+                'rules/strict-equality has no fail/ example: every pattern rule has at least one pass/ and one fail/',
+            ]);
+        });
+
         it('lists every problem, in every file', () => {
             editJson(CASE_JSON, json => {
                 json.kind = 7;
@@ -406,7 +437,7 @@ describe('a specs directory', () => {
             expect(read(root).validate()).toEqual([
                 `${ CASE_JSON }: kind is 7, not a string`,
                 "rules/const-over-let/pass/more isn't an example: one is a .ts file, or a directory with after/",
-                'rules/const-over-let has no fail/ example: every rule has at least one pass/ and one fail/',
+                'rules/const-over-let has no fail/ example: every pattern rule has at least one pass/ and one fail/',
                 'rules/descriptive-names/README.md is missing',
             ]);
         });
@@ -434,7 +465,7 @@ describe('a specs directory', () => {
 
             validateSpecs(FIXTURE, message => logged.push(message));
 
-            expect(logged).toEqual([ `${ FIXTURE } is valid: 1 case, 1 project and 3 rules, with the patterns' 8 examples checked` ]);
+            expect(logged).toEqual([ `${ FIXTURE } is valid: 1 case, 1 project and 3 rules, with the patterns' 8 examples checked; 1 rule without a rule.yml isn't scored: descriptive-names` ]);
         });
 
         it('fails with every problem, each with its file', () => {

@@ -339,10 +339,13 @@ export class Rule {
 
         const examples = EXAMPLE_VERDICTS.flatMap(({ directory: kind, verdict }) => entriesIn(join(directory, kind))
             .flatMap(entry => Rule.example(join(directory, kind, entry), `${ shown }/${ kind }/${ entry }`, verdict, problems) ?? []));
-        // an example that isn't one is reported already, so it counts as one here
-        problems.push(...EXAMPLE_VERDICTS.filter(({ verdict }) => verdict !== Verdict.notApplicable)
-            .filter(({ directory: kind }) => entriesIn(join(directory, kind)).length === 0)
-            .map(({ directory: kind }) => `${ shown } has no ${ kind }/ example: every rule has at least one pass/ and one fail/`));
+        // an example that isn't one is reported already, so it counts as one here; a rule without a rule.yml is only
+        // documented, since nothing scores it yet, and needs none: they're what its patterns are checked against
+        if (hasRule) {
+            problems.push(...EXAMPLE_VERDICTS.filter(({ verdict }) => verdict !== Verdict.notApplicable)
+                .filter(({ directory: kind }) => entriesIn(join(directory, kind)).length === 0)
+                .map(({ directory: kind }) => `${ shown } has no ${ kind }/ example: every pattern rule has at least one pass/ and one fail/`));
+        }
 
         // a rule whose files are wrong isn't run on its examples, since the verdicts would only repeat what's wrong with it
         const patterns = violations && applies && frontmatter && problems.length === 0
