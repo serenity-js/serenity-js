@@ -33,7 +33,6 @@ describe('the work directory', () => {
 
     it('keeps the packed tarballs and those without their skills apart', () => {
         expect(work.tarballs('packed')).toBe(join('/work', 'tarballs', 'packed'));
-        expect(work.tarballs('without-skills')).toBe(join('/work', 'tarballs', 'without-skills'));
     });
 
     it("checks each case's reference solution in a directory of its own", () => {

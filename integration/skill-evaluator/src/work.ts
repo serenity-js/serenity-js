@@ -39,7 +39,7 @@ export class Work {
         return { project: join(directory, 'project'), templateArchive: join(directory, 'template.tar') };
     }
 
-    /** The tarballs packed from the clone, `packed`, or those repacked without their skills, `without-skills` */
+    /** The tarballs packed from the clone, `packed` */
     tarballs(name: string): string {
         return join(this.directory, 'tarballs', name);
     }

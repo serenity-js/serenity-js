@@ -3,7 +3,7 @@
 // log, and the diff of what it changed. Then it scores each run, as run-scoring.ts does, and saves its result. It runs
 // each case, agent and repeat in each condition, with the skills the packages ship and without them, in turn, and
 // compares the two.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
@@ -20,7 +20,7 @@ import type { Filesystem } from '../filesystem.ts';
 import { harnessSkillDirectories } from '../harness-skills.ts';
 import { InstalledSkills } from '../installed-skills.ts';
 import { Planner, type Randomness } from '../plan.ts';
-import { checkTemplateCommit, lockfileWithout, type Packed, packPackages, prepareProject, shippedSkillDirectories, withoutSkills } from '../project.ts';
+import { checkTemplateCommit, type Packed, packPackages, prepareProject, shippedSkillDirectories } from '../project.ts';
 import { Comparison } from '../results/comparison.ts';
 import { EvaluationDirectory } from '../results/evaluation-directory.ts';
 import { ResultsDirectory } from '../results/results-directory.ts';
@@ -456,54 +456,44 @@ export function installingSaid(template: { directory: string, commit: string }, 
         : `${ into }, with the skills ${ andJoined(skillDirectories.map(directory => basename(dirname(directory)))) } ${ skillDirectories.length === 1 ? 'ships' : 'ship' }`;
 }
 
-/** What preparedProjects packs, repacks and prepares the projects with, which a spec can stand in for */
+/** What preparedProjects packs and prepares the projects with, which a spec can stand in for */
 export interface ProjectTools {
     checkCommit: typeof checkTemplateCommit;
     pack: typeof packPackages;
-    repack: typeof withoutSkills;
-    lockfileWithout: typeof lockfileWithout;
     prepare: typeof prepareProject;
 }
 
 /**
  * The project each condition's runs start from: the packages the template needs, packed once, as the harness's own
- * dependencies resolve them, installed into a copy of the
- * template, with their skills linked; or, without skills, with the packages that ship skills repacked without them,
- * installed from the lockfile the project with skills saved, when there's one, with only the repacked tarballs in it
- * changed, so both conditions get the same third-party versions
+ * dependencies resolve them, installed into a copy of the template from the same tarballs and, for the second
+ * condition, the same lockfile, which the first saved, so both get the same third-party versions. The project with
+ * skills has their skills linked; the project without them has the skills/ of the installed packages deleted, so the
+ * two differ in nothing else.
  */
 export function preparedProjects(
     args: Pick<RunArguments, 'work'>, log: (message: string) => void,
-    tools: ProjectTools = { checkCommit: checkTemplateCommit, pack: packPackages, repack: withoutSkills, lockfileWithout, prepare: prepareProject },
+    tools: ProjectTools = { checkCommit: checkTemplateCommit, pack: packPackages, prepare: prepareProject },
 ) {
     let packed: Packed | undefined;
-    let withSkillsLockfile: string | undefined;
+    let installedFrom: string | undefined;
     return (condition: ProjectName, template: { directory: string, commit: string }, savedLockfile: string): string => {
         tools.checkCommit(template.directory, template.commit);
         if (packed === undefined) {
             log(`packing the packages the template needs, from ${ workspaceRoot }`);
             packed = tools.pack(template, args.work);
         }
-        if (condition === 'with-skills') {
-            const skillDirectories = shippedSkillDirectories(workspaceRoot);
-            log(installingSaid(template, skillDirectories));
-            withSkillsLockfile = savedLockfile;
-            return tools.prepare(template, packed.tarballs, args.work, savedLockfile, { name: condition, skillDirectories });
-        }
-        log(`installing the packages into a copy of ${ template.directory }, at ${ template.commit }, with those that ship skills repacked without them`);
-        const tarballs = tools.repack(packed, args.work);
-        const packedTarballs = packed.tarballs;
-        if (withSkillsLockfile !== undefined && ! existsSync(savedLockfile) && existsSync(withSkillsLockfile)) {
-            const swaps = Object.fromEntries(Object.entries(tarballs).map(([ name, repacked ]) => [ name, [ packedTarballs[name], repacked ] as const ]));
+        const skillDirectories = condition === 'with-skills' ? shippedSkillDirectories(workspaceRoot) : [];
+        log(condition === 'with-skills'
+            ? installingSaid(template, skillDirectories)
+            : `installing the packages into a copy of ${ template.directory }, at ${ template.commit }, with the skills/ of the packages that ship skills deleted`);
+        // the lockfile the first project saved is the second's too, unless a resume has saved its own already
+        if (installedFrom !== undefined && ! existsSync(savedLockfile) && existsSync(installedFrom)) {
             mkdirSync(dirname(savedLockfile), { recursive: true });
-            try {
-                writeFileSync(savedLockfile, tools.lockfileWithout(readFileSync(withSkillsLockfile, 'utf8'), swaps));
-            }
-            catch (error) {
-                throw new Error(`${ withSkillsLockfile }: ${ (error as Error).message }`, { cause: error });
-            }
+            copyFileSync(installedFrom, savedLockfile);
         }
-        return tools.prepare(template, tarballs, args.work, savedLockfile, { name: condition, skillDirectories: [] });
+        const project = tools.prepare(template, packed.tarballs, args.work, savedLockfile, { name: condition, skillDirectories });
+        installedFrom ??= savedLockfile;
+        return project;
     };
 }
 

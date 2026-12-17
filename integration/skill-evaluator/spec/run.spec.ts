@@ -13,6 +13,7 @@ import { installingSaid, preparedProjects, type RunArguments, runCases, type Run
 import { type Config, workspaceRoot } from '../src/config.ts';
 import { nodeFilesystem } from '../src/filesystem.ts';
 import type { Randomness } from '../src/plan.ts';
+import { shippedSkillDirectories } from '../src/project.ts';
 import { ResultsDirectory } from '../src/results/results-directory.ts';
 import { StopsTheEvaluation } from '../src/run-scoring.ts';
 import type { ProjectName } from '../src/work.ts';
@@ -72,11 +73,6 @@ describe("each condition's project", () => {
             done.push(`pack ${ from.directory } at ${ from.commit } in ${ work }`);
             return packed;
         },
-        repack: () => {
-            done.push('repack');
-            return { '@serenity-js/core': '/work/tarballs/without-skills/serenity-js-core-3.0.0.tgz' };
-        },
-        lockfileWithout: (lockfile, tarballs) => `${ lockfile } without ${ Object.entries(tarballs).map(([ name, [ from, to ] ]) => `${ name } ${ from } ${ to }`).join() }`,
         prepare: (_template, tarballs, _work, savedLockfile, { name }) => {
             done.push(`prepare ${ name } ${ Object.values(tarballs).join() }${ existsSync(savedLockfile) ? ` from ${ readFileSync(savedLockfile, 'utf8') }` : '' }`);
             if (! existsSync(savedLockfile)) {
@@ -87,7 +83,7 @@ describe("each condition's project", () => {
         },
     });
 
-    it('packs the packages once, and installs the project without skills from the lockfile the project with skills saved, so both get the same third-party versions', () => {
+    it('packs the packages once, and installs the project without skills from the same tarballs and the lockfile the project with skills saved, so both get the same third-party versions', () => {
         const prepare = projects();
 
         prepare('with-skills', template, join(root, 'with-skills', 'package-lock.json'));
@@ -96,12 +92,12 @@ describe("each condition's project", () => {
         expect(done).toEqual([
             'pack /templates/mocha at abc1234 in /work',
             'prepare with-skills /work/tarballs/packed/serenity-js-core-3.0.0.tgz',
-            'repack',
-            'prepare without-skills /work/tarballs/without-skills/serenity-js-core-3.0.0.tgz from the with-skills lockfile without @serenity-js/core /work/tarballs/packed/serenity-js-core-3.0.0.tgz /work/tarballs/without-skills/serenity-js-core-3.0.0.tgz',
+            'prepare without-skills /work/tarballs/packed/serenity-js-core-3.0.0.tgz from the with-skills lockfile',
         ]);
+        expect(readFileSync(join(root, 'without-skills', 'package-lock.json'), 'utf8')).toBe(readFileSync(join(root, 'with-skills', 'package-lock.json'), 'utf8'));
     });
 
-    it('keeps the lockfile the project without skills saved already, as on a run that stopped while it prepared, rather than derive it again', () => {
+    it('keeps the lockfile the project without skills saved already, as on a run that stopped while it prepared, rather than copy the other again', () => {
         const saved = join(root, 'without-skills', 'package-lock.json');
         mkdirSync(dirname(saved), { recursive: true });
         writeFileSync(saved, 'the without-skills lockfile');
@@ -110,13 +106,30 @@ describe("each condition's project", () => {
         prepare('with-skills', template, join(root, 'with-skills', 'package-lock.json'));
         prepare('without-skills', template, saved);
 
-        expect(done.at(-1)).toBe('prepare without-skills /work/tarballs/without-skills/serenity-js-core-3.0.0.tgz from the without-skills lockfile');
+        expect(done.at(-1)).toBe('prepare without-skills /work/tarballs/packed/serenity-js-core-3.0.0.tgz from the without-skills lockfile');
     });
 
     it('resolves the dependencies of the project without skills itself when there is no project with skills', () => {
         projects()('without-skills', template, join(root, 'without-skills', 'package-lock.json'));
 
-        expect(done).toEqual([ 'pack /templates/mocha at abc1234 in /work', 'repack', 'prepare without-skills /work/tarballs/without-skills/serenity-js-core-3.0.0.tgz' ]);
+        expect(done).toEqual([ 'pack /templates/mocha at abc1234 in /work', 'prepare without-skills /work/tarballs/packed/serenity-js-core-3.0.0.tgz' ]);
+    });
+
+    it('prepares the project without skills with no skill directories to link, and the project with skills with those the packages ship', () => {
+        const skillDirectories: Array<[ string, readonly string[] ]> = [];
+        const prepare = preparedProjects({ work: '/work' }, () => undefined, {
+            checkCommit: () => undefined,
+            pack: () => packed,
+            prepare: (_template, _tarballs, _work, _lockfile, { name, skillDirectories: directories }) => {
+                skillDirectories.push([ name, directories ]);
+                return `/work/projects/${ name }/project`;
+            },
+        });
+
+        prepare('with-skills', template, join(root, 'with-skills', 'package-lock.json'));
+        prepare('without-skills', template, join(root, 'without-skills', 'package-lock.json'));
+
+        expect(skillDirectories).toEqual([ [ 'with-skills', shippedSkillDirectories(workspaceRoot) ], [ 'without-skills', [] ] ]);
     });
 });
 

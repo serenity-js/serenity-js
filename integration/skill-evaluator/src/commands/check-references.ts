@@ -10,7 +10,7 @@ import { ensurePortFree, withApiServer } from '../api-server.ts';
 import { CaseProjects, type CaseReferenceCheck, CaseReferenceChecks, ReferenceResults } from '../case-references.ts';
 import { type Config, loadConfig, workspaceRoot } from '../config.ts';
 import { nodeFilesystem } from '../filesystem.ts';
-import { checkTemplateCommit, packPackages, prepareProject, withoutSkills } from '../project.ts';
+import { checkTemplateCommit, packPackages, prepareProject } from '../project.ts';
 import { filesIn } from '../rules.ts';
 import { type CheckOptions, resultOf } from '../runs.ts';
 import { checksSandbox } from '../sandbox.ts';
@@ -97,8 +97,8 @@ async function checkCaseReferences(args: CheckReferencesArguments, directory: st
 
     log(`packing the packages the template needs, from ${ workspaceRoot }`);
     const packed = packPackages({ directory: args.template, commit }, args.work);
-    log(`installing the packages, without their skills, into a copy of ${ args.template }, at ${ commit }`);
-    const project = prepareProject({ directory: args.template, commit }, withoutSkills(packed, args.work), args.work, store.savedLockfile, { name: 'without-skills', skillDirectories: [] });
+    log(`installing the packages, with their skills deleted, into a copy of ${ args.template }, at ${ commit }`);
+    const project = prepareProject({ directory: args.template, commit }, packed.tarballs, args.work, store.savedLockfile, { name: 'without-skills', skillDirectories: [] });
 
     const filesystem = nodeFilesystem();
     const references = new CaseReferenceChecks({

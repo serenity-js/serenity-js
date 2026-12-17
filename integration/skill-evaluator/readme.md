@@ -149,7 +149,7 @@ checked to pass. A reference that needs the local API server's URLs names them w
 `{{frankfurter}}` and `{{mathjs}}`, which the check fills in.
 
 Each case's project is the one its `case.json` names: the template at the commit its `project.json` pins, with the
-packages installed without their skills, its `fixture/` copied over it, and its `replacements` made, with the local
+packages installed, their `skills/` deleted, its `fixture/` copied over it, and its `replacements` made, with the local
 API server's URLs filled in. A replacement whose text isn't in its file fails the case, rather than leave the project
 calling a public API. `tsc` and `npm test` get the project's `directories`, each in the case's working copy, and the
 directories are emptied before each `npm test`, together with a link that led to one, so that a project's tests can
@@ -169,7 +169,7 @@ pnpm run eval run specs --agents kiro --repeats 3
 ```
 
 `run` runs each case by each agent, `--repeats` times, once by default, in each of two conditions: with the skills the
-packages ship, and without them, with the packages that ship skills repacked without their `skills/`. The cases, agents
+packages ship, and without them, with the `skills/` of the installed packages deleted. The cases, agents
 and repeats come in a random order, and each one runs in both conditions, one straight after the other, the conditions
 taking turns to go first, starting with the first `--conditions` names, so that whatever changes over the evaluation,
 such as the models' load, falls on every agent, case and condition alike. `--conditions` takes `with-skills`,
@@ -179,11 +179,15 @@ template, a case they don't have, an agent that can't start, a port of the local
 that has runs already, in either condition, whichever it's asked to run, and a monorepo that isn't at a commit, since
 `conditions.json` names the commit the packages were packed from, before it prepares anything.
 
-It packs the packages once, and prepares a project for each condition: it installs them into a copy of the template at
-the projects' commit, and links their skills with `npx skills`, as a user would, or, without skills, installs them as
-they were repacked, with nothing to link, from the lockfile the project with skills saved, with only the repacked
-tarballs and their integrity changed in it, so both conditions get the same third-party versions. With `--conditions
-without-skills` alone, the project without skills resolves its own. It installs them, and runs `npx skills`, with the
+It packs the packages once, with `pnpm pack`, as a release packs them, with their dependencies on each other as
+versions rather than `workspace:*`, and prepares a project for each condition: it installs them into a copy of the
+template at the projects' commit with `npm`, as the template's users do, from the same tarballs and the same
+lockfile, which the first project saved and the second copies, so both conditions get the same third-party versions.
+The project with skills then has their skills linked with `npx skills`, as a user would; the project without skills
+has the `skills/` of the installed `@serenity-js` packages deleted, and nothing linked, so the two projects'
+`node_modules` differ in those directories alone. The template depends on every package it needs, so npm installs
+each once, from its tarball, with no `overrides`; a project that has one from the registry, or twice, is refused. With
+`--conditions without-skills` alone, the project without skills resolves its own lockfile. It packs, installs them, and runs `npx skills`, with the
 basics of your environment and your proxies and certificate authorities, a proxy's URL with any password it holds, but
 none of your environment's credentials, the agents' included, nor its `npm_config_*` settings, in any case: npm reads
 yours from `~/.npmrc`. It takes a fingerprint of each project then.

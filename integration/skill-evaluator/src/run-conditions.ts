@@ -32,7 +32,7 @@ export interface Evaluated {
     lockfile: { template: string, path: string };
     /** The skills/ directories the packages ship, in the monorepo, whether or not this condition's project installed them */
     skillDirectories: readonly string[];
-    /** Whether the packages shipped their skills, or were repacked without them, for the condition without skills */
+    /** Whether the packages shipped their skills, or had them deleted from the project's node_modules, for the condition without skills */
     skillsShipped: boolean;
     port: number;
     agents: Partial<Record<Agent, { model: string, version: string }>>;
