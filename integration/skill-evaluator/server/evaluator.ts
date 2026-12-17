@@ -4,7 +4,7 @@
 // it runs out of memory, whatever the expression; and no function that changes what later expressions do. An expression
 // that exceeds a limit is refused with an error, as api.mathjs.org refuses one that takes too long, and the next gets a
 // fresh process.
-import { type ChildProcess, fork } from 'node:child_process';
+import { type ChildProcess, fork as forkChild } from 'node:child_process';
 
 export interface EvaluatorLimits {
     /** How long one evaluation may take, before it's stopped */
@@ -27,12 +27,15 @@ export interface Evaluating {
 export class Evaluator implements Evaluating {
 
     private readonly limits: EvaluatorLimits;
+    private readonly fork: typeof forkChild;
     private process: ChildProcess | undefined;
     private stopping: Promise<void> = Promise.resolve();
     private queue: Promise<unknown> = Promise.resolve();
 
-    constructor(limits: EvaluatorLimits) {
+    /** `limits` bound what it evaluates; `fork` starts its child, as `child_process.fork` does, which a spec can stand in for */
+    constructor(limits: EvaluatorLimits, { fork = forkChild }: { fork?: typeof forkChild } = {}) {
         this.limits = limits;
+        this.fork = fork;
     }
 
     /**
@@ -80,7 +83,7 @@ export class Evaluator implements Evaluating {
     /** The process that evaluates, started if there is none, once it has loaded math.js: that's not what the timeout limits */
     private async start(): Promise<ChildProcess> {
         if (this.process === undefined) {
-            const evaluating = fork(new URL('./evaluator-worker.ts', import.meta.url), [], {
+            const evaluating = this.fork(new URL('./evaluator-worker.ts', import.meta.url), [], {
                 execArgv: [ `--max-old-space-size=${ this.limits.memoryMb }` ],
                 stdio: [ 'ignore', 'ignore', 'ignore', 'ipc' ],
             });

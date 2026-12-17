@@ -316,12 +316,14 @@ describe("the local API server's answers", () => {
                 [ 'no port',                   () => '127.0.0.1' ],
             ])('refuses a request for %s with status 403, and does not log it', async (_what, host) => {
                 const logged = server.requests().length;
+                const asked = evaluator.asked.length;
 
                 const response = await call(`${ server.urls.mathjs }?expr=2%2B2`, { host: host() });
 
                 expect(response.status).toBe(403);
                 expect(response.body).toContain('Forbidden');
                 expect(server.requests()).toHaveLength(logged);
+                expect(evaluator.asked, 'asked of the evaluator before the Host was checked').toHaveLength(asked);
             });
         });
 
