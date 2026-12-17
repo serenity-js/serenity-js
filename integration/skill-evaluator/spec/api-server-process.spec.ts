@@ -180,7 +180,7 @@ describe('the process of the local API server', () => {
             expect(doubles.started[0].daemon).toMatchObject({ running: false, stopCalls: 1 });
         });
 
-        it('stops the server when the run fails too, and fails with the run\'s error', async () => {
+        it("stops the server when the run fails too, and fails with the run's error", async () => {
             const { doubles, servers: apiServers } = servers();
 
             await expect(apiServers.with(log, 4170, async () => {
