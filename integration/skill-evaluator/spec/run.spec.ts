@@ -614,7 +614,7 @@ describe('the run command', { timeout: 30_000 }, () => {
         const doubles = fakeDaemons();
         const apiServers = new ApiServers({ startDaemon: doubles.startDaemon, host: { PATH: '/usr/bin', HOME: '/home/user' } });
         const withWatchedServer: RunCasesDependencies['withServer'] = (log, use) => apiServers.with(log, 4170, server =>
-            use({ urls: server.urls, requests: () => [ ...requests ], stopped: () => server.stopped() }));
+            use({ port: server.port, urls: server.urls, requests: () => [ ...requests ], stopped: () => server.stopped() }));
         const killing: StartAgent = async (command, agentArgs, options) => {
             const finished = await agent(command, agentArgs, options);
             doubles.started[0].daemon.exitsWith(null);
