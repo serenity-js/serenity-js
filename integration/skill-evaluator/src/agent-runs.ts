@@ -61,6 +61,8 @@ export interface PerformedRun extends Finished {
     readonly testsSentTo: readonly string[];
     /** The run's working copy */
     readonly workingCopy: WorkingCopy;
+    /** Whether the run's diff changes anything in the project: it doesn't when the agent left it as it was */
+    readonly changed: boolean;
     /**
      * What the pattern rules score of the run: the files its diff added lines to, and the project's as it started, read
      * from the harness's repository as soon as the diff is made, before anything else runs in the working copy
@@ -131,9 +133,11 @@ export class AgentRuns {
         const finished = await startAgent(locate(command) ?? command, args, { cwd: directory, env, stdout: files.stream, stderr: files.agentLog, timeoutMs: runTimeoutMinutes * 60_000 })
             .catch((error: unknown) => error instanceof Error ? error : new Error(String(error)));
         let change: Change;
+        let changed: boolean;
         try {
             const diff = repository.diffSince(directory, start);
             filesystem.writeFile(files.diff, diff);
+            changed = diff.trim() !== '';
             change = repository.changeSince(directory, start, diff);
         }
         catch (error) {
@@ -164,6 +168,6 @@ export class AgentRuns {
         // the hosts the tests were sent to, rather than the local API server, which the sandbox blocked
         const testsSentTo = hostsBlockedIn(testCalls.flatMap(({ output }) => output));
         writeJsonTo(filesystem, files.shell, { testCommands, testsSentTo, sandboxDenials });
-        return { id: planned.id, ...finished, environment: Object.keys(env).sort(), sandboxDenials, testCommands, testsSentTo, workingCopy, change };
+        return { id: planned.id, ...finished, environment: Object.keys(env).sort(), sandboxDenials, testCommands, testsSentTo, workingCopy, changed, change };
     }
 }

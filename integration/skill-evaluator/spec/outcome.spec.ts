@@ -20,6 +20,16 @@ describe('outcomeOf', () => {
         expect(outcomeOf({ tsc: passed, test: passed, networkFailure: false })).toBe('correct');
     });
 
+    it('is never correct when the agent changed nothing in the project, whatever tsc and npm test say of what it started as', () => {
+        expect(outcomeOf({ tsc: passed, test: passed, networkFailure: false, changed: false })).toBe('no-change');
+        expect(outcomeOf({ tsc: { exitCode: 2, log: 'error TS2322' }, test: failed('x'), networkFailure: false, changed: false })).toBe('no-change');
+        expect(outcomeOf({ tsc: passed, test: passed, networkFailure: false, changed: true })).toBe('correct');
+    });
+
+    it('is an agent failure, not no change, when the agent errored or made no tool calls, whose project is unchanged too', () => {
+        expect(outcomeOf({ tsc: passed, test: passed, networkFailure: false, changed: false, agentFailure: 'the agent made no tool calls' })).toBe('agent-failure');
+    });
+
     it('is incorrect when either fails for a reason of its own', () => {
         expect(outcomeOf({ tsc: { exitCode: 2, log: 'error TS2322' }, test: passed, networkFailure: false })).toBe('incorrect');
         expect(outcomeOf({ tsc: passed, test: failed('AssertionError: Expected the rate to be greater than 0'), networkFailure: false })).toBe('incorrect');

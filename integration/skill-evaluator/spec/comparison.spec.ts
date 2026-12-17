@@ -45,6 +45,12 @@ describe('the comparison of the conditions, with skills and without', () => {
         expect(drifted.toMarkdown()).toContain("- **kiro**: models: claude-sonnet-5.5 with skills, claude-sonnet-5.6 without; versions: 3.5.0 with skills, 3.6.0 without. Its difference may be the model's, not the skills'.");
     });
 
+    it("counts a run whose agent changed nothing as not correct, in both conditions' rates, as the summary does", () => {
+        const comparison = Comparison.of(runs('kiro', { correct: 6, noChanges: 2, of: 8 }), runs('kiro', { correct: 4, noChanges: 4, of: 8, skills: false }));
+
+        expect(comparison.byAgent.get('kiro')!.correct).toEqual({ withSkills: { count: 6, of: 8 }, withoutSkills: { count: 4, of: 8 }, points: 25 });
+    });
+
     it('gives no difference where a condition has no run to count, rather than take its 0/0 for 0%', () => {
         const comparison = Comparison.of(runs('kiro', { correct: 0, networkFailures: 4, of: 4 }), runs('kiro', { correct: 3, of: 4, skills: false }));
 

@@ -14,6 +14,8 @@ export interface Stats {
     networkFailures: number;
     /** Runs whose agent errored or made no tool calls, or left a stream that couldn't be read after an error or a timeout */
     agentFailures: number;
+    /** Runs whose diff changed nothing in the project, which are never correct, whatever its tsc and npm test say */
+    noChanges: number;
     timeouts: number;
     /** Runs whose stream didn't say which model they used */
     modelUnreported: number;
@@ -75,6 +77,7 @@ function statsOf(runs: Scored[]): Stats {
         correct: { count: correct.length, of: scored.length },
         networkFailures: runs.filter(({ record }) => record.outcome === 'network-failure').length,
         agentFailures: runs.filter(({ record }) => record.outcome === 'agent-failure').length,
+        noChanges: runs.filter(({ record }) => record.outcome === 'no-change').length,
         timeouts: runs.filter(({ record }) => record.timedOut).length,
         // a run without a trace, whose stream couldn't be read, reported no model either
         modelUnreported: runs.filter(({ record }) => record.trace?.modelUnreported ?? true).length,
@@ -134,10 +137,10 @@ export class Summary {
         return [
             '# Results',
             '',
-            '| Agent | Runs | Correct | Network failures | Agent failures | Timeouts | Model unreported | Conventions | Conventions, correct runs | Loaded the right skills | Mean tokens | Mean time | Credits | Cost |',
-            '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+            '| Agent | Runs | Correct | Network failures | Agent failures | No change | Timeouts | Model unreported | Conventions | Conventions, correct runs | Loaded the right skills | Mean tokens | Mean time | Credits | Cost |',
+            '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
             ...agents.map(([ agent, stats ]) =>
-                `| ${ agent } | ${ stats.runs } | ${ shown(stats.correct) } | ${ stats.networkFailures } | ${ stats.agentFailures } | ${ stats.timeouts } | ${ stats.modelUnreported } | ${ shown(stats.conventions) } | ${ shown(stats.conventionsOfCorrect) } | ${ shown(stats.loading) } | ${ stats.meanTokens === undefined ? 'n/a' : Math.round(stats.meanTokens) } | ${ Math.round(stats.meanDurationMs / 1000) } s | ${ stats.totalCredits === undefined ? 'n/a' : stats.totalCredits.toFixed(2) } | ${ stats.totalCostUsd === undefined ? 'n/a' : `$${ stats.totalCostUsd.toFixed(2) }` } |`),
+                `| ${ agent } | ${ stats.runs } | ${ shown(stats.correct) } | ${ stats.networkFailures } | ${ stats.agentFailures } | ${ stats.noChanges } | ${ stats.timeouts } | ${ stats.modelUnreported } | ${ shown(stats.conventions) } | ${ shown(stats.conventionsOfCorrect) } | ${ shown(stats.loading) } | ${ stats.meanTokens === undefined ? 'n/a' : Math.round(stats.meanTokens) } | ${ Math.round(stats.meanDurationMs / 1000) } s | ${ stats.totalCredits === undefined ? 'n/a' : stats.totalCredits.toFixed(2) } | ${ stats.totalCostUsd === undefined ? 'n/a' : `$${ stats.totalCostUsd.toFixed(2) }` } |`),
             '',
             '## Models',
             '',

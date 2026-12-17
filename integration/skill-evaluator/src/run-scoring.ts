@@ -99,7 +99,7 @@ export class RunScoring {
 
         const record: RunRecord = {
             id: planned.id, agent: planned.agent, case: planned.case, repeat: planned.repeat,
-            outcome: outcomeOf({ tsc, test, networkFailure: false, agentFailure }),
+            outcome: outcomeOf({ tsc, test, networkFailure: false, agentFailure, changed: performed.changed }),
             agentFailure: agentFailure ?? null,
             agentExitCode: performed.exitCode, timedOut: performed.timedOut, durationMs: performed.durationMs,
             tsc: { exitCode: tsc.exitCode }, test: { exitCode: test.exitCode }, testAttempts: 1, unreachable: [],

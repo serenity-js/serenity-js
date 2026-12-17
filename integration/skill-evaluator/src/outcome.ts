@@ -7,7 +7,7 @@
 import { Agent as HttpAgent, get as httpGet } from 'node:http';
 import { Agent as HttpsAgent, get as httpsGet } from 'node:https';
 
-export type Outcome = 'correct' | 'incorrect' | 'network-failure' | 'agent-failure';
+export type Outcome = 'correct' | 'incorrect' | 'network-failure' | 'agent-failure' | 'no-change';
 
 export interface CommandResult {
     exitCode: number;
@@ -89,11 +89,16 @@ export function exitedWithError({ exitCode, timedOut }: { exitCode: number, time
 
 /**
  * The outcome of a run, given its tsc, its npm test, whether npm test failed with the APIs down, and why the agent
- * failed, if it did, which comes first: the run says nothing about the code or the skills.
+ * failed, if it did, which comes first: the run says nothing about the code or the skills. Then whether its diff
+ * changed anything in the project, which it does unless `changed` says it didn't: a project the agent left as it was
+ * passes what it passed before, so a run that changed nothing is never correct, whatever tsc and npm test say.
  */
-export function outcomeOf({ tsc, test, networkFailure, agentFailure }: { tsc: CommandResult, test: CommandResult, networkFailure: boolean, agentFailure?: string }): Outcome {
+export function outcomeOf({ tsc, test, networkFailure, agentFailure, changed = true }: { tsc: CommandResult, test: CommandResult, networkFailure: boolean, agentFailure?: string, changed?: boolean }): Outcome {
     if (agentFailure) {
         return 'agent-failure';
+    }
+    if (! changed) {
+        return 'no-change';
     }
     if (tsc.exitCode !== 0) {
         return 'incorrect';

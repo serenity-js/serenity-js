@@ -87,7 +87,7 @@ describe("a run's scoring", () => {
     const performed = (overrides: Partial<PerformedRun> = {}): PerformedRun => ({
         id: planned.id, exitCode: 0, durationMs: 60_000, timedOut: false,
         environment: [ 'HOME', 'KIRO_API_KEY', 'PATH' ], sandboxDenials: [], testCommands: [ 'npm test' ], testsSentTo: [],
-        workingCopy, change,
+        workingCopy, change, changed: true,
         ...overrides,
     });
 
@@ -143,6 +143,13 @@ describe("a run's scoring", () => {
             { command: 'npm test', cwd: directory, logFile: results.run(planned.id).testLog, timeoutMinutes: 10, directories: { VISITORS_DIR: 'visitors' }, visitorsLeft: false },
         ]);
         expect(readFileSync(results.run(planned.id).testLog, 'utf8')).toBe('npm test\n');
+    });
+
+    it('says no change, and not correct, of a run whose diff changes nothing in the project, though its checks pass', async () => {
+        const unchanged = await score(kiroStream(), { run: { changed: false } });
+
+        expect([ unchanged.outcome, unchanged.tsc.exitCode, unchanged.test.exitCode ]).toEqual([ 'no-change', 0, 0 ]);
+        expect(results.result(planned.id).outcome).toBe('no-change');
     });
 
     it("saves the agent's reply", async () => {

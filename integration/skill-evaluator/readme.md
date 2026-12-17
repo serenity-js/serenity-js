@@ -293,11 +293,14 @@ make a scenario pass, and runs `npx tsc --noEmit` and `npm test` there, sandboxe
 the APIs the case names, on the local API server, and when one doesn't answer, the evaluation stops, as it does for
 another model, since every later run's tests would fail with it.
 
-A run is `correct` when both pass, and `incorrect` otherwise, but for an `agent-failure`, a run whose agent exited with
+A run is `correct` when both pass, and `incorrect` otherwise, but for a `no-change`, and an `agent-failure`, a run whose agent exited with
 an error before its time was up, or made no tool calls, or left a stream that couldn't be read after an error or a
 timeout, whatever the checks say: one that made no tool calls left the project as it started, which passes both, one
 that exited with an error may have stopped before its work was done, and one whose stream can't be read says nothing of
 what it did.
+A run whose diff changes nothing in the project is a `no-change`, never `correct`, whatever the checks say: the project is
+as it started, and its tsc and tests do what they did before the run. The summary and the comparison count it as not correct, and apart. That an agent changed
+something isn't that it did what the case asks: checking each case's requested change comes after this.
 Its loading passes when it read every skill file its case needs that the packages the project installed ship. For a case
 that needs none, it's n/a, whatever the run read, which `loading.read` records: reading a skill the case didn't need
 isn't wrong, and the summary counts such reads. A stream names the files it read by the skill's directory and the file's

@@ -108,7 +108,7 @@ describe('ResultsDirectory', () => {
         files.writeFile('/out/b/plan.json', '{ not json');
 
         expect(() => new ResultsDirectory('/out/b', files).result('aaaa0001')).toThrow([
-            '/out/b/runs/aaaa0001/result.json: outcome is "fine", not one of correct, incorrect, network-failure, agent-failure',
+            '/out/b/runs/aaaa0001/result.json: outcome is "fine", not one of correct, incorrect, network-failure, agent-failure, no-change',
             '/out/b/runs/aaaa0001/result.json: agentFailure is missing',
             '/out/b/runs/aaaa0001/result.json: trace.models is "claude", not a list',
             "/out/b/runs/aaaa0001/result.json: verdicts[0].scoredBy isn't a field it takes: rule, verdict, evidence",

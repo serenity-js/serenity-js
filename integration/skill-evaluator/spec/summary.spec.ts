@@ -34,6 +34,14 @@ describe('Summary', () => {
         expect(summary.toMarkdown()).toMatch(/^\| copilot \| 24 \| 12\/18 \(67%\) \| 2 \| 4 \|/m);
     });
 
+    it('counts a run whose agent changed nothing as not correct, in the correctness rate, and counts them apart', () => {
+        const summary = Summary.of(runs('kiro', { correct: 10, networkFailures: 2, agentFailures: 1, noChanges: 3, of: 16 }));
+
+        expect(statsOf(summary, 'kiro')).toMatchObject({ correct: { count: 10, of: 13 }, networkFailures: 2, agentFailures: 1, noChanges: 3 });
+        expect(statsOf(summary, 'kiro').byModel['claude-sonnet-5.5']?.correct).toEqual({ count: 10, of: 13 });
+        expect(summary.toMarkdown()).toMatch(/^\| kiro \| 16 \| 10\/13 \(77%\) \| 2 \| 1 \| 3 \|/m);
+    });
+
     it('counts the failed runs in the mean time', () => {
         const all = runs('kiro', { correct: 2, networkFailures: 1, agentFailures: 1, of: 4 }).map((record, index) => ({ ...record, durationMs: (index + 1) * 1000 }));
 

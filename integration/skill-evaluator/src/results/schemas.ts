@@ -8,7 +8,7 @@ import { AGENTS } from '../agents/index.ts';
 import { APIS, type Outcome } from '../outcome.ts';
 import { isSafeName } from '../working-copy-paths.ts';
 
-export const OUTCOMES = [ 'correct', 'incorrect', 'network-failure', 'agent-failure' ] as const satisfies readonly Outcome[];
+export const OUTCOMES = [ 'correct', 'incorrect', 'network-failure', 'agent-failure', 'no-change' ] as const satisfies readonly Outcome[];
 export const VERDICTS = [ 'pass', 'fail', 'n/a' ] as const;
 
 const aString = z.string({ error: 'a string' });

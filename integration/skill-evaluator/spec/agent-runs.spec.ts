@@ -160,6 +160,37 @@ describe("an agent's run", () => {
         expect(diff).not.toContain('visitors.ts');
     });
 
+    it("says the agent changed something when its diff has a change, and nothing when it's empty", async () => {
+        const nothing: StartAgent = async (command, args, options) => {
+            writeFileSync(options.stdout, '{"type":"runStarted"}\n');
+            writeFileSync(options.stderr, '');
+            return { exitCode: 0, durationMs: 1, timedOut: false };
+        };
+
+        expect((await perform(agent())).changed).toBe(true);
+        expect((await perform(nothing)).changed).toBe(false);
+        expect(readFileSync(new ResultsDirectory(out, nodeFilesystem()).run('aaaa0001').diff, 'utf8')).toBe('');
+    });
+
+    it('says the agent changed something when it only deleted a file, and nothing when it only wrote where the diff leaves out', async () => {
+        const deleting: StartAgent = async (command, args, options) => {
+            writeFileSync(options.stdout, '{"type":"runStarted"}\n');
+            writeFileSync(options.stderr, '');
+            rmSync(join(options.cwd, 'package.json'));
+            return { exitCode: 0, durationMs: 1, timedOut: false };
+        };
+        const installing: StartAgent = async (command, args, options) => {
+            writeFileSync(options.stdout, '{"type":"runStarted"}\n');
+            writeFileSync(options.stderr, '');
+            mkdirSync(join(options.cwd, 'node_modules', 'left-pad'), { recursive: true });
+            writeFileSync(join(options.cwd, 'node_modules', 'left-pad', 'index.js'), 'module.exports = 1;\n');
+            return { exitCode: 0, durationMs: 1, timedOut: false };
+        };
+
+        expect((await perform(deleting)).changed).toBe(true);
+        expect((await perform(installing)).changed).toBe(false);
+    });
+
     it('reads what the pattern rules score of the run as soon as its diff is made, before anything else runs in its working copy', async () => {
         const performed = await perform(agent());
 

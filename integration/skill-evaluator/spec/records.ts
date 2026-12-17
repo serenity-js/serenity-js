@@ -16,6 +16,8 @@ interface Profile {
     networkFailures?: number;
     /** runs after those whose agent errored or made no tool calls */
     agentFailures?: number;
+    /** runs after those whose diff changed nothing in the project */
+    noChanges?: number;
     /** runs the agent didn't finish before the timeout */
     timeouts?: number;
     /** runs whose stream didn't say which model they used */
@@ -28,10 +30,10 @@ interface Profile {
 export const tokens = { input: 1000, cacheRead: 0, cacheWrite: 0, output: 100 };
 
 /** `of` runs of an agent, in one condition: the first `correct` are correct, each passes `conventions` of 10 rules. */
-export function runs(agent: Agent, { correct, conventions = 5, loaded, skills = true, networkFailures = 0, agentFailures = 0, timeouts = 0, modelUnreported = 0, models, of = 24 }: Profile): RunRecord[] {
+export function runs(agent: Agent, { correct, conventions = 5, loaded, skills = true, networkFailures = 0, agentFailures = 0, noChanges = 0, timeouts = 0, modelUnreported = 0, models, of = 24 }: Profile): RunRecord[] {
     return Array.from({ length: of }, (_, index) => {
         const run = { id: `${ agent }-${ index }`, agent, case: `case-${ index % 8 }`, repeat: Math.floor(index / 8) + 1 };
-        const outcome = index < correct ? 'correct' : (index < correct + networkFailures ? 'network-failure' : (index < correct + networkFailures + agentFailures ? 'agent-failure' : 'incorrect'));
+        const outcome = index < correct ? 'correct' : (index < correct + networkFailures ? 'network-failure' : (index < correct + networkFailures + agentFailures ? 'agent-failure' : (index < correct + networkFailures + agentFailures + noChanges ? 'no-change' : 'incorrect')));
         const record: RunRecord = {
             ...run,
             outcome,

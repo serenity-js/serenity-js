@@ -172,6 +172,8 @@ describe('the run command', { timeout: 30_000 }, () => {
         started.push({ command, cwd, env });
         writeFileSync(stdout, testedStream);
         writeFileSync(stderr, '');
+        // a change, as a run that did its work has, so its outcome isn't no-change
+        writeFileSync(join(cwd, 'changed-by-the-agent.ts'), 'export {};\n');
         requests.push(request());
         return { exitCode: 0, durationMs: 1, timedOut: false };
     };
