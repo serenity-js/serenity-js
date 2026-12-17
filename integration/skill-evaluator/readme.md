@@ -510,7 +510,10 @@ npx vitest run spec/streams.spec.ts
 
 The specs replay recorded event streams, in `spec/fixtures/`. The specs that run commands under `sandbox-exec`, under
 `sandboxed > under sandbox-exec` in `spec/runs.spec.ts`, are skipped where it can't start: on Linux, and inside
-another sandbox, such as a coding agent's.
+another sandbox, such as a coding agent's. The specs that need a port, which start the local API server, or a server of
+their own, on 127.0.0.1, are under `needing a port`, and are skipped where a process can't listen, as in a coding
+agent's sandbox. The rest of the local API server's specs, of its answers, call its request handler, `createHandler`
+in `server/server.ts`, with a request and a response of their own, so they run there too.
 
 CI runs the specs on every pull request, on Linux and on macOS, in the `test-integration-skill-evaluator` job of
 `.github/workflows/main.yaml`, with the compiled packages the compile job made, outside the Playwright container the
@@ -522,4 +525,5 @@ JSON report, which `pnpm test` writes to `target/vitest.json`, with `bin/check-s
 pnpm test
 pnpm run check-skipped                                               # as on macOS
 pnpm run check-skipped --may-skip 'sandboxed > under sandbox-exec'   # as on Linux
+pnpm run check-skipped --may-skip 'sandboxed > under sandbox-exec' --may-skip 'needing a port'   # where a process can't listen
 ```

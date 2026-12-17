@@ -3,7 +3,8 @@
 //   node bin/check-skipped-specs.ts <report.json> [--may-skip <describe path>]...
 //
 // Without --may-skip, no spec may be skipped: on macOS, every spec runs, including those under sandbox-exec. With it,
-// only the specs under that describe path, such as "sandboxed > under sandbox-exec" on Linux, may be.
+// only the specs under that describe path, such as "sandboxed > under sandbox-exec" on Linux, or "needing a port" in
+// a sandbox that doesn't let a process listen, may be.
 import { readFileSync } from 'node:fs';
 
 interface Report {
@@ -31,7 +32,8 @@ if (specs.length === 0 || specs.length !== report.numTotalTests) {
     throw new Error(`${ file } lists ${ specs.length } specs, but vitest counted ${ report.numTotalTests }`);
 }
 
-const isUnder = (describe: string, path: string) => describe === path || describe.startsWith(`${ path } > `);
+// a spec is under a describe path when its describes, from the first, hold the path, whatever describes it's nested in
+const isUnder = (describe: string, path: string) => ` > ${ describe } > `.includes(` > ${ path } > `);
 const skipped = specs.filter(spec => spec.status !== 'passed' && spec.status !== 'failed');
 const unexpected = skipped.filter(spec => ! allowed.some(path => isUnder(spec.describe, path)));
 

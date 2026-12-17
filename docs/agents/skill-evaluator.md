@@ -21,10 +21,11 @@ npx tsc --noEmit
 npx vitest run spec/streams.spec.ts
 pnpm run eval validate specs                              # after changing specs/
 pnpm run check-skipped --may-skip 'sandboxed > under sandbox-exec'   # after pnpm test, as CI's Linux job does
+pnpm run check-skipped --may-skip 'sandboxed > under sandbox-exec' --may-skip 'needing a port'   # in a sandbox that can't listen
 ```
 
 A change is done when the type check, the specs and the lint pass. The specs that run commands under `sandbox-exec`
-are skipped on Linux and inside another sandbox, such as a coding agent's, so a change to the checks' sandbox also
+are skipped on Linux and inside another sandbox, such as a coding agent's, which also skips the specs `needing a port`, so a change to the checks' sandbox also
 needs the macOS job of `test-integration-skill-evaluator`, in `.github/workflows/main.yaml`. The harness packs the
 packages it depends on, so compile them first, with `make COMPILE_SCOPE=libs compile`: one spec packs
 `@serenity-js/core`.

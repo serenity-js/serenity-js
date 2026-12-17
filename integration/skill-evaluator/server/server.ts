@@ -15,10 +15,13 @@
 // answers only requests for 127.0.0.1:<port> or localhost:<port>, so that a web page, which the user's browser may have
 // open while an evaluation runs, can't reach it through another name that resolves to 127.0.0.1, and it sends no CORS
 // headers, which the cases' tests, in Node.js, don't need.
+//
+// Imported, rather than run, it exports `createHandler`, the request handler, which a spec can call with a request and a
+// response of its own, with no port.
 import { appendFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
-import { Evaluator } from './evaluator.ts';
+import { Evaluator, type EvaluatorLimits } from './evaluator.ts';
 import { isOwnHost } from './host.ts';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -40,10 +43,10 @@ function errorOf(error: unknown): string {
 
 // what one evaluation may use, and how much of an expression it takes: far more than the cases' scenarios need, and
 // far less than it takes to stop the server. A request body is limited to what Express's JSON parser takes by default.
-const evaluator = new Evaluator({ timeoutMs: 10_000, memoryMb: 256, maxExpressionLength: 1_000, maxExpressions: 50 });
+export const LIMITS: EvaluatorLimits = { timeoutMs: 10_000, memoryMb: 256, maxExpressionLength: 1_000, maxExpressions: 50 };
 const MAX_BODY_BYTES = 100 * 1024;
 
-async function mathjsGet(url: URL, response: ServerResponse): Promise<void> {
+async function mathjsGet(url: URL, response: ServerResponse, evaluator: Evaluator): Promise<void> {
     const expression = url.searchParams.get('expr');
     if (expression === null) {
         return send(response, 400, HTML, 'Error: Required query parameter "expr" missing in url.');
@@ -76,7 +79,7 @@ function jsonBodyOf(body: string, contentType: string): object | undefined {
     }
 }
 
-async function mathjsPost(body: string, contentType: string, response: ServerResponse): Promise<void> {
+async function mathjsPost(body: string, contentType: string, response: ServerResponse, evaluator: Evaluator): Promise<void> {
     const json = (status: number, result: string | string[] | null, error: string | null) =>
         send(response, status, 'application/json; charset=utf-8', JSON.stringify({ result, error }));
     const parsed = jsonBodyOf(body, contentType);
@@ -147,6 +150,63 @@ function bodyOf(request: IncomingMessage): Promise<string | undefined> {
     });
 }
 
+// the harness's probes say so, so the harness can tell them from npm test's requests; see PROBE_HEADER in outcome.ts
+const PROBE_HEADER = 'x-skill-evaluator-probe';
+
+export interface HandlerOptions {
+    /** The port the server listens on, which a request's Host must name */
+    port: number;
+    /** The file it appends each request to, as JSONL */
+    log: string;
+    /** What evaluates the math.js expressions, within limits */
+    evaluator: Evaluator;
+}
+
+/**
+ * The server's request handler: answers `request` on `response`, and logs it. One request it gets wrong, as it
+ * answers with a 500, doesn't stop it answering the rest of the run's.
+ */
+export function createHandler({ port, log, evaluator }: HandlerOptions): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
+    async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
+        if (! isOwnHost(request.headers.host, port)) {
+            // not logged: it isn't a request of the agent's, or of npm test's, which the log counts
+            request.resume();
+            return send(response, 403, 'text/plain; charset=utf-8', `Forbidden: this server answers requests for 127.0.0.1:${ port } and localhost:${ port }`);
+        }
+        const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+        appendFileSync(log, `${ JSON.stringify({ at: new Date().toISOString(), method: request.method, path: request.url, probe: request.headers[PROBE_HEADER] !== undefined }) }\n`);
+        const path = url.pathname.replace(/\/$/, '');
+        if (path === '/v4' && request.method === 'GET') {
+            return mathjsGet(url, response, evaluator);
+        }
+        if (path === '/v4' && request.method === 'POST') {
+            const body = await bodyOf(request);
+            return body === undefined
+                ? send(response, 413, HTML, 'Error: request entity too large')
+                : mathjsPost(body, request.headers['content-type'] ?? '', response, evaluator);
+        }
+        if (path === '/v1/latest' && request.method === 'GET') {
+            return frankfurterLatest(url, response);
+        }
+        send(response, 404, 'text/plain; charset=utf-8', 'Not Found');
+    }
+
+    return async (request, response) => {
+        try {
+            await answer(request, response);
+        }
+        catch (error) {
+            console.error(error);
+            if (! response.headersSent) {
+                send(response, 500, 'text/plain; charset=utf-8', String(error));
+            }
+            else {
+                response.end();
+            }
+        }
+    };
+}
+
 function argument(name: string): string {
     const index = process.argv.indexOf(name);
     if (index === -1 || ! process.argv[index + 1]) {
@@ -155,57 +215,21 @@ function argument(name: string): string {
     return process.argv[index + 1];
 }
 
-const port = Number(argument('--port'));
-const log = argument('--log');
-
-// the harness's probes say so, so the harness can tell them from npm test's requests; see PROBE_HEADER in outcome.ts
-const PROBE_HEADER = 'x-skill-evaluator-probe';
-
-async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    if (! isOwnHost(request.headers.host, port)) {
-        // not logged: it isn't a request of the agent's, or of npm test's, which the log counts
-        request.resume();
-        return send(response, 403, 'text/plain; charset=utf-8', `Forbidden: this server answers requests for 127.0.0.1:${ port } and localhost:${ port }`);
+if (import.meta.main) {
+    const port = Number(argument('--port'));
+    const evaluator = new Evaluator(LIMITS);
+    const handle = createHandler({ port, log: argument('--log'), evaluator });
+    const server = createServer((request, response) => void handle(request, response));
+    // the harness stops the server with SIGTERM: stop the process that evaluates too, which would otherwise run on, unlimited
+    for (const signal of [ 'SIGTERM', 'SIGINT' ] as const) {
+        process.on(signal, () => {
+            void evaluator.close().finally(() => process.exit(0));
+        });
     }
-    const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-    appendFileSync(log, `${ JSON.stringify({ at: new Date().toISOString(), method: request.method, path: request.url, probe: request.headers[PROBE_HEADER] !== undefined }) }\n`);
-    const path = url.pathname.replace(/\/$/, '');
-    if (path === '/v4' && request.method === 'GET') {
-        return mathjsGet(url, response);
-    }
-    if (path === '/v4' && request.method === 'POST') {
-        const body = await bodyOf(request);
-        return body === undefined
-            ? send(response, 413, HTML, 'Error: request entity too large')
-            : mathjsPost(body, request.headers['content-type'] ?? '', response);
-    }
-    if (path === '/v1/latest' && request.method === 'GET') {
-        return frankfurterLatest(url, response);
-    }
-    send(response, 404, 'text/plain; charset=utf-8', 'Not Found');
-}
-
-const server = createServer((request, response) => {
-    // one request the server gets wrong mustn't stop it answering the rest of the run's
-    answer(request, response).catch((error: unknown) => {
-        console.error(error);
-        if (! response.headersSent) {
-            send(response, 500, 'text/plain; charset=utf-8', String(error));
-        }
-        else {
-            response.end();
-        }
+    server.on('error', error => {
+        // e.g. EADDRINUSE, which the harness turns into a message that names the port
+        console.error(String(error));
+        process.exit(1);
     });
-});
-// the harness stops the server with SIGTERM: stop the process that evaluates too, which would otherwise run on, unlimited
-for (const signal of [ 'SIGTERM', 'SIGINT' ] as const) {
-    process.on(signal, () => {
-        void evaluator.close().finally(() => process.exit(0));
-    });
+    server.listen(port, '127.0.0.1', () => console.log(`listening on ${ port }`));
 }
-server.on('error', error => {
-    // e.g. EADDRINUSE, which the harness turns into a message that names the port
-    console.error(String(error));
-    process.exit(1);
-});
-server.listen(port, '127.0.0.1', () => console.log(`listening on ${ port }`));

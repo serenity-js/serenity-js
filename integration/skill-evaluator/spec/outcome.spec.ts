@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { agentFailureOf, exitedWithError, outcomeOf, probesFor } from '../src/outcome.ts';
+import { describeNeedingAPort } from './needs-a-port.ts';
 
 describe('outcomeOf', () => {
 
@@ -80,33 +81,35 @@ describe('probesFor', () => {
     });
 });
 
-describe('unreachable', () => {
+describeNeedingAPort(() => {
+    describe('unreachable', () => {
 
-    let server: Server;
-    let reachable: string;
+        let server: Server;
+        let reachable: string;
 
-    beforeAll(async () => {
-        server = createServer((_, response) => { response.statusCode = 404; response.end(); });
-        await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-        reachable = `http://127.0.0.1:${ (server.address() as AddressInfo).port }/v4/?expr=1`;
-    });
-    afterAll(() => new Promise<void>(resolve => server.close(() => resolve())));
+        beforeAll(async () => {
+            server = createServer((_, response) => { response.statusCode = 404; response.end(); });
+            await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+            reachable = `http://127.0.0.1:${ (server.address() as AddressInfo).port }/v4/?expr=1`;
+        });
+        afterAll(() => new Promise<void>(resolve => server.close(() => resolve())));
 
-    /**
-     * Calls unreachable in a Node process of its own, which reaches 127.0.0.1 directly even in a sandbox that makes
-     * Node's fetch use a proxy: Node only reads NO_PROXY when it starts.
-     */
-    async function unreachable(urls: string[]): Promise<string[]> {
-        const module = pathToFileURL(join(import.meta.dirname, '..', 'src', 'outcome.ts')).href;
-        const { stdout } = await promisify(execFile)(process.execPath, [
-            '--input-type=module', '--eval', `import { unreachable } from '${ module }'; console.log(JSON.stringify(await unreachable(${ JSON.stringify(urls) }, 2000)))`,
-        ], { env: { ...process.env, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' } });
-        return JSON.parse(stdout) as string[];
-    }
+        /**
+         * Calls unreachable in a Node process of its own, which reaches 127.0.0.1 directly even in a sandbox that makes
+         * Node's fetch use a proxy: Node only reads NO_PROXY when it starts.
+         */
+        async function unreachable(urls: string[]): Promise<string[]> {
+            const module = pathToFileURL(join(import.meta.dirname, '..', 'src', 'outcome.ts')).href;
+            const { stdout } = await promisify(execFile)(process.execPath, [
+                '--input-type=module', '--eval', `import { unreachable } from '${ module }'; console.log(JSON.stringify(await unreachable(${ JSON.stringify(urls) }, 2000)))`,
+            ], { env: { ...process.env, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' } });
+            return JSON.parse(stdout) as string[];
+        }
 
-    it('lists the URLs that get no response, and counts any response, even an error status, as reached', async () => {
-        const closed = 'http://127.0.0.1:9/latest';
+        it('lists the URLs that get no response, and counts any response, even an error status, as reached', async () => {
+            const closed = 'http://127.0.0.1:9/latest';
 
-        expect(await unreachable([ reachable, closed ])).toEqual([ closed ]);
+            expect(await unreachable([ reachable, closed ])).toEqual([ closed ]);
+        });
     });
 });

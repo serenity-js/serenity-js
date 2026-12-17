@@ -203,6 +203,8 @@ export async function spawnWithTimeout(
 
 /** A command that runs until it's stopped, such as the local API server. */
 export interface Daemon {
+    /** Its process id, `undefined` if it didn't start */
+    readonly pid: number | undefined;
     /** Everything it has printed so far, stdout and stderr together, in the order it arrived */
     output(): string;
     /** Calls `listener` with each chunk it prints from now on, and which of its outputs printed it */
@@ -226,6 +228,7 @@ export function startDaemon(command: string, args: string[], env: NodeJS.Process
         });
     }
     return {
+        pid: child.pid,
         output: () => output,
         onOutput: listener => listeners.push(listener),
         exited,

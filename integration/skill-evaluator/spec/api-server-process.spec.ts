@@ -21,6 +21,7 @@ vi.mock('../src/child-processes.ts', () => ({
         });
         queueMicrotask(() => output.emit('chunk', 'listening on 4170\n', 'stdout'));
         return {
+            pid: 4242,
             output: () => printed,
             onOutput: listener => { output.on('chunk', listener); },
             exited,
