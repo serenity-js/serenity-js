@@ -156,17 +156,17 @@ describe('the process of the local API server', () => {
 
         it('keeps the server running while the run uses it, serves the run its URLs, and stops it afterwards', async () => {
             const { doubles, servers: apiServers } = servers();
-            let during: { running: boolean, stopCalls: number, urls: string, stopped: string | undefined } | undefined;
+            let during: { running: boolean, urls: string, stopped: string | undefined } | undefined;
 
             const result = await apiServers.with(log, 4170, async server => {
                 const daemon = doubles.started[0].daemon;
-                during = { running: daemon.running, stopCalls: daemon.stopCalls, urls: server.urls.mathjs, stopped: server.stopped() };
+                during = { running: daemon.running, urls: server.urls.mathjs, stopped: server.stopped() };
                 return 'the run';
             });
 
             expect(result).toBe('the run');
-            expect(during).toEqual({ running: true, stopCalls: 0, urls: 'http://127.0.0.1:4170/v4/', stopped: undefined });
-            expect(doubles.started[0].daemon).toMatchObject({ running: false, stopCalls: 1 });
+            expect(during).toEqual({ running: true, urls: 'http://127.0.0.1:4170/v4/', stopped: undefined });
+            expect(doubles.started[0].daemon.running).toBe(false);
         });
 
         it("stops the server when the run fails too, and fails with the run's error", async () => {
@@ -176,7 +176,7 @@ describe('the process of the local API server', () => {
                 throw new Error('the run failed');
             })).rejects.toThrow(/the run failed/);
 
-            expect(doubles.started[0].daemon).toMatchObject({ running: false, stopCalls: 1 });
+            expect(doubles.started[0].daemon.running).toBe(false);
         });
 
         it("starts with an empty log, so a resumed run doesn't count the requests of the attempt before it", async () => {

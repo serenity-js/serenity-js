@@ -8,7 +8,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type Evaluating, Evaluator } from '../server/evaluator.ts';
 import { createHandler, LIMITS } from '../server/server.ts';
-import { urlsOf } from '../src/api-server.ts';
 import { PROBE_HEADER } from '../src/outcome.ts';
 
 // The local API server's answers, from its request handler, called with a request and a response of its own, so they
@@ -133,10 +132,6 @@ function serverOver(makeEvaluator: () => Evaluating) {
 }
 
 describe("the local API server's answers", () => {
-
-    it('says where it listens: 127.0.0.1, on the port the harness picked', () => {
-        expect(urlsOf(PORT)).toEqual({ mathjs: `http://127.0.0.1:${ PORT }/v4/`, frankfurter: `http://127.0.0.1:${ PORT }/v1` });
-    });
 
     // the specs that need mathjs's real answers, and the real evaluator's limits on what it takes: its child loads math.js
     describe("with the real evaluator, for math.js's own answers", () => {

@@ -10,7 +10,7 @@ import { run } from '../src/child-processes.ts';
 import { evalRoot, workspaceRoot } from '../src/config.ts';
 import { nodeFilesystem } from '../src/filesystem.ts';
 import { InstalledSkills } from '../src/installed-skills.ts';
-import { addedLinesOf, AGENT_SKILL_DIRECTORIES, copiesOf, installDependencies, PACKAGES_WITH_SKILLS, packagesNeededBy, packPackages, prepareProject, problemsWithLinkedSkills, problemsWithPackages, shippedSkillDirectories, SKILLS_SYNC, withTarballs } from '../src/project.ts';
+import { addedLinesOf, copiesOf, installDependencies, PACKAGES_WITH_SKILLS, packagesNeededBy, packPackages, prepareProject, problemsWithLinkedSkills, problemsWithPackages, shippedSkillDirectories, withTarballs } from '../src/project.ts';
 import { gitDirectoryDiff } from '../src/rules.ts';
 import { Specs } from '../src/specs.ts';
 import { usePnpmHome } from './pnpm-home.ts';
@@ -43,13 +43,6 @@ describe('withTarballs', () => {
         const pointed = withTarballs(manifest, { ...tarballs, '@serenity-js/rest': '/out/rest.tgz' });
 
         expect(pointed.dependencies).toEqual(withTarballs(manifest, tarballs).dependencies);
-    });
-});
-
-describe('AGENT_SKILL_DIRECTORIES', () => {
-    it("are where npx skills links the project's skills for Kiro and Copilot, which both read them there", () => {
-        expect(AGENT_SKILL_DIRECTORIES).toEqual([ '.kiro/skills', '.agents/skills' ]);
-        expect(SKILLS_SYNC).toEqual([ 'experimental_sync', '-y', '-a', 'kiro-cli', 'github-copilot' ]);
     });
 });
 

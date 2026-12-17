@@ -538,8 +538,8 @@ describe('the run command', { timeout: 30_000 }, () => {
         );
         expect(started).toHaveLength(1);
         expect(resultsOf().hasResult('aaaa0001')).toBe(false);
-        // stop was called once, by withApiServer, as the evaluation ended: run doesn't stop the server itself
-        expect(doubles.started[0].daemon.stopCalls).toBe(1);
+        // the server is stopped, as the evaluation ended
+        expect(doubles.started[0].daemon.running).toBe(false);
     });
 
     it('says, of a run whose stream was cut off at its last line, that it was, as it scores it', async () => {

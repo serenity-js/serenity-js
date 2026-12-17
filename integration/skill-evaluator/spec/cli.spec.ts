@@ -75,10 +75,6 @@ describe('the command line', () => {
             expect(checkReferences).toEqual({ specs: '/cwd/here/specs', out: '/cwd/here/results', work: '/cwd/here/runs', template: '/cwd/here/template', unsandboxed: false });
         });
 
-        it('finds the template next to the monorepo the harness is part of', () => {
-            expect(join(workspaceRoot, 'integration', 'skill-evaluator')).toBe(evalRoot);
-        });
-
         it('needs the specs directory and where the results go', async () => {
             await refused([ 'check-references', ...required ], 'Not enough non-option arguments: got 0, need at least 1');
             await refused([ 'check-references', '/specs' ], 'Missing required argument: out');

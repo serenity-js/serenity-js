@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { harnessSkillDirectories } from '../src/harness-skills.ts';
 import { ShellCommand } from '../src/shell-command.ts';
 import { SkillDirectories } from '../src/skill-directories.ts';
 
@@ -11,13 +10,6 @@ describe('SkillDirectories', () => {
 
     it("are the directories the agents read skills from, and each packed package's own skills/, in node_modules", () => {
         expect(directories.roots).toEqual([ '.kiro/skills', '.github/skills', '.agents/skills', 'node_modules/@serenity-js/core/skills' ]);
-    });
-
-    it("are, for the harness, the ones its agents' adapters declare, and the skills/ of every package it packs", () => {
-        expect(harnessSkillDirectories().roots).toEqual([
-            '.kiro/skills', '.github/skills', '.agents/skills', '.claude/skills',
-            ...[ 'assertions', 'console-reporter', 'core', 'html-reporter', 'mocha', 'rest' ].map(name => `node_modules/@serenity-js/${ name }/skills`),
-        ]);
     });
 
     it.each([

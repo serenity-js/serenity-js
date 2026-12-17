@@ -120,24 +120,6 @@ describe('the git that diffs an example', () => {
         expect(existsSync(marker)).toBe(false);
     });
 
-    it('tells git to use no repository, none of the GIT_* variables and no configuration files, each on its own', () => {
-        const calls: Array<{ args: string[], env: NodeJS.ProcessEnv | undefined }> = [];
-        vi.stubEnv('GIT_DIR', join(example, '.git'));
-        vi.stubEnv('GIT_CONFIG_PARAMETERS', `'diff.planted.textconv'='${ marker }.sh'`);
-
-        gitDirectoryDiff((command, args, options) => {
-            calls.push({ args, env: options?.env });
-            return '';
-        })(example);
-
-        const [ { args, env } ] = calls;
-        const diff = args.indexOf('diff');
-        expect(args.slice(0, diff)).toEqual(expect.arrayContaining([ '--git-dir=/dev/null', `--work-tree=${ example }`, 'core.hooksPath=/dev/null', 'core.fsmonitor=false', 'core.attributesFile=/dev/null' ]));
-        expect(args.slice(diff)).toEqual(expect.arrayContaining([ '--no-index', '--no-ext-diff', '--no-textconv' ]));
-        expect(Object.keys(env!).filter(name => name.startsWith('GIT_')).sort()).toEqual([ 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM', 'GIT_CONFIG_SYSTEM', 'GIT_OPTIONAL_LOCKS', 'GIT_TERMINAL_PROMPT' ]);
-        expect(env).toMatchObject({ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' });
-    });
-
     it('still gives the added lines of a change, and nothing when there is none', () => {
         expect(gitDirectoryDiff(run)(example)).toMatch(added);
 

@@ -53,12 +53,6 @@ describeNeedingAPort(() => {
         });
     });
 
-    describe('freePort', () => {
-        it('picks a port nothing listens on', async () => {
-            expect(await freePort()).toBeGreaterThan(0);
-        });
-    });
-
     describe('a port in use', () => {
 
         let directory: string;

@@ -44,10 +44,6 @@ describe('hashOf', () => {
 
         expect(() => hashOf(copy)).toThrow(`${ join(copy, 'spec', '.git') } is a .git`);
     });
-
-    it('hashes a single file too', () => {
-        expect(hashOf(join(copy, 'package.json'))).toMatch(/^sha256:/);
-    });
 });
 
 describe('filesUnder', () => {

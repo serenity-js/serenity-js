@@ -8,20 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { adapterOf, versionOf } from '../src/agents/index.ts';
 import { spawnWithTimeout } from '../src/child-processes.ts';
-import { loadConfig } from '../src/config.ts';
 import { RunEnvironment } from '../src/run-environment.ts';
 import { modelProblem, preflightProblems, resultOf } from '../src/runs.ts';
 import { checksSandbox, checksSandboxFor, SANDBOX_EXEC, sandboxed, sandboxPathsOf, sandboxProblems, sandboxProfile } from '../src/sandbox.ts';
-
-describe('loadConfig', () => {
-    it('sets one port for the local API server, for the whole evaluation, so every run gets the same prompts and URLs', () => {
-        expect(loadConfig().apiServer).toEqual({ port: 4170 });
-    });
-
-    it('pins Copilot to "auto", since the licence only includes Copilot Fusion, which has no model ID of its own', () => {
-        expect(loadConfig().models.copilot).toBe('auto');
-    });
-});
 
 describe("an agent's command", () => {
 

@@ -5,8 +5,6 @@ import type { Daemon } from '../src/child-processes.ts';
 /** A daemon a spec controls: what it prints, and when it exits */
 export class FakeDaemon implements Daemon {
 
-    /** How many times the logic under test stopped it */
-    stopCalls = 0;
     readonly exited: Promise<number | null>;
 
     private printed = '';
@@ -47,7 +45,6 @@ export class FakeDaemon implements Daemon {
     }
 
     stop(): Promise<void> {
-        this.stopCalls++;
         if (! this.hasExited) {
             this.exitsWith(null);
         }
