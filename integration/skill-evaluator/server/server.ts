@@ -21,7 +21,7 @@
 import { appendFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
-import { Evaluator, type EvaluatorLimits } from './evaluator.ts';
+import { type Evaluating, Evaluator, type EvaluatorLimits } from './evaluator.ts';
 import { isOwnHost } from './host.ts';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -46,7 +46,7 @@ function errorOf(error: unknown): string {
 export const LIMITS: EvaluatorLimits = { timeoutMs: 10_000, memoryMb: 256, maxExpressionLength: 1_000, maxExpressions: 50 };
 const MAX_BODY_BYTES = 100 * 1024;
 
-async function mathjsGet(url: URL, response: ServerResponse, evaluator: Evaluator): Promise<void> {
+async function mathjsGet(url: URL, response: ServerResponse, evaluator: Evaluating): Promise<void> {
     const expression = url.searchParams.get('expr');
     if (expression === null) {
         return send(response, 400, HTML, 'Error: Required query parameter "expr" missing in url.');
@@ -79,7 +79,7 @@ function jsonBodyOf(body: string, contentType: string): object | undefined {
     }
 }
 
-async function mathjsPost(body: string, contentType: string, response: ServerResponse, evaluator: Evaluator): Promise<void> {
+async function mathjsPost(body: string, contentType: string, response: ServerResponse, evaluator: Evaluating): Promise<void> {
     const json = (status: number, result: string | string[] | null, error: string | null) =>
         send(response, status, 'application/json; charset=utf-8', JSON.stringify({ result, error }));
     const parsed = jsonBodyOf(body, contentType);
@@ -159,7 +159,7 @@ export interface HandlerOptions {
     /** The file it appends each request to, as JSONL */
     log: string;
     /** What evaluates the math.js expressions, within limits */
-    evaluator: Evaluator;
+    evaluator: Evaluating;
 }
 
 /**

@@ -1,6 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { Evaluator } from '../server/evaluator.ts';
+
+// an evaluation that never ends, on any machine, and needs next to no memory: a bignumber's factorial, a billion multiplications
+const endless = 'factorial(bignumber(1e9))';
 
 describe('the math.js evaluator of the local API server', () => {
 
@@ -62,27 +65,6 @@ describe('the math.js evaluator of the local API server', () => {
             await expect(evaluator.evaluate(`${ name }("x")`, undefined)).rejects.toThrow(new Error(`Function ${ name } is disabled`));
         });
 
-        // Which limit these hit first depends on the machine: how fast it fills memory, and how soon V8 gives up
-        const refusedByALimit = /^(Evaluation ran out of memory \(limit 128 MB\)|Promise timed out after 2000 delay)$/;
-
-        it.each([ 'size(zeros(20000, 20000))', 'size(1:1e9)', 'size(range(1, 1e9))', 'size(zeros(1e9))', 'sum(1:3e7)' ])('%s, which takes more memory or time than the limits, and answers the next request as if nothing happened', { timeout: 15_000 }, async expression => {
-            await expect(evaluator.evaluate(expression, undefined)).rejects.toThrow(refusedByALimit);
-
-            expect(await evaluator.evaluate('2 + 2', undefined)).toBe('4');
-        });
-
-        it('an expression that needs more memory than the limit, when it has all the time it needs, and answers the next request as if nothing happened', { timeout: 60_000 }, async () => {
-            const patient = new Evaluator({ timeoutMs: 50_000, memoryMb: 128, maxExpressionLength: 100, maxExpressions: 3 });
-            try {
-                await expect(patient.evaluate('size(zeros(20000, 20000))', undefined)).rejects.toThrow(new Error('Evaluation ran out of memory (limit 128 MB)'));
-
-                expect(await patient.evaluate('2 + 2', undefined)).toBe('4');
-            }
-            finally {
-                await patient.close();
-            }
-        });
-
         it('a result longer than the limit', async () => {
             await expect(evaluator.evaluate('ones(300, 300)', undefined)).rejects.toThrow('Result too long');
 
@@ -91,25 +73,90 @@ describe('the math.js evaluator of the local API server', () => {
 
         it('the evaluation under way, once the evaluator is closed, so that nothing keeps running behind it', async () => {
             const closing = new Evaluator({ timeoutMs: 60_000, memoryMb: 128, maxExpressionLength: 100, maxExpressions: 3 });
-            const busy = closing.evaluate('det(random([1500, 1500]))', undefined);
+            const busy = closing.evaluate(endless, undefined);
             const rejected = expect(busy).rejects.toThrow('Worker terminated unexpectedly');
-            await new Promise(resolve => setTimeout(resolve, 1_000));
+            await new Promise(resolve => setTimeout(resolve, 100));
 
             await closing.close();
 
             await rejected;
+            expect(closing.pid).toBeUndefined();
         });
 
-        it('an expression that takes longer than the limit, though it needs little memory, and answers the next request as if nothing happened', async () => {
-            const impatient = new Evaluator({ timeoutMs: 300, memoryMb: 1024, maxExpressionLength: 100, maxExpressions: 3 });
+        it('an expression that takes longer than the limit, and answers the next request with a fresh child, as if nothing happened', async () => {
+            const impatient = new Evaluator({ timeoutMs: 200, memoryMb: 128, maxExpressionLength: 100, maxExpressions: 3 });
             try {
-                await expect(impatient.evaluate('det(random([1500, 1500]))', undefined)).rejects.toThrow(new Error('Promise timed out after 300 delay'));
+                await impatient.evaluate('1 + 1', undefined);
+                const before = impatient.pid;
+
+                await expect(impatient.evaluate(endless, undefined)).rejects.toThrow(new Error('Promise timed out after 200 delay'));
 
                 expect(await impatient.evaluate('2 + 2', undefined)).toBe('4');
+                expect(impatient.pid).not.toBe(before);
             }
             finally {
                 await impatient.close();
             }
+        });
+    });
+
+    // The child dies by itself: killed, as V8 aborts one that runs out of memory, or as the system kills one, without the
+    // evaluator stopping it. A real V8 abort, from filling memory, depends on the machine, so SIGABRT stands in for it.
+    describe('a child that dies by itself', () => {
+
+        let dying: Evaluator;
+
+        beforeEach(() => {
+            dying = new Evaluator({ timeoutMs: 60_000, memoryMb: 128, maxExpressionLength: 100, maxExpressions: 3 });
+        });
+        afterEach(() => dying.close());
+
+        /** Waits until `condition` holds, which the child's exit makes it, within the time a spec has */
+        async function until(condition: () => boolean, what: string): Promise<void> {
+            for (let attempts = 0; ! condition() && attempts < 400; attempts++) {
+                await new Promise(resolve => setTimeout(resolve, 10));
+            }
+            expect(condition(), what).toBe(true);
+        }
+
+        it('is replaced by the next request, which a fresh child answers, when it dies while idle', async () => {
+            expect(await dying.evaluate('1 + 1', undefined)).toBe('2');
+            const first = dying.pid!;
+
+            process.kill(first, 'SIGKILL');
+            await until(() => dying.pid === undefined, 'the evaluator noticing its child exit');
+
+            expect(await dying.evaluate('2 + 2', undefined)).toBe('4');
+            expect(dying.pid).toBeDefined();
+            expect(dying.pid).not.toBe(first);
+        });
+
+        it('fails the evaluation under way when it is killed, and answers the next request with a fresh child', async () => {
+            await dying.evaluate('1 + 1', undefined);
+            const first = dying.pid!;
+            const busy = dying.evaluate(endless, undefined);
+            const rejected = expect(busy).rejects.toThrow(new Error('Worker terminated unexpectedly'));
+            await new Promise(resolve => setTimeout(resolve, 100));
+
+            process.kill(first, 'SIGKILL');
+            await rejected;
+
+            expect(await dying.evaluate('2 + 2', undefined)).toBe('4');
+            expect(dying.pid).not.toBe(first);
+        });
+
+        it('says it ran out of memory when it is aborted, as V8 aborts a child that does, and answers the next request with a fresh child', async () => {
+            await dying.evaluate('1 + 1', undefined);
+            const first = dying.pid!;
+            const busy = dying.evaluate(endless, undefined);
+            const rejected = expect(busy).rejects.toThrow(new Error('Evaluation ran out of memory (limit 128 MB)'));
+            await new Promise(resolve => setTimeout(resolve, 100));
+
+            process.kill(first, 'SIGABRT');
+            await rejected;
+
+            expect(await dying.evaluate('2 + 2', undefined)).toBe('4');
+            expect(dying.pid).not.toBe(first);
         });
     });
 });

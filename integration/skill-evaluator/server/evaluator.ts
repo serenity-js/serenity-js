@@ -17,7 +17,14 @@ export interface EvaluatorLimits {
     maxExpressions: number;
 }
 
-export class Evaluator {
+/** What the server asks of what evaluates its expressions, which a spec can stand in for */
+export interface Evaluating {
+    /** The result of an expression, or of each of a list of them, as text; rejects with why it can't */
+    evaluate(expression: string, precision: number | undefined): Promise<string>;
+    evaluate(expression: string[], precision: number | undefined): Promise<string[]>;
+}
+
+export class Evaluator implements Evaluating {
 
     private readonly limits: EvaluatorLimits;
     private process: ChildProcess | undefined;
@@ -47,6 +54,11 @@ export class Evaluator {
         const answer = this.queue.then(() => this.run(expression, precision));
         this.queue = answer.catch(() => undefined);
         return answer;
+    }
+
+    /** The process id of the child that evaluates, `undefined` while there is none: before the first expression, and after one has exited */
+    get pid(): number | undefined {
+        return this.process?.pid;
     }
 
     async close(): Promise<void> {
