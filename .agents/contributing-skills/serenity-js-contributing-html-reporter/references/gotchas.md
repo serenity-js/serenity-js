@@ -228,6 +228,12 @@ If integration tests fail to start, check for port conflicts. Kill stale servers
 pkill -f 'http-server.*8080'; pkill -f 'http-server.*8090'; sleep 2
 ```
 
+### Stories mount when their interaction object is first used
+
+`story(...).as(View)` doesn't mount the component; the first question or task on the view does. An interaction object
+located from the page rather than from the view, e.g. `new PhotoStrip(PageElement.located(...))`, finds nothing if
+it's used first, and `captions()` returns `[]` instead of failing. Start with `Ensure.that(view, isPresent())`.
+
 ### Prefer the `interactionObject` fixture over `mount` for IO-based component tests
 
 The html-reporter's `interactionObject` fixture (in `spec/app/story-fixtures.ts`) avoids the type collision with Playwright's built-in `mount` and is more concise. This is specific to the html-reporter's component test setup — user-facing projects should use the built-in `story` fixture from `@serenity-js/playwright-test` instead (see `story("path").as(IOClass)` pattern).

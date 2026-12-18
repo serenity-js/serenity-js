@@ -137,6 +137,12 @@ function mergeOutlineExamples(
 
     mergedRecord.duration = entries.reduce((sum, e) => sum + e.record.duration, 0);
 
+    // The outline starts with its first example, so screenshot offsets of every example are measured from there
+    mergedRecord.startedAt = entries.reduce(
+        (earliest, e) => new Date(e.record.startedAt).getTime() < new Date(earliest).getTime() ? e.record.startedAt : earliest,
+        entries[0].record.startedAt,
+    );
+
     delete (mergedRecord as any).retries;
     delete (mergedRecord as any).attempts;
 

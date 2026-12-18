@@ -22,13 +22,15 @@ interface ActivityRowProps {
 
 export function ActivityRow({ activity, displayName, hasChildren, expanded, onToggle, hasRestQuery, restExpanded, onToggleRest, summaryText }: ActivityRowProps): ReturnType<typeof html> {
     const hashNav = useHashHistory();
-    const hasPhoto = activity.artifacts && activity.artifacts.some(a => a.path && a.path.endsWith('.png'));
+    const photoPath = activity.artifacts?.find(a => a.path && a.path.endsWith('.png'))?.path;
+    const hasPhoto = !!photoPath;
 
     const scrollToPhoto = (e: Event) => {
         e.stopPropagation();
-        const photos = document.querySelectorAll('.photo-strip-item');
+        const photos = document.querySelectorAll<HTMLElement>('.photo-strip-item');
         for (const p of photos) { p.classList.remove('photo-highlight'); }
-        const index = [...photos].findIndex(p => p.querySelector('.photo-strip-caption')?.textContent === activity.name);
+        // Match by path, as steps in different examples of an outline often share a name
+        const index = [...photos].findIndex(p => p.dataset.path === photoPath);
         if (index >= 0) {
             hashNav.setParam('photo', String(index));
             const element = document.getElementById('photo-' + index);

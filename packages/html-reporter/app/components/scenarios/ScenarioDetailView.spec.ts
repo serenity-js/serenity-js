@@ -1,7 +1,9 @@
-import { Ensure, equals, includes } from '@serenity-js/assertions';
+import { Ensure, equals, includes, isPresent } from '@serenity-js/assertions';
 import { describe, it } from '@serenity-js/playwright-test';
+import { By, PageElement } from '@serenity-js/web';
 
 import { minimalData } from '../../../spec/app/data-factories.js';
+import { PhotoStrip } from '../../../src/serenity/scenarios/PhotoStrip.serenity.js';
 import { ScenarioDetailView } from '../../../src/serenity/scenarios/ScenarioDetailView.serenity.js';
 
 describe('ScenarioDetailView interaction object', () => {
@@ -465,5 +467,43 @@ describe('ScenarioDetailView — historical run video', () => {
                 Ensure.that(view.videoSource(), equals('test-runs/43/video-43.webm')),
             );
         });
+    });
+});
+
+describe('ScenarioDetailView — screenshots of an earlier run', () => {
+
+    // The story mounts when its view is first used, so the test checks the view is present before using this page-level object
+    const photoStrip = new PhotoStrip(PageElement.located(By.css('[data-testid="photo-strip"]')).describedAs('photo strip'));
+
+    it('measures screenshot times from when the scenario started in that run', async ({ story, actor }) => {
+        const screenshotAt = (startedAt: string) => [{
+            name: 'she logs in', outcome: 'SUCCESS', duration: 100,
+            startedAt, children: [], artifacts: [{ path: 'test-runs/run/login.png', type: 'screenshot' }],
+        }];
+
+        const data = minimalData({
+            scenarios: [{
+                name: 'logging in', category: 'Suite', outcome: 'SUCCESS', duration: 1000,
+                startedAt: '2024-06-15T14:30:00.000Z',
+                source: { path: 'spec/login.spec.ts', line: 3 },
+                tags: [],
+                activities: screenshotAt('2024-06-15T14:30:00.300Z'),
+                executionHistory: [
+                    { outcome: 'SUCCESS', run: '#42', timestamp: RUN_42_TIMESTAMP, startedAt: '2024-06-14T10:00:05.000Z', duration: 1000, activities: screenshotAt('2024-06-14T10:00:05.700Z') },
+                    { outcome: 'SUCCESS', run: '#43', timestamp: '2024-06-15T14:30:00.000Z', startedAt: '2024-06-15T14:30:00.000Z', duration: 1000, activities: screenshotAt('2024-06-15T14:30:00.300Z') },
+                ],
+            }],
+            history: [
+                passedRunSummary(RUN_42_TIMESTAMP, '#42', 1000),
+                passedRunSummary('2024-06-15T14:30:00.000Z', '#43', 1000),
+            ],
+        });
+
+        const view = story('components/scenarios/ScenarioDetailView/Default', { ...data, scenarioId: `spec/login.spec.ts:3?run=${ RUN_42_TIMESTAMP }` }).as(ScenarioDetailView);
+
+        await actor.attemptsTo(
+            Ensure.that(view, isPresent()),
+            Ensure.that(photoStrip.timeOffsets(), equals([ '+700ms' ])),
+        );
     });
 });
