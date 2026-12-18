@@ -201,8 +201,8 @@ importers:
         specifier: 9.0.0
         version: 9.0.0(supports-color@8.1.1)
       '@puppeteer/browsers':
-        specifier: 3.3.2
-        version: 3.3.2(yauzl@3.4.0)
+        specifier: 3.3.3
+        version: 3.3.3(yauzl@3.4.0)
       '@stylistic/eslint-plugin':
         specifier: 6.1.0
         version: 6.1.0(eslint@10.12.0(jiti@2.7.0)(supports-color@8.1.1))
@@ -5468,19 +5468,6 @@ packages:
     resolution: {integrity: sha512-5EUZSUIc37H6aIXyWO0Z4y8NlF8NnjgmqeQgOGiswAU7pY0HOo16ho4+alIWmSfdZnjqBRawMsP3I5YqLSn6kw==}
     engines: {node: '>=18'}
     hasBin: true
-
-  '@puppeteer/browsers@3.3.2':
-    resolution: {integrity: sha512-1rWoNCQQycUgZX0Wtn3yQBO58zxFaQa6DXMXLHZC4lNPpS5SJ1FDEzdl5iNf6d4TXERXdAl9j7aw1h8it8VqFA==}
-    engines: {node: '>=22.12.0'}
-    hasBin: true
-    peerDependencies:
-      proxy-agent: '>=8.0.1'
-      yauzl: ^3.4.0
-    peerDependenciesMeta:
-      proxy-agent:
-        optional: true
-      yauzl:
-        optional: true
 
   '@puppeteer/browsers@3.3.3':
     resolution: {integrity: sha512-Spnk3z9f0kdpv2MDtrYKLBgfiOHZS8VpoSPUMRtvNSByTR6cwZqNoQkHebwKTfFiKhzYrFJs4TvEnegFjGAf2g==}
@@ -15095,13 +15082,6 @@ snapshots:
       - bare-buffer
       - react-native-b4a
       - supports-color
-
-  '@puppeteer/browsers@3.3.2(yauzl@3.4.0)':
-    dependencies:
-      modern-tar: 0.8.7
-      yargs: 18.2.1
-    optionalDependencies:
-      yauzl: 3.4.0
 
   '@puppeteer/browsers@3.3.3(yauzl@3.4.0)':
     dependencies:
