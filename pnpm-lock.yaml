@@ -1732,8 +1732,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/jasmine
       jasmine:
-        specifier: 6.3.0
-        version: 6.3.0
+        specifier: 7.1.0
+        version: 7.1.0
     devDependencies:
       '@serenity-js/html-reporter':
         specifier: workspace:*
@@ -2152,8 +2152,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/web
       jasmine:
-        specifier: 6.3.0
-        version: 6.3.0
+        specifier: 7.1.0
+        version: 7.1.0
       protractor:
         specifier: 7.0.0
         version: 7.0.0(supports-color@11.0.0)
@@ -2510,8 +2510,8 @@ importers:
         specifier: 12.0.0
         version: 12.0.0
       jasmine:
-        specifier: 6.3.0
-        version: 6.3.0
+        specifier: 7.1.0
+        version: 7.1.0
       mocha:
         specifier: 12.0.3
         version: 12.0.3
@@ -2735,8 +2735,8 @@ importers:
         specifier: 12.0.0
         version: 12.0.0
       jasmine:
-        specifier: 6.3.0
-        version: 6.3.0
+        specifier: 7.1.0
+        version: 7.1.0
       mocha:
         specifier: 12.0.3
         version: 12.0.3
@@ -3132,8 +3132,8 @@ importers:
         specifier: 12.0.0
         version: 12.0.0
       jasmine:
-        specifier: 6.3.0
-        version: 6.3.0
+        specifier: 7.1.0
+        version: 7.1.0
       mocha:
         specifier: 12.0.3
         version: 12.0.3
@@ -9113,6 +9113,9 @@ packages:
   jasmine-core@6.3.0:
     resolution: {integrity: sha512-eMm5qBovNjNoGOcgE/W207+wrcK5zrQv0Rg/rWGboUJUmZp0dFCpHTyjpuDAfCwRCqg7f9U2q2jtv/aUuzdCQg==}
 
+  jasmine-core@7.1.0:
+    resolution: {integrity: sha512-1/3PQ6jz1bFE+rBBiOtx51lvmgC8ZZyc/53aQ78yFwr7EehR2y8nhEAA/LfDKGVlHDHT/uf+jwsE05m3Uheezg==}
+
   jasmine@2.8.0:
     resolution: {integrity: sha512-KbdGQTf5jbZgltoHs31XGiChAPumMSY64OZMWLNYnEnMfG5uwGBhffePwuskexjT+/Jea/gU3qAU8344hNohSw==}
     hasBin: true
@@ -9123,6 +9126,10 @@ packages:
 
   jasmine@6.3.0:
     resolution: {integrity: sha512-u6L7yYtrtS1JALlp7f4k7Wz7o7ZKXauSKKkXc0L3qUkKrdaxYvNiMHhHp5gtTuVZZXVihXRxS7bWwDBX1wJ7EQ==}
+    hasBin: true
+
+  jasmine@7.1.0:
+    resolution: {integrity: sha512-skmdVJR8XyxaWcXCw3LFeSilfJx15yAu2bOpBXqnjytn/jBb+eP3HRjAAwAlXQN23wppRtqTqTQU3MzlIjUG0g==}
     hasBin: true
 
   jasminewd2@2.2.0:
@@ -19347,6 +19354,8 @@ snapshots:
 
   jasmine-core@6.3.0: {}
 
+  jasmine-core@7.1.0: {}
+
   jasmine@2.8.0:
     dependencies:
       exit: 0.1.2
@@ -19363,6 +19372,12 @@ snapshots:
       '@jasminejs/reporters': 1.1.0
       glob: 13.0.7
       jasmine-core: 6.3.0
+
+  jasmine@7.1.0:
+    dependencies:
+      '@jasminejs/reporters': 1.1.0
+      glob: 14.0.9
+      jasmine-core: 7.1.0
 
   jasminewd2@2.2.0: {}
 
