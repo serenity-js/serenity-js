@@ -40,7 +40,7 @@ jobs:
         if: matrix.language == 'javascript-typescript'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 24.24.0
+          node-version: 26.15.1
 
       # Initializes the CodeQL tools for scanning.
       - name: Initialize CodeQL
