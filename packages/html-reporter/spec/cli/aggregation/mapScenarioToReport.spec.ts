@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ExecutionFailedWithAssertionError, ExecutionFailedWithError, ExecutionSuccessful } from '@serenity-js/core/model';
 
-import { buildExecutionHistory } from '../../../src/cli/aggregation/mapScenarioToReport.js';
+import { buildExecutionHistory, enrichSingleScenario } from '../../../src/cli/aggregation/mapScenarioToReport.js';
 import type { RunData, SceneRecord } from '../../../src/cli/model/RunData.js';
 
 function createScene(overrides: Partial<SceneRecord> & { name: string; source: { path: string; line: number } }): SceneRecord {
@@ -239,5 +239,65 @@ test.describe('buildExecutionHistory', () => {
                 }],
             }],
         });
+    });
+});
+
+test.describe('the start time of a scenario outline saved by an earlier version', () => {
+
+    // Before #3669, a merged outline took its start time from its last example,
+    // so it started after the steps of every earlier example.
+    function outlineSavedWithItsLastExamplesStartTime(): SceneRecord {
+        const example = (username: string, stepStartedAt: string) => ({
+            name: 'Examples',
+            values: { username },
+            outcome: { code: ExecutionSuccessful.Code },
+            duration: 1000,
+            activities: [{
+                type: 'Task',
+                name: `she logs in using "${ username }"`,
+                outcome: { code: ExecutionSuccessful.Code },
+                duration: 1000,
+                startedAt: stepStartedAt,
+                children: [],
+            }],
+        });
+
+        return createScene({
+            name: 'outline',
+            source: { path: 'features/a.feature', line: 3 },
+            startedAt: '2024-06-14T10:00:02.000Z',
+            activities: [],
+            scenarioOutline: {
+                template: 'When she logs in using "<username>"',
+                parameters: [
+                    example('tomsmith', '2024-06-14T10:00:00.100Z'),
+                    example('foobar', '2024-06-14T10:00:02.100Z'),
+                ],
+            },
+        } as Partial<SceneRecord> & { name: string; source: { path: string; line: number } });
+    }
+
+    test('is no later than its first step, in the execution history', () => {
+        const scene = outlineSavedWithItsLastExamplesStartTime();
+
+        const history = buildExecutionHistory(scene, [ createRun({ scenes: [ scene ] }) ]);
+
+        expect(history[0].startedAt).toBe('2024-06-14T10:00:00.100Z');
+    });
+
+    test('is no later than its first step, in the latest run', () => {
+        const scene = outlineSavedWithItsLastExamplesStartTime();
+
+        const scenario = enrichSingleScenario(scene, []);
+
+        expect(scenario.startedAt).toBe('2024-06-14T10:00:00.100Z');
+    });
+
+    test('is kept when it is already earlier than its first step', () => {
+        const scene = { ...outlineSavedWithItsLastExamplesStartTime(), startedAt: '2024-06-14T10:00:00.000Z' } as SceneRecord;
+
+        const scenario = enrichSingleScenario(scene, []);
+
+        expect(scenario.startedAt).toBe('2024-06-14T10:00:00.000Z');
     });
 });
