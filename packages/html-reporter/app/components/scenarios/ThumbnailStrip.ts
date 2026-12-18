@@ -20,7 +20,7 @@ export function ThumbnailStrip({ photos, onPhotoClick }: ThumbnailStripProps): R
         <div class="card-title">Screenshots (${photos.length})</div>
         <div class="photo-strip${stripFadeClass}" id="photo-strip" ref=${stripRef}>
           ${photos.map((photo, index) => html`
-            <div class="photo-strip-item" id=${'photo-' + index}>
+            <div class="photo-strip-item" id=${'photo-' + index} data-path=${photo.path}>
               <img src=${photo.path} loading="lazy" alt=${photo.name} onClick=${() => onPhotoClick(index)} />
               <div class="photo-strip-caption">${photo.name}</div>
               <div class="photo-strip-time">${photo.wallClock ? new Date(photo.wallClock).toLocaleTimeString() : ''} · +${formatDuration(photo.offsetMs)}</div>
