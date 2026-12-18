@@ -19,11 +19,10 @@
   ],
   "scripts": {
     "clean": "rimraf target",
-    "test": "failsafe clean test:acceptance test:report",
+    "test": "failsafe clean test:acceptance",
     "test:acceptance": "cross-env PORT=8081 start-server-and-test start http://localhost:8081 test:acceptance:run",
     "start": "web-specs-start",
-    "test:acceptance:run": "c8 protractor protractor.conf.js",
-    "test:report": "serenity-bdd run"
+    "test:acceptance:run": "c8 protractor protractor.conf.js"
   },
   "repository": {
     "type": "git",

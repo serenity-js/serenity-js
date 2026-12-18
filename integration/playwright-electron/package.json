@@ -19,9 +19,8 @@
   ],
   "scripts": {
     "clean": "rimraf target",
-    "test": "failsafe clean test:acceptance test:report",
-    "test:acceptance": "xvfb-maybe c8 mocha --config .mocharc.yml",
-    "test:report": "serenity-bdd run"
+    "test": "failsafe clean test:acceptance",
+    "test:acceptance": "xvfb-maybe c8 mocha --config .mocharc.yml"
   },
   "repository": {
     "type": "git",

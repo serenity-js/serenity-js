@@ -2338,6 +2338,46 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
+  integration/serenity-bdd:
+    dependencies:
+      '@integration/testing-tools':
+        specifier: workspace:*
+        version: link:../testing-tools
+      '@serenity-js/assertions':
+        specifier: workspace:*
+        version: link:../../packages/assertions
+      '@serenity-js/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@serenity-js/mocha':
+        specifier: workspace:*
+        version: link:../../packages/mocha
+      '@serenity-js/serenity-bdd':
+        specifier: workspace:*
+        version: link:../../packages/serenity-bdd
+    devDependencies:
+      '@serenity-js/html-reporter':
+        specifier: workspace:*
+        version: link:../../packages/html-reporter
+      '@types/chai':
+        specifier: 4.3.20
+        version: 4.3.20
+      '@types/mocha':
+        specifier: 10.0.10
+        version: 10.0.10
+      c8:
+        specifier: 12.0.0
+        version: 12.0.0
+      mocha:
+        specifier: 12.0.3
+        version: 12.0.3
+      ts-node:
+        specifier: 10.9.2
+        version: 10.9.2(@types/node@24.19.5)(typescript@5.9.3)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
   integration/testing-tools:
     dependencies:
       '@types/chai':

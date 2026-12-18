@@ -21,13 +21,12 @@
     "clean": "rimraf target",
     "test:devtools": "cross-env PROTOCOL=devtools npm test",
     "test:webdriver": "cross-env PROTOCOL=webdriver npm test",
-    "test": "cross-env PORT=8080 failsafe clean test:acceptance test:report",
+    "test": "cross-env PORT=8080 failsafe clean test:acceptance",
     "test:acceptance": "start-server-and-test start 'http://localhost:8080' test:acceptance:run",
     "start": "web-specs-start",
     "test:acceptance:run": "failsafe test:acceptance:run:default test:acceptance:run:type-only-imports",
     "test:acceptance:run:default": "cross-env-shell c8 --reports-dir=\"./target/coverage/\" wdio wdio.conf.ts",
-    "test:acceptance:run:type-only-imports": "wdio type-only-imports/wdio.conf.ts",
-    "test:report": "serenity-bdd run"
+    "test:acceptance:run:type-only-imports": "wdio type-only-imports/wdio.conf.ts"
   },
   "repository": {
     "type": "git",
