@@ -174,12 +174,6 @@ jobs:
           path: integration/*/target/html-report/test-runs/
           retention-days: 3
           if-no-files-found: ignore
-      - name: Upload test reports
-        if: failure()
-        uses: ./.github/actions/upload-compressed-artifact
-        with:
-          artifact-name: 'test-integration-reports-${{ matrix.module }}'
-          artifact-path: 'package.json "integration/*/target"'
       - name: Qlty
         uses: ./.github/actions/qlty
         with:
@@ -226,12 +220,6 @@ jobs:
           path: integration/*/target/html-report/test-runs/
           retention-days: 3
           if-no-files-found: ignore
-      - name: Upload test reports
-        if: failure()
-        uses: ./.github/actions/upload-compressed-artifact
-        with:
-          artifact-name: 'test-integration-reports-${{ matrix.module }}'
-          artifact-path: 'package.json "integration/*/target"'
       - name: Qlty
         uses: ./.github/actions/qlty
         with:
@@ -281,12 +269,6 @@ jobs:
           path: integration/*/target/html-report/test-runs/
           retention-days: 3
           if-no-files-found: ignore
-      - name: Upload test reports
-        if: failure()
-        uses: ./.github/actions/upload-compressed-artifact
-        with:
-          artifact-name: 'test-integration-reports-${{ matrix.module }}'
-          artifact-path: 'package.json "integration/*/target"'
       - name: Qlty
         uses: ./.github/actions/qlty
         with:
