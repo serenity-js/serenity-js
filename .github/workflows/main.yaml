@@ -181,8 +181,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Node
         uses: ./.github/actions/setup-node-container
-      - name: Set up Java
-        uses: ./.github/actions/setup-java
       - name: Download compiled libs
         uses: ./.github/actions/download-compressed-artifact
         with:
@@ -199,12 +197,6 @@ jobs:
           path: integration/*/target/html-report/test-runs/
           retention-days: 3
           if-no-files-found: ignore
-      - name: Upload test reports
-        if: failure()
-        uses: ./.github/actions/upload-compressed-artifact
-        with:
-          artifact-name: 'test-integration-reports-${{ matrix.module }}'
-          artifact-path: 'package.json "integration/*/target/site/serenity"'
       - name: Qlty
         uses: ./.github/actions/qlty
         with:
@@ -235,8 +227,6 @@ jobs:
         uses: ./.github/actions/setup-node-container
         with:
           browsers: 'protractor'
-      - name: Set up Java
-        uses: ./.github/actions/setup-java
       - name: Download compiled libs
         uses: ./.github/actions/download-compressed-artifact
         with:
@@ -253,12 +243,6 @@ jobs:
           path: integration/*/target/html-report/test-runs/
           retention-days: 3
           if-no-files-found: ignore
-      - name: Upload test reports
-        if: failure()
-        uses: ./.github/actions/upload-compressed-artifact
-        with:
-          artifact-name: 'test-integration-reports-${{ matrix.module }}'
-          artifact-path: 'package.json "integration/*/target/site/serenity"'
       - name: Qlty
         uses: ./.github/actions/qlty
         with:
@@ -292,8 +276,6 @@ jobs:
         uses: ./.github/actions/setup-node-container
         with:
           browsers: 'webdriverio'
-      - name: Set up Java
-        uses: ./.github/actions/setup-java
       - name: Download compiled libs
         uses: ./.github/actions/download-compressed-artifact
         with:
@@ -310,12 +292,6 @@ jobs:
           path: integration/*/target/html-report/test-runs/
           retention-days: 3
           if-no-files-found: ignore
-      - name: Upload test reports
-        if: failure()
-        uses: ./.github/actions/upload-compressed-artifact
-        with:
-          artifact-name: 'test-integration-reports-${{ matrix.module }}'
-          artifact-path: 'package.json "integration/*/target"'
       - name: Qlty
         uses: ./.github/actions/qlty
         with:
@@ -426,6 +402,55 @@ jobs:
             pnpm run check-skipped --may-skip 'sandboxed > under sandbox-exec'
           fi
 
+  test-integration-serenity-bdd:
+    name: 'Integration: Serenity BDD'
+    needs:
+      - lint
+      - compile
+    runs-on: ubuntu-26.04
+    container:
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
+    permissions:
+      checks: write
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Node
+        uses: ./.github/actions/setup-node-container
+      # The module runs the Serenity BDD CLI, which needs Java; 25 is the latest long-term support release
+      - name: Set up Java
+        uses: ./.github/actions/setup-java
+        with:
+          java-version: '25'
+      - name: Download compiled libs
+        uses: ./.github/actions/download-compressed-artifact
+        with:
+          artifact-name: 'compiled-libs'
+      - name: Test
+        run: |
+          mkdir target && \
+          make INTEGRATION_SCOPE=serenity-bdd integration-test
+      - name: Upload html-report data
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: 'html-report-data-serenity-bdd-attempt-${{ github.run_attempt }}'
+          path: integration/*/target/html-report/test-runs/
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Upload test reports
+        if: failure()
+        uses: ./.github/actions/upload-compressed-artifact
+        with:
+          artifact-name: 'test-integration-reports-serenity-bdd'
+          artifact-path: 'package.json "integration/serenity-bdd/target/site"'
+      - name: Qlty
+        uses: ./.github/actions/qlty
+        with:
+          files: integration/*/target/coverage/lcov.info
+
   #
   # Reporting
   #
@@ -437,6 +462,7 @@ jobs:
       - test-integration
       - test-integration-playwright
       - test-integration-protractor
+      - test-integration-serenity-bdd
       - test-integration-webdriverio
     runs-on: ubuntu-26.04
     permissions:
@@ -465,6 +491,7 @@ jobs:
       - test-integration
       - test-integration-playwright
       - test-integration-protractor
+      - test-integration-serenity-bdd
       - test-integration-webdriverio
     runs-on: ubuntu-26.04
     container:
@@ -528,6 +555,7 @@ jobs:
       - test-integration
       - test-integration-playwright
       - test-integration-protractor
+      - test-integration-serenity-bdd
       - test-integration-webdriverio
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

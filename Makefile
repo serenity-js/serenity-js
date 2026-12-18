@@ -21,6 +21,7 @@ COMPILE_SCOPE=all
 # protractor-jasmine
 # protractor-mocha
 # protractor-web
+# serenity-bdd
 # webdriverio-8-test-runners
 # webdriverio-8-cucumber
 # webdriverio-8-jasmine
