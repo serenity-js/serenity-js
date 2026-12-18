@@ -1,0 +1,27 @@
+name: Label agent skill reports
+
+on:
+  issues:
+    types: [ opened ]
+
+permissions: {}
+
+jobs:
+  label:
+    name: Add the skills label
+    runs-on: ubuntu-26.04
+    permissions:
+      issues: write
+    steps:
+      - name: Add the skills label to reports that follow the form
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          body="$(printf '%s' "$ISSUE_BODY" | tr -d '\r')"
+
+          if printf '%s\n' "$body" | grep -qx '### Agent' && printf '%s\n' "$body" | grep -qx '### Prompt'; then
+            gh issue edit "$ISSUE_NUMBER" --add-label skills
+          fi
