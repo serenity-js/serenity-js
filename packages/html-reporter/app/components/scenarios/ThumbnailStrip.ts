@@ -16,7 +16,7 @@ export function ThumbnailStrip({ photos, onPhotoClick }: ThumbnailStripProps): R
     const { ref: stripRef, fadeClass: stripFadeClass } = useScrollFade<HTMLDivElement>();
 
     return html`
-      <div class="card mt-md">
+      <div class="card mt-md" data-testid="photo-strip">
         <div class="card-title">Screenshots (${photos.length})</div>
         <div class="photo-strip${stripFadeClass}" id="photo-strip" ref=${stripRef}>
           ${photos.map((photo, index) => html`

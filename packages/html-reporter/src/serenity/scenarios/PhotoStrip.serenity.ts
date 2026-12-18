@@ -108,6 +108,15 @@ export class PhotoStrip<NET> extends InteractionObject<NET> {
             .eachMappedTo(Text)
             .describedAs('photo captions');
 
+    /**
+     * Each photo's offset from the start of the scenario, as displayed, e.g. `+1.5s`.
+     */
+    timeOffsets = (): QuestionAdapter<string[]> =>
+        this.rootElement.elements(By.css('.photo-strip-time'))
+            .eachMappedTo(Text)
+            .as(labels => labels.map(label => label.split(' · ').pop()!.trim()))
+            .describedAs('photo time offsets');
+
     openPhoto = (index: number): Task =>
         Task.where(`#actor opens photo at index ${ index }`,
             Click.on(this.thumbnailImages().nth(index).describedAs(`photo thumbnail #${ index }`)),

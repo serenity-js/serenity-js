@@ -8,6 +8,7 @@ import type {
     ReportActivity,
     ReportExecutionHistoryEntry,
     ReportScenario,
+    ReportScenarioOutline,
 } from '../reporting/ReportData.js';
 
 /**
@@ -22,7 +23,7 @@ export function enrichSingleScenario(scene: SceneRecord, executionHistory: Repor
         category: scene.category,
         outcome: outcomeCodeToDisplayString(scene.outcome.code),
         duration: scene.duration,
-        startedAt: scene.startedAt,
+        startedAt: sceneStartedAt(scene),
         source: scene.source,
         tags: [...new Map(scene.tags.map(t => [t.type + ':' + t.name, t])).values()],
         activities: scene.activities.map(activity => mapActivityOutcome(activity)),
@@ -45,15 +46,7 @@ export function enrichSingleScenario(scene: SceneRecord, executionHistory: Repor
         enriched.video = scene.video;
     }
     if (scene.scenarioOutline) {
-        enriched.scenarioOutline = {
-            template: scene.scenarioOutline.template,
-            parameters: scene.scenarioOutline.parameters.map(ps => ({
-                ...ps,
-                ...(ps.description ? { description: marked.parse(ps.description, { async: false }) as string } : {}),
-                outcome: outcomeCodeToDisplayString(ps.outcome.code),
-                activities: ps.activities.map(activity => mapActivityOutcome(activity)),
-            })),
-        };
+        enriched.scenarioOutline = mapScenarioOutline(scene.scenarioOutline);
     }
     if (scene.attempts) {
         enriched.retries = scene.retries;
@@ -84,9 +77,13 @@ export function buildExecutionHistory(scene: SceneRecord, allRuns: RunData[]): R
             outcome: outcomeCodeToDisplayString(match.outcome.code),
             run: resolveRunLabel(run),
             timestamp: run.startedAt,
+            startedAt: sceneStartedAt(match),
             duration: match.duration,
             activities: match.activities.map(activity => mapActivityOutcome(activity)),
         };
+        if (match.scenarioOutline) {
+            entry.scenarioOutline = mapScenarioOutline(match.scenarioOutline);
+        }
         if (match.error) {
             entry.error = match.error;
         }
@@ -106,6 +103,45 @@ export function buildExecutionHistory(scene: SceneRecord, allRuns: RunData[]): R
         }
         return entry;
     }).filter(Boolean) as ReportExecutionHistoryEntry[];
+}
+
+/**
+ * When the scene started. An outline merged before #3669 recorded the start of its last example,
+ * which is later than the steps of its earlier examples, so it starts no later than its first step.
+ *
+ * @internal
+ */
+function sceneStartedAt(scene: SceneRecord): string {
+    if (!scene.scenarioOutline) {
+        return scene.startedAt;
+    }
+
+    return scene.scenarioOutline.parameters
+        .flatMap(parameterSet => parameterSet.activities)
+        .map(activity => activity.startedAt)
+        .filter((startedAt): startedAt is string => !!startedAt)
+        .reduce(
+            (earliest, startedAt) => new Date(startedAt).getTime() < new Date(earliest).getTime() ? startedAt : earliest,
+            scene.startedAt,
+        );
+}
+
+/**
+ * Maps a recorded scenario outline to its report form: outcome codes become display strings,
+ * and example descriptions are rendered from Markdown.
+ *
+ * @internal
+ */
+function mapScenarioOutline(outline: NonNullable<SceneRecord['scenarioOutline']>): ReportScenarioOutline {
+    return {
+        template: outline.template,
+        parameters: outline.parameters.map(ps => ({
+            ...ps,
+            ...(ps.description ? { description: marked.parse(ps.description, { async: false }) as string } : {}),
+            outcome: outcomeCodeToDisplayString(ps.outcome.code),
+            activities: ps.activities.map(activity => mapActivityOutcome(activity)),
+        })),
+    };
 }
 
 /**

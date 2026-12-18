@@ -142,8 +142,11 @@ export interface ReportExecutionHistoryEntry {
     outcome: string;
     run: string;
     timestamp?: string;
+    /** When the scenario started in this run, as opposed to `timestamp`, when the run started */
+    startedAt?: string;
     duration?: number;
     activities?: ReportActivity[];
+    scenarioOutline?: ReportScenarioOutline;
     error?: ReportError;
     retries?: number;
     attempts?: ReportAttempt[];
