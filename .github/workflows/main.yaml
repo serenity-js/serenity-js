@@ -179,7 +179,7 @@ jobs:
         uses: ./.github/actions/upload-compressed-artifact
         with:
           artifact-name: 'test-integration-reports-${{ matrix.module }}'
-          artifact-path: 'package.json "integration/*/target/site/serenity"'
+          artifact-path: 'package.json "integration/*/target"'
       - name: Qlty
         uses: ./.github/actions/qlty
         with:
@@ -231,7 +231,7 @@ jobs:
         uses: ./.github/actions/upload-compressed-artifact
         with:
           artifact-name: 'test-integration-reports-${{ matrix.module }}'
-          artifact-path: 'package.json "integration/*/target/site/serenity"'
+          artifact-path: 'package.json "integration/*/target"'
       - name: Qlty
         uses: ./.github/actions/qlty
         with:
