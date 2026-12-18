@@ -111,12 +111,12 @@ dependencies follow the dependency rule: abstractions never depend on concretion
 - **Coverage**: c8
 - **Linting**: ESLint with TypeScript, Unicorn, simple-import-sort, and Mocha plugins
 - **Value Objects**: tiny-types
-- **Node.js**: ^22.22.2 || ^24.15.0
+- **Node.js**: ^22.22.2 || ^24.15.0 || ^26.0.0
 
 ## Build Commands
 
 ```bash
-make install                                    # Install npm deps (no browsers)
+make install                                    # Install Corepack (Node 25+ no longer bundles it) and npm deps (no browsers)
 make setup                                      # Install browsers (one-off, or after Playwright/Chrome update)
 make compile                                    # Compile all packages
 make COMPILE_SCOPE=libs compile                 # Compile library packages only

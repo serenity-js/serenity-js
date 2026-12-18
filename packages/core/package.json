@@ -300,7 +300,8 @@
   "scripts": {
     "clean": "rimraf target",
     "test": "c8 npm run test:no-coverage",
-    "test:no-coverage": "mocha",
+    "test:no-coverage": "mocha && npm run test:skills",
+    "test:skills": "node --import tsx ../../bin/test-skills.ts",
     "compile": "npm run compile:clean && npm run compile:esm && npm run compile:cjs-package && npm run compile:cjs",
     "compile:clean": "rimraf lib esm",
     "compile:esm": "tsc --project tsconfig-esm.build.json",
@@ -316,7 +317,7 @@
     "filenamify": "4.3.0",
     "graceful-fs": "4.2.12",
     "semver": "7.8.6",
-    "tiny-types": "2.0.5",
+    "tiny-types": "2.1.0",
     "upath": "3.0.8",
     "validate-npm-package-name": "8.0.0"
   },
@@ -342,6 +343,6 @@
     "url": "https://github.com/serenity-js/serenity-js/issues"
   },
   "engines": {
-    "node": "^22.22.2 || ^24.15.0"
+    "node": "^22.22.2 || ^24.15.0 || ^26.0.0"
   }
 }

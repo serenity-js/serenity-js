@@ -401,6 +401,9 @@ test.describe('SceneDataCollector', () => {
 
             // Overall outcome should be SUCCESS
             expect(scene.outcome.code).toBe(ExecutionSuccessful.Code);
+
+            // The outline starts when its first example starts, so screenshot offsets of every example are non-negative
+            expect(scene.startedAt).toBe('2024-01-01T00:00:00.000Z');
         });
 
         test('still treats multiple sceneIds as retries when RetryableSceneDetected is present', () => {

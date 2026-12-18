@@ -21,12 +21,10 @@
     "clean": "rimraf target",
     "test:devtools": "cross-env PROTOCOL=devtools npm test",
     "test:webdriver": "cross-env PROTOCOL=webdriver npm test",
-    "pretest": "serenity-bdd update --ignoreSSL",
-    "test": "cross-env PORT=8080 failsafe clean test:acceptance test:report",
+    "test": "cross-env PORT=8080 failsafe clean test:acceptance",
     "test:acceptance": "start-server-and-test start 'http://localhost:8080' test:acceptance:run",
     "start": "web-specs-start",
-    "test:acceptance:run": "cross-env-shell c8 --reports-dir=\"./target/coverage/$PROTOCOL\" wdio wdio.conf.ts",
-    "test:report": "serenity-bdd run"
+    "test:acceptance:run": "cross-env-shell c8 --reports-dir=\"./target/coverage/$PROTOCOL\" wdio wdio.conf.ts"
   },
   "repository": {
     "type": "git",
@@ -36,7 +34,7 @@
     "url": "https://github.com/serenity-js/serenity-js/issues"
   },
   "engines": {
-    "node": "^22.22.2 || ^24.15.0"
+    "node": "^22.22.2 || ^24.15.0 || ^26.0.0"
   },
   "devDependencies": {
     "@integration/testing-tools": "workspace:*",
@@ -46,7 +44,6 @@
     "@serenity-js/core": "workspace:*",
     "@serenity-js/html-reporter": "workspace:*",
     "@serenity-js/mocha": "workspace:*",
-    "@serenity-js/serenity-bdd": "workspace:*",
     "@serenity-js/web": "workspace:*",
     "@serenity-js/webdriverio-8": "workspace:*",
     "@types/mocha": "10.0.10",
@@ -59,7 +56,7 @@
     "cross-env": "10.1.0",
     "devtools": "8.42.0",
     "mocha": "12.0.3",
-    "npm-failsafe": "1.4.0",
+    "npm-failsafe": "1.5.0",
     "wdio-chromedriver-service": "8.1.1",
     "webdriverio": "8.46.0",
     "start-server-and-test": "3.0.13",

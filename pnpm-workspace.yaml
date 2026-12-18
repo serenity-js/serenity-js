@@ -37,8 +37,11 @@ minimumReleaseAgeExclude:
   - eslint@10.5.0
   - "@cucumber/*"
   - "@serenity-js/*"
+  - "tiny-types"
+  - "npm-failsafe"
   - "playwright"
   - "@playwright/*"
+  - "playwright-core"
   - "typescript"
   - "eslint"
   - "@typescript-eslint/*"
@@ -60,3 +63,6 @@ trustPolicyExclude:
 blockExoticSubdeps: true
 patchedDependencies:
   typescript-docs-verifier@3.0.2: patches/typescript-docs-verifier@3.0.2.patch
+permissions:
+  "@serenity-js/core":
+    skills: true

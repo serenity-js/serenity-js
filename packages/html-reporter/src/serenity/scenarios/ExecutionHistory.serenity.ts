@@ -27,6 +27,24 @@ class ExecutionHistoryDotOutcome {
     };
 }
 
+/**
+ * Interaction object representing the **Execution History** of a scenario in the HTML report:
+ * one entry per run the scenario was part of, oldest first, grouped by date.
+ * Selecting an entry shows the scenario's results from that run.
+ *
+ * Usually accessed through {@link ScenarioDetailView.executionHistory}.
+ *
+ * ## Usage in an integration test
+ *
+ * ```ts
+ * await actor.attemptsTo(
+ *   scenarioDetailView.executionHistory().clickRun(0),
+ *   Ensure.that(scenarioDetailView.executionHistory().activeRunCount(), equals(1)),
+ * );
+ * ```
+ *
+ * @group Interaction Objects
+ */
 export class ExecutionHistory<NET> extends InteractionObject<NET> {
 
     // Structure — page elements

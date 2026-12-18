@@ -1,0 +1,14 @@
+check-leaks: false
+color: true
+diff: true
+full-trace: true
+reporter: '@serenity-js/mocha'
+timeout: 120000
+v8-stack-trace-limit: 100
+require:
+  - ./setup.ts
+node-option:
+  - trace-warnings
+  - import=tsx/esm
+spec:
+  - 'spec/**/*.spec.*'

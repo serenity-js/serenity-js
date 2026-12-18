@@ -43,7 +43,7 @@ export function ScenarioDetailView({ scenarios, history, specDirectory, scenario
     }
 
     const { scenario, runIndex, activeAttempt, setActiveAttempt, currentActivities, currentError,
-        currentVideo, errorLocation, activeAttempts, hasRetries, activeDuration,
+        currentVideo, currentOutline, currentStartedAt, photoActivities, errorLocation, activeAttempts, hasRetries, activeDuration,
         tags, cast, hasCast, hasTags, hasExecutionHistory } = detail;
 
     const isHistorical = runIndex !== null && runIndex !== history.length - 1 && history[runIndex];
@@ -65,15 +65,15 @@ export function ScenarioDetailView({ scenarios, history, specDirectory, scenario
 
       ${hasRetries ? html`<${RetryTabs} attempts=${activeAttempts} activeAttempt=${activeAttempt} onSelect=${setActiveAttempt} />` : null}
 
-      ${currentActivities.length > 0 || scenario.scenarioOutline ? html`
-        <${ActivityTreeCard} scenario=${scenario} currentActivities=${currentActivities} />
+      ${currentActivities.length > 0 || currentOutline ? html`
+        <${ActivityTreeCard} scenario=${scenario} outline=${currentOutline} currentActivities=${currentActivities} />
       ` : null}
 
       ${currentError ? html`<${ErrorBlock} error=${currentError} errorLocation=${errorLocation} specDirectory=${specDirectory} />` : null}
 
       ${currentVideo ? html`<${VideoPlayer} src=${currentVideo} />` : null}
 
-      <${PhotoStrip} activities=${currentActivities} scenarioStartedAt=${scenario.startedAt} />
+      <${PhotoStrip} activities=${photoActivities} scenarioStartedAt=${currentStartedAt} />
     </div>
   `;
 }

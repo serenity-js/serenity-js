@@ -1,0 +1,1 @@
+We need to check exchange rates too. Add a scenario that gets the latest rate from euros to US dollars from the Frankfurter API, at {{frankfurter}}/latest?base=EUR&symbols=USD, and checks that it's a positive number.

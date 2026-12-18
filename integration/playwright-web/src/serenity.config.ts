@@ -1,7 +1,6 @@
 import { DotReporter, TestRunnerTagger } from '@integration/testing-tools';
-import { ArtifactArchiver, configure, Duration, engage, NoOpDiffFormatter } from '@serenity-js/core';
+import { configure, Duration, engage, NoOpDiffFormatter } from '@serenity-js/core';
 import { TestRunArchiver } from '@serenity-js/html-reporter';
-import { SerenityBDDReporter } from '@serenity-js/serenity-bdd';
 import * as playwright from 'playwright';
 
 import { Actors } from './Actors';
@@ -13,11 +12,7 @@ configure({
     crew: [
         new DotReporter(),
         new TestRunnerTagger('playwright'),
-        ArtifactArchiver.storingArtifactsAt(`${ process.cwd() }/target/site/serenity`),
         // Photographer.whoWill(TakePhotosOfFailures),
-        SerenityBDDReporter.fromJSON({
-            specDirectory: './node_modules/@integration/web-specs/spec'
-        }),
         TestRunArchiver.fromJSON({ outputDirectory: './target/html-report' }),
         // ConsoleReporter.forDarkTerminals(),
         // new StreamReporter(fs.createWriteStream('./events.ndjson'))

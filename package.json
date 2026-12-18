@@ -64,6 +64,8 @@
     "integration-test:playwright-test": "lerna run test --scope @integration/playwright-test",
     "integration-test:playwright-test-ct": "lerna run test --scope @integration/playwright-test-ct",
     "integration-test:rest": "lerna run test --scope @integration/rest",
+    "integration-test:skill-evaluator": "lerna run test --scope @integration/skill-evaluator",
+    "integration-test:serenity-bdd": "lerna run test --scope @integration/serenity-bdd",
     "integration-test:playwright-web": "lerna run test --scope @integration/playwright-web",
     "integration-test:playwright-electron": "lerna run test --scope @integration/playwright-electron",
     "integration-test:protractor-all": "lerna run test --concurrency 1 --scope @integration/protractor-*",
@@ -97,7 +99,7 @@
     "@commitlint/cli": "19.8.1",
     "@commitlint/config-conventional": "19.8.1",
     "@eslint/markdown": "9.0.0",
-    "@puppeteer/browsers": "3.3.2",
+    "@puppeteer/browsers": "3.3.3",
     "@stylistic/eslint-plugin": "6.1.0",
     "@types/chai": "4.3.20",
     "@types/chai-as-promised": "7.1.8",
@@ -111,7 +113,7 @@
     "cz-conventional-changelog": "3.3.0",
     "cz-customizable": "7.5.4",
     "eslint": "10.12.0",
-    "eslint-plugin-markdown-links": "0.9.1",
+    "eslint-plugin-markdown-links": "0.11.0",
     "eslint-plugin-mocha": "12.0.2",
     "eslint-plugin-simple-import-sort": "14.0.0",
     "eslint-plugin-unicorn": "81.0.2",
@@ -122,7 +124,7 @@
     "mocha": "12.0.3",
     "mocha-testdata": "1.2.0",
     "nx": "24.1.1",
-    "playwright": "1.66.0",
+    "playwright": "1.66.1",
     "rimraf": "6.1.5",
     "semver": "7.8.6",
     "sinon": "18.0.1",
@@ -142,7 +144,7 @@
     "url": "https://github.com/serenity-js/serenity-js/issues"
   },
   "engines": {
-    "node": "^22.22.2 || ^24.15.0"
+    "node": "^22.22.2 || ^24.15.0 || ^26.0.0"
   },
   "packageManager": "pnpm@12.29.0"
 }
