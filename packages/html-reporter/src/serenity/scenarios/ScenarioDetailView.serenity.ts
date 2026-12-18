@@ -7,6 +7,7 @@ import { InteractionObject } from '../common/InteractionObject.serenity.js';
 import { Navigation } from '../common/Navigation.serenity.js';
 import { ErrorBlock } from '../errors/ErrorBlock.serenity.js';
 import { ActivityItem } from './ActivityItem.serenity.js';
+import { ExecutionHistory } from './ExecutionHistory.serenity.js';
 
 /**
  * Interaction object representing the **Scenario Detail** view in the HTML report.
@@ -47,6 +48,7 @@ export class ScenarioDetailView<NET> extends InteractionObject<NET> {
 
     // Structure — page elements
     private readonly errorBlockElement = this.rootElement.element(By.css('[data-testid="error-block"]')).describedAs('error block');
+    private readonly executionHistoryElement = this.rootElement.element(By.css('[data-testid="execution-history"]')).describedAs('execution history');
     private readonly copyButton = this.rootElement.element(By.css('.copy-btn')).describedAs('copy source location button');
     private readonly retryTabs = this.rootElement.elements(By.css('.retry-tab')).describedAs('retry tabs');
 
@@ -98,6 +100,21 @@ export class ScenarioDetailView<NET> extends InteractionObject<NET> {
      */
     errorBlock = (): ErrorBlock<NET> =>
         new ErrorBlock(this.errorBlockElement);
+
+    /**
+     * The execution history of the scenario, with one entry per run it was part of.
+     *
+     * ## Example
+     *
+     * ```ts
+     * await actor.attemptsTo(
+     *   scenarioDetailView.executionHistory().clickRun(0),
+     *   Ensure.that(scenarioDetailView.videoSource(), includes('.webm')),
+     * );
+     * ```
+     */
+    executionHistory = (): ExecutionHistory<NET> =>
+        new ExecutionHistory(this.executionHistoryElement);
 
     /**
      * Whether the error block element is present in the detail view.

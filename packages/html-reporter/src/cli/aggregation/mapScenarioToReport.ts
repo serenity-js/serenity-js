@@ -90,6 +90,9 @@ export function buildExecutionHistory(scene: SceneRecord, allRuns: RunData[]): R
         if (match.error) {
             entry.error = match.error;
         }
+        if (match.video) {
+            entry.video = match.video;
+        }
         if (match.attempts && match.retries) {
             entry.retries = match.retries;
             entry.attempts = match.attempts.map(attempt => ({

@@ -92,7 +92,7 @@ export function ExecutionHistory({ scenario, runIndex, history, onNavigate = () 
     const groups = buildGroups(scenario.executionHistory, history);
 
     return html`
-      <div class="mb-md">
+      <div class="mb-md" data-testid="execution-history">
         <h2 class="card-title mb-sm">Execution History</h2>
         <div class="exec-history-summary">
           <span>${passed} of ${total} passing</span><span class="req-detail-metric-sep">·</span><span>${consistency}% consistent</span>

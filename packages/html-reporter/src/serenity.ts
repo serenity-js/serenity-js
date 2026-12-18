@@ -17,6 +17,7 @@ export { DashboardView } from './serenity/dashboard/DashboardView.serenity.js';
 export { ErrorBlock } from './serenity/errors/ErrorBlock.serenity.js';
 export { ErrorsView } from './serenity/errors/ErrorsView.serenity.js';
 export { ActivityItem } from './serenity/scenarios/ActivityItem.serenity.js';
+export { ExecutionHistory } from './serenity/scenarios/ExecutionHistory.serenity.js';
 export { ScenarioDetailView } from './serenity/scenarios/ScenarioDetailView.serenity.js';
 export { ScenarioItem } from './serenity/scenarios/ScenarioItem.serenity.js';
 export { ScenariosView } from './serenity/scenarios/ScenariosView.serenity.js';
