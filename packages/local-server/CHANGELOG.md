@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.49.3](https://github.com/serenity-js/serenity-js/compare/v3.49.2...v3.49.3) (2026-12-18)
+
+### Bug Fixes
+
+* **deps:** update dependency @hapi/hapi to v21.4.14 ([b87192b](https://github.com/serenity-js/serenity-js/commit/b87192b9a8258da3dd114a3af99c312939145b9b))
+
+
 ## [3.49.2](https://github.com/serenity-js/serenity-js/compare/v3.49.1...v3.49.2) (2026-12-16)
 
 ### Bug Fixes

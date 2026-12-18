@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.49.3](https://github.com/serenity-js/serenity-js/compare/v3.49.2...v3.49.3) (2026-12-18)
+
+### Bug Fixes
+
+* **deps:** update dependency @hapi/hapi to v21.4.14 ([b87192b](https://github.com/serenity-js/serenity-js/commit/b87192b9a8258da3dd114a3af99c312939145b9b))
+* **deps:** update dependency ansi-regex to v6 ([99cd026](https://github.com/serenity-js/serenity-js/commit/99cd026955d474e3dc273e216c5605bc6b8b7d1f))
+* **deps:** update dependency yargs to v18.2.1 ([52a92c5](https://github.com/serenity-js/serenity-js/commit/52a92c5078e0d8799aacfb1f9438faeac153420f))
+* **deps:** update playwright dependencies ([8aa6281](https://github.com/serenity-js/serenity-js/commit/8aa628163c906ffebc924a73a8ccce7bb206dade))
+* **deps:** update webdriverio dependencies to ^9.33.1 ([1934191](https://github.com/serenity-js/serenity-js/commit/193419188147aad62c02e9de726d271c86032a59))
+
+### Performance Improvements
+
+* **core:** drain a domain event queue and clean up its index in constant time ([167164d](https://github.com/serenity-js/serenity-js/commit/167164d2d7051af95a3d3a85c6e506792115c0a6))
+* **core:** find the domain event queue of a scene in constant time ([41bb86a](https://github.com/serenity-js/serenity-js/commit/41bb86ac3c7951efd92c0b2ec0fafc61c9d424a7))
+
+
 ## [3.49.2](https://github.com/serenity-js/serenity-js/compare/v3.49.1...v3.49.2) (2026-12-16)
 
 ### Bug Fixes

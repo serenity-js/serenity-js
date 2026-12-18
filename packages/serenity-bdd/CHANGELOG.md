@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.49.3](https://github.com/serenity-js/serenity-js/compare/v3.49.2...v3.49.3) (2026-12-18)
+
+### Bug Fixes
+
+* **deps:** update dependency ansi-regex to v6 ([99cd026](https://github.com/serenity-js/serenity-js/commit/99cd026955d474e3dc273e216c5605bc6b8b7d1f))
+* **deps:** update dependency yargs to v18.2.1 ([52a92c5](https://github.com/serenity-js/serenity-js/commit/52a92c5078e0d8799aacfb1f9438faeac153420f))
+
+
 ## [3.49.2](https://github.com/serenity-js/serenity-js/compare/v3.49.1...v3.49.2) (2026-12-16)
 
 ### Bug Fixes

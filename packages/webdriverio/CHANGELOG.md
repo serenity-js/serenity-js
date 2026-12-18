@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.49.3](https://github.com/serenity-js/serenity-js/compare/v3.49.2...v3.49.3) (2026-12-18)
+
+### Bug Fixes
+
+* **deps:** update webdriverio dependencies to ^9.33.1 ([1934191](https://github.com/serenity-js/serenity-js/commit/193419188147aad62c02e9de726d271c86032a59))
+
+
 ## [3.49.2](https://github.com/serenity-js/serenity-js/compare/v3.49.1...v3.49.2) (2026-12-16)
 
 ### Bug Fixes

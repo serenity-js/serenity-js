@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.49.3](https://github.com/serenity-js/serenity-js/compare/v3.49.2...v3.49.3) (2026-12-18)
+
+### Performance Improvements
+
+* **core:** drain a domain event queue and clean up its index in constant time ([167164d](https://github.com/serenity-js/serenity-js/commit/167164d2d7051af95a3d3a85c6e506792115c0a6))
+* **core:** find the domain event queue of a scene in constant time ([41bb86a](https://github.com/serenity-js/serenity-js/commit/41bb86ac3c7951efd92c0b2ec0fafc61c9d424a7))
+
+
 ## [3.49.2](https://github.com/serenity-js/serenity-js/compare/v3.49.1...v3.49.2) (2026-12-16)
 
 ### Bug Fixes

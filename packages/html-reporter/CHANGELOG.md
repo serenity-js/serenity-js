@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.49.3](https://github.com/serenity-js/serenity-js/compare/v3.49.2...v3.49.3) (2026-12-18)
+
+### Bug Fixes
+
+* **deps:** update dependency yargs to v18.2.1 ([52a92c5](https://github.com/serenity-js/serenity-js/commit/52a92c5078e0d8799aacfb1f9438faeac153420f))
+* **deps:** update playwright dependencies ([8aa6281](https://github.com/serenity-js/serenity-js/commit/8aa628163c906ffebc924a73a8ccce7bb206dade))
+
+
 ## [3.49.2](https://github.com/serenity-js/serenity-js/compare/v3.49.1...v3.49.2) (2026-12-16)
 
 ### Bug Fixes
