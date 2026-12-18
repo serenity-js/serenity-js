@@ -1,0 +1,105 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { type IncomingHttpHeaders, request as httpRequest } from 'node:http';
+import { Agent } from 'node:http';
+import { createServer, type Server } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { type ApiServer, ensurePortFree, freePort, startApiServer, withApiServer } from '../src/api-server.ts';
+import { describeNeedingAPort } from './needs-a-port.ts';
+
+/** A request to the local server, with an agent of its own, so a proxy the environment names doesn't get in the way. */
+// `body` is sent as JSON, with its content type; `raw`, as it is, with `type`; `host` replaces the Host header
+function callWithHeaders(url: string, { method = 'GET', body, raw, type, host }: { method?: string, body?: unknown, raw?: string, type?: string, host?: string } = {}): Promise<{ status: number, type: string, body: string, headers: IncomingHttpHeaders }> {
+    const sent = raw ?? (body === undefined ? undefined : JSON.stringify(body));
+    const contentType = type ?? (body === undefined ? undefined : 'application/json');
+    return new Promise((resolve, reject) => {
+        const request = httpRequest(url, { method, agent: new Agent(), headers: { ...contentType ? { 'content-type': contentType } : {}, ...host === undefined ? {} : { host } } }, response => {
+            let text = '';
+            response.on('data', chunk => text += chunk).on('end', () => resolve({ status: response.statusCode!, type: String(response.headers['content-type']), body: text, headers: response.headers }));
+        });
+        request.on('error', reject);
+        request.end(sent);
+    });
+}
+
+async function call(url: string, options: Parameters<typeof callWithHeaders>[1] = {}): Promise<{ status: number, type: string, body: string }> {
+    const { status, type, body } = await callWithHeaders(url, options);
+    return { status, type, body };
+}
+
+describeNeedingAPort(() => {
+    describe('the local API server over HTTP', () => {
+
+        let directory: string;
+        let server: ApiServer;
+
+        beforeAll(async () => {
+            directory = mkdtempSync(join(tmpdir(), 'skill-evaluator-server-'));
+            server = await startApiServer({ port: await freePort(), log: join(directory, 'requests.jsonl') });
+        });
+        afterAll(async () => {
+            await server.stop();
+            rmSync(directory, { recursive: true, force: true });
+        });
+
+        it('listens on 127.0.0.1 on the port the harness picked, and answers a request there, as text/html, and logs it', async () => {
+            const response = await call(`${ server.urls.mathjs }?expr=${ encodeURIComponent('2 + 2') }`);
+
+            expect(response).toEqual({ status: 200, type: 'text/html; charset=utf-8', body: '4' });
+            expect(server.requests().at(-1)).toMatchObject({ method: 'GET', path: '/v4/?expr=2%20%2B%202', probe: false });
+        });
+    });
+
+    describe('a port in use', () => {
+
+        let directory: string;
+        let other: Server;
+        let port: number;
+
+        beforeEach(async () => {
+            directory = mkdtempSync(join(tmpdir(), 'skill-evaluator-busy-'));
+            port = await freePort();
+            other = createServer();
+            await new Promise<void>(resolve => other.listen(port, '127.0.0.1', resolve));
+        });
+        afterEach(async () => {
+            await new Promise(resolve => other.close(resolve));
+            rmSync(directory, { recursive: true, force: true });
+        });
+
+        it('refuses to start the local API server, and says which port is in use', async () => {
+            await expect(startApiServer({ port, log: join(directory, 'server.jsonl') }))
+                .rejects.toThrow(`port ${ port }, which config.json sets for the local API server, is in use: stop what listens on it, or set another apiServer.port`);
+        });
+
+        it('refuses to start the evaluation before preparing anything', async () => {
+            await expect(ensurePortFree(port)).rejects.toThrow(`port ${ port }, which config.json sets for the local API server, is in use`);
+            await expect(ensurePortFree(await freePort())).resolves.toBeUndefined();
+        });
+    });
+
+    describe('withApiServer', () => {
+
+        let directory: string;
+
+        beforeEach(() => {
+            directory = mkdtempSync(join(tmpdir(), 'skill-evaluator-with-server-'));
+        });
+        afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+        // the real server and the real process: what the doubles in api-server-process.spec.ts stand in for
+        it('keeps the real server running while the run uses it, and stops it afterwards', async () => {
+            let url = '';
+            const status = await withApiServer(join(directory, 'run', 'server.jsonl'), await freePort(), async server => {
+                url = `${ server.urls.mathjs }?expr=1`;
+                return (await call(url)).status;
+            });
+
+            expect(status).toBe(200);
+            await expect(call(url)).rejects.toThrow(/ECONNREFUSED/);
+        });
+    });
+});

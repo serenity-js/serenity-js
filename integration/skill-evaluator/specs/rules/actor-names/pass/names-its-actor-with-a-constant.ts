@@ -1,0 +1,1 @@
+actorCalled(cardholder).attemptsTo(ReportALostCard())
