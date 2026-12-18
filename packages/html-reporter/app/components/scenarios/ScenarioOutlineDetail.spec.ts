@@ -70,6 +70,37 @@ function outlineWithHistory() {
     });
 }
 
+/**
+ * A Scenario Outline whose passing and failing examples have a step of the same name, each with its own screenshot.
+ */
+function outlineWithRepeatedStepNames() {
+    const timestamp = '2024-06-15T14:30:00.000Z';
+    const run = outlineRun({ run: '43', timestamp, failingUsername: 'foobar' });
+
+    const scenarioOutline = {
+        ...run.scenarioOutline,
+        parameters: run.scenarioOutline.parameters.map(example => ({
+            ...example,
+            activities: example.activities.map(activity => ({ ...activity, name: 'she sees the dashboard' })),
+        })),
+    };
+
+    return minimalData({
+        scenarios: [{
+            name: 'Verifying the authentication outcome', category: 'Authentication', outcome: 'FAILURE', duration: 2000,
+            startedAt: timestamp,
+            source: { path: 'features/outline.feature', line: 6 },
+            tags: [],
+            activities: [],
+            scenarioOutline,
+            executionHistory: [{ ...run, scenarioOutline }],
+        }],
+        history: [
+            failedRunSummary(timestamp, run.run),
+        ],
+    });
+}
+
 function failedRunSummary(timestamp: string, label: string) {
     return {
         timestamp, label,
@@ -103,6 +134,18 @@ describe('ScenarioDetailView — Scenario Outline', () => {
         // The camera icon has no interaction object yet, so it's clicked directly
         it("selects the failing step's screenshot when its camera icon is clicked", async ({ story, actor }) => {
             const view = story('components/scenarios/ScenarioDetailView/Default', { ...outlineWithHistory(), scenarioId: SCENARIO_ID }).as(ScenarioDetailView);
+
+            await actor.attemptsTo(
+                Ensure.that(view, isPresent()),
+                Click.on(PageElement.located(By.css('[title="View screenshot"]')).describedAs('camera icon of the failing step')),
+                ExecuteScript.sync('return window.location.hash'),
+                Ensure.that(LastScriptExecution.result<string>(), includes('photo=1')),
+            );
+        });
+
+        // The camera icon has no interaction object yet, so it's clicked directly
+        it("selects the failing step's own screenshot when another example has a step of the same name", async ({ story, actor }) => {
+            const view = story('components/scenarios/ScenarioDetailView/Default', { ...outlineWithRepeatedStepNames(), scenarioId: SCENARIO_ID }).as(ScenarioDetailView);
 
             await actor.attemptsTo(
                 Ensure.that(view, isPresent()),
