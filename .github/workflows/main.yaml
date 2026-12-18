@@ -368,9 +368,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Node
         uses: ./.github/actions/setup-node-container
-      # The module runs the Serenity BDD CLI, which needs Java
+      # The module runs the Serenity BDD CLI, which needs Java; 25 is the latest long-term support release
       - name: Set up Java
         uses: ./.github/actions/setup-java
+        with:
+          java-version: '25'
       - name: Download compiled libs
         uses: ./.github/actions/download-compressed-artifact
         with:

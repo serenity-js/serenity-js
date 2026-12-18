@@ -2,7 +2,7 @@
 
 This module tests `@serenity-js/serenity-bdd` end to end: Serenity/JS writes the reports, the `serenity-bdd` command line interface turns them into a Serenity BDD report, and the specs check that the report says what happened.
 
-> **Requires Java 17 or later.** The Serenity BDD CLI is a Java application, so `java` must be on the `PATH`, or `JAVA_HOME` must point to a JRE or JDK. This is the only integration module that needs Java.
+> **Requires Java 17 or later.** The Serenity BDD CLI is a Java application, so `java` must be on the `PATH`, or `JAVA_HOME` must point to a JRE or JDK. The module is checked on Java 25, the latest long-term support release, and this is the only integration module that needs Java.
 
 ## How it works
 
