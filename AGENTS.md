@@ -23,7 +23,7 @@ integrations depend on `core` and `web`. All packages share one version, release
 ## Commands
 
 ```bash
-make install                                     # Install dependencies; pnpm install then links the agent skills
+make install                                     # Install Corepack (Node 25+ no longer bundles it) and dependencies; pnpm install then links the agent skills
 make setup                                       # Install browsers (once, and after Playwright or Chrome updates)
 make COMPILE_SCOPE=libs compile                  # Compile the library packages
 make test                                        # Unit tests of every package, with coverage

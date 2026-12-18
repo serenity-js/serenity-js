@@ -36,6 +36,7 @@ INTEGRATION_SCOPE=all
 all: install clean compile
 
 install:
+	npm install --global corepack
 	corepack enable
 	pnpm install --frozen-lockfile
 
@@ -43,6 +44,7 @@ setup:
 	pnpm setup
 
 update-pnpm:
+	npm install --global corepack
 	corepack use pnpm@latest
 
 cc:

@@ -57,8 +57,8 @@ jobs:
   # Test
   #
 
-  test-linux-node-lts-active:
-    name: 'Test: Linux, LTS'
+  test-linux-node-26-lts-active:
+    name: 'Test: Linux, Node 26 (Active LTS)'
     needs:
       - lint
       - compile
@@ -87,8 +87,31 @@ jobs:
         with:
           files: packages/*/target/coverage/lcov.info
 
-  test-linux-node-lts-maintenance:
-    name: 'Test: Linux, LTS-1'
+  test-linux-node-24-lts-maintenance:
+    name: 'Test: Linux, Node 24 (Maintenance LTS)'
+    needs:
+      - lint
+      - compile
+    runs-on: ubuntu-26.04
+    container:
+      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Node
+        uses: ./.github/actions/setup-node-container
+        with:
+          browsers: 'protractor'
+          node-version: 24.24.0
+      - name: Download compiled libs
+        uses: ./.github/actions/download-compressed-artifact
+        with:
+          artifact-name: 'compiled-libs'
+      - name: Test
+        run: make test-no-coverage
+
+  test-linux-node-22-lts-maintenance:
+    name: 'Test: Linux, Node 22 (Maintenance LTS)'
     needs:
       - lint
       - compile
@@ -110,8 +133,8 @@ jobs:
       - name: Test
         run: make test-no-coverage
 
-  test-windows-node-lts-active:
-    name: 'Test: Windows, LTS'
+  test-windows-node-26-lts-active:
+    name: 'Test: Windows, Node 26 (Active LTS)'
     needs:
       - lint
       - compile
@@ -364,7 +387,7 @@ jobs:
   coverage:
     name: 'Coverage'
     needs:
-      - test-linux-node-lts-active
+      - test-linux-node-26-lts-active
       - test-integration
       - test-integration-playwright
       - test-integration-protractor
@@ -452,9 +475,10 @@ jobs:
     container:
       image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
     needs:
-      - test-linux-node-lts-active
-      - test-linux-node-lts-maintenance
-      - test-windows-node-lts-active
+      - test-linux-node-26-lts-active
+      - test-linux-node-24-lts-maintenance
+      - test-linux-node-22-lts-maintenance
+      - test-windows-node-26-lts-active
       - test-integration
       - test-integration-playwright
       - test-integration-protractor
