@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 
-import type { ReportActivity, ReportAttempt, ReportError, ReportExecutionHistoryEntry, ReportHistoryEntry, ReportScenario } from '../../src/cli/reporting/ReportData.js';
+import type { ReportActivity, ReportAttempt, ReportError, ReportExecutionHistoryEntry, ReportHistoryEntry, ReportScenario, ReportScenarioOutline } from '../../src/cli/reporting/ReportData.js';
 import { resolveRunIndex, useHashHistory } from '../utils/index.js';
 import { findMatchingScenario, parseScenarioParameters } from './scenarioMatchingStrategies.js';
 
@@ -12,6 +12,9 @@ export interface ScenarioDetailState {
     currentActivities: ReportActivity[];
     currentError: ReportError | null;
     currentVideo: string | undefined;
+    currentOutline: ReportScenarioOutline | undefined;
+    currentStartedAt: string;
+    photoActivities: ReportActivity[];
     historicalEntry: ReportExecutionHistoryEntry | null;
     errorLocation: { path: string; line: number; column: number } | null;
     activeAttempts: ReportAttempt[] | null;
@@ -79,6 +82,7 @@ export function useScenarioDetail(scenarioId: string, scenarios: ReportScenario[
         return {
             scenario: null, runIndex, activeAttempt, setActiveAttempt,
             currentActivities: [], currentError: null, currentVideo: undefined,
+            currentOutline: undefined, currentStartedAt: '', photoActivities: [],
             historicalEntry: null, errorLocation: null, activeAttempts: null,
             hasRetries: false, activeDuration: 0, tags: [], cast: [],
             executionHistory: [], hasCast: false, hasTags: false,
@@ -115,8 +119,18 @@ function resolveScenarioViewData(scenario: ReportScenario, runIndex: number | nu
 
     const errorLocation = currentError ? findErrorLocation(currentActivities) : null;
 
+    // The selected run's outline and start time, rather than the latest run's
+    const currentOutline = historicalEntry ? historicalEntry.scenarioOutline : scenario.scenarioOutline;
+    const currentStartedAt = (historicalEntry && historicalEntry.startedAt) || scenario.startedAt;
+
+    // An outline's steps live in its examples, so its screenshots do too
+    const photoActivities = currentOutline
+        ? currentOutline.parameters.flatMap(parameterSet => parameterSet.activities)
+        : currentActivities;
+
     return {
         currentActivities, currentError, currentVideo,
+        currentOutline, currentStartedAt, photoActivities,
         historicalEntry, errorLocation, activeAttempts,
         hasRetries, activeDuration, tags, cast, executionHistory,
         hasCast: cast.length > 0,

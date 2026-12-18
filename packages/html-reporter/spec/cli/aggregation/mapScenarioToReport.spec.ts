@@ -175,4 +175,69 @@ test.describe('buildExecutionHistory', () => {
 
         expect(history[0]).not.toHaveProperty('video');
     });
+
+    test('includes when the scenario started in each run', () => {
+        const scene = createScene({ name: 'test A', source: { path: 'spec/a.spec.ts', line: 10 } });
+
+        const run1 = createRun({
+            testRunId: 'run-1',
+            startedAt: '2024-06-14T10:00:00.000Z',
+            scenes: [createScene({ name: 'test A', source: { path: 'spec/a.spec.ts', line: 10 }, startedAt: '2024-06-14T10:00:05.000Z' })],
+        });
+
+        const history = buildExecutionHistory(scene, [run1]);
+
+        expect(history[0].startedAt).toBe('2024-06-14T10:00:05.000Z');
+    });
+
+    test('includes the examples of a scenario outline recorded in each run', () => {
+        const scene = createScene({ name: 'outline', source: { path: 'features/a.feature', line: 3 } });
+
+        const run1 = createRun({
+            testRunId: 'run-1',
+            scenes: [createScene({
+                name: 'outline',
+                source: { path: 'features/a.feature', line: 3 },
+                outcome: { code: ExecutionFailedWithAssertionError.Code },
+                activities: [],
+                scenarioOutline: {
+                    template: 'When she logs in using "<username>"',
+                    parameters: [{
+                        name: 'Examples',
+                        values: { username: 'foobar' },
+                        outcome: { code: ExecutionFailedWithAssertionError.Code },
+                        duration: 100,
+                        activities: [{
+                            type: 'Task',
+                            name: 'she logs in using "foobar"',
+                            outcome: { code: ExecutionFailedWithAssertionError.Code },
+                            duration: 100,
+                            children: [],
+                            artifacts: [{ path: 'test-runs/run-1/photo.png', type: 'screenshot' }],
+                        }],
+                    }],
+                },
+            } as Partial<SceneRecord> & { name: string; source: { path: string; line: number } })],
+        });
+
+        const history = buildExecutionHistory(scene, [run1]);
+
+        expect(history[0].scenarioOutline).toEqual({
+            template: 'When she logs in using "<username>"',
+            parameters: [{
+                name: 'Examples',
+                values: { username: 'foobar' },
+                outcome: 'FAILURE',
+                duration: 100,
+                activities: [{
+                    type: 'Task',
+                    name: 'she logs in using "foobar"',
+                    outcome: 'FAILURE',
+                    duration: 100,
+                    children: [],
+                    artifacts: [{ path: 'test-runs/run-1/photo.png', type: 'screenshot' }],
+                }],
+            }],
+        });
+    });
 });

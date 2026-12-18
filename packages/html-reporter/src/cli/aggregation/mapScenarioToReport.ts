@@ -8,6 +8,7 @@ import type {
     ReportActivity,
     ReportExecutionHistoryEntry,
     ReportScenario,
+    ReportScenarioOutline,
 } from '../reporting/ReportData.js';
 
 /**
@@ -45,15 +46,7 @@ export function enrichSingleScenario(scene: SceneRecord, executionHistory: Repor
         enriched.video = scene.video;
     }
     if (scene.scenarioOutline) {
-        enriched.scenarioOutline = {
-            template: scene.scenarioOutline.template,
-            parameters: scene.scenarioOutline.parameters.map(ps => ({
-                ...ps,
-                ...(ps.description ? { description: marked.parse(ps.description, { async: false }) as string } : {}),
-                outcome: outcomeCodeToDisplayString(ps.outcome.code),
-                activities: ps.activities.map(activity => mapActivityOutcome(activity)),
-            })),
-        };
+        enriched.scenarioOutline = mapScenarioOutline(scene.scenarioOutline);
     }
     if (scene.attempts) {
         enriched.retries = scene.retries;
@@ -84,9 +77,13 @@ export function buildExecutionHistory(scene: SceneRecord, allRuns: RunData[]): R
             outcome: outcomeCodeToDisplayString(match.outcome.code),
             run: resolveRunLabel(run),
             timestamp: run.startedAt,
+            startedAt: match.startedAt,
             duration: match.duration,
             activities: match.activities.map(activity => mapActivityOutcome(activity)),
         };
+        if (match.scenarioOutline) {
+            entry.scenarioOutline = mapScenarioOutline(match.scenarioOutline);
+        }
         if (match.error) {
             entry.error = match.error;
         }
@@ -106,6 +103,24 @@ export function buildExecutionHistory(scene: SceneRecord, allRuns: RunData[]): R
         }
         return entry;
     }).filter(Boolean) as ReportExecutionHistoryEntry[];
+}
+
+/**
+ * Maps a recorded scenario outline to its report form: outcome codes become display strings,
+ * and example descriptions are rendered from Markdown.
+ *
+ * @internal
+ */
+function mapScenarioOutline(outline: NonNullable<SceneRecord['scenarioOutline']>): ReportScenarioOutline {
+    return {
+        template: outline.template,
+        parameters: outline.parameters.map(ps => ({
+            ...ps,
+            ...(ps.description ? { description: marked.parse(ps.description, { async: false }) as string } : {}),
+            outcome: outcomeCodeToDisplayString(ps.outcome.code),
+            activities: ps.activities.map(activity => mapActivityOutcome(activity)),
+        })),
+    };
 }
 
 /**
