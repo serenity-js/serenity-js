@@ -1,0 +1,86 @@
+name: Agent skill report
+description: An AI coding agent used a Serenity/JS skill and got it wrong? Tell us what happened.
+title: "Skill X leads the agent to do Y"
+labels: [skills]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        👋 Hello! Thanks for helping us make the agent skills shipped with Serenity/JS better!
+
+        Please **only paste code you can share publicly**. A small, made-up example that shows the same problem is enough.
+
+  - type: input
+    id: package
+    attributes:
+      label: Package and version
+      description: |
+        Which Serenity/JS package ships the skill, and in what version?
+        To find out, run `npm ls @serenity-js/core` (or the package in question).
+      placeholder: "@serenity-js/web 3.40.0"
+    validations:
+      required: true
+
+  - type: input
+    id: skill
+    attributes:
+      label: Skill
+      description: What is the name of the skill the agent should have used, or did use?
+      placeholder: serenity-js-web
+    validations:
+      required: true
+
+  # The label-skill-reports workflow looks for the "Agent" and "Prompt" headings: keep these two labels as they are
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+      description: Which AI coding agent and which model were you using, in which version?
+      placeholder: Claude Code 2.1 with Claude Sonnet 4.5
+    validations:
+      required: true
+
+  - type: textarea
+    id: prompt
+    attributes:
+      label: Prompt
+      description: What did you ask the agent to do? Paste the prompt as you typed it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did the agent do? What code did it write, or what mistake did it make?
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-you-expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: skill-loaded
+    attributes:
+      label: Was the skill loaded?
+      description: Did the agent load the skill before it answered? Most agents show this in their transcript.
+      options:
+        - "Yes"
+        - "No"
+        - "Don't know"
+    validations:
+      required: true
+
+  - type: textarea
+    id: excerpt
+    attributes:
+      label: Diff or transcript excerpt
+      description: |
+        If you can share it, paste the relevant part of the agent's diff or transcript.
+        Remove anything private first.
+    validations:
+      required: false
