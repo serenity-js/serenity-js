@@ -19,11 +19,10 @@
   ],
   "scripts": {
     "clean": "rimraf target",
-    "test": "failsafe clean test:acceptance test:report",
+    "test": "failsafe clean test:acceptance",
     "test:acceptance": "cross-env PORT=8082 start-server-and-test start http://localhost:8082 test:acceptance:run",
     "start": "web-specs-start",
-    "test:acceptance:run": "c8 mocha --config .mocharc.yml",
-    "test:report": "serenity-bdd run"
+    "test:acceptance:run": "c8 mocha --config .mocharc.yml"
   },
   "repository": {
     "type": "git",
@@ -45,7 +44,6 @@
     "@serenity-js/mocha": "workspace:*",
     "@serenity-js/playwright": "workspace:*",
     "@serenity-js/rest": "workspace:*",
-    "@serenity-js/serenity-bdd": "workspace:*",
     "@serenity-js/web": "workspace:*",
     "@types/mocha": "10.0.10",
     "c8": "12.0.0",

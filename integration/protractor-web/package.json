@@ -19,11 +19,10 @@
   ],
   "scripts": {
     "clean": "rimraf target",
-    "test": "failsafe clean test:acceptance test:report",
+    "test": "failsafe clean test:acceptance",
     "test:acceptance": "cross-env PORT=8081 start-server-and-test start http://localhost:8081 test:acceptance:run",
     "start": "web-specs-start",
-    "test:acceptance:run": "c8 protractor protractor.conf.js",
-    "test:report": "serenity-bdd run"
+    "test:acceptance:run": "c8 protractor protractor.conf.js"
   },
   "repository": {
     "type": "git",
@@ -44,7 +43,6 @@
     "@serenity-js/html-reporter": "workspace:*",
     "@serenity-js/mocha": "workspace:*",
     "@serenity-js/protractor": "workspace:*",
-    "@serenity-js/serenity-bdd": "workspace:*",
     "@serenity-js/web": "workspace:*",
     "@types/mocha": "10.0.10",
     "c8": "12.0.0",
