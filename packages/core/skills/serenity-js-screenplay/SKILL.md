@@ -1,6 +1,6 @@
 ---
 name: serenity-js-screenplay
-description: "Writing Screenplay Pattern tasks, interactions, abilities and questions with Serenity/JS: which building block to use, naming actors, composing activities with Task.where, repeating them with List.of().forEach, waiting with Wait.until, interactions with Interaction.where, abilities retrieved with Ability.as, questions with Question.about, naming them and grouping them by concept, debugging a scenario with Log.the and StreamReporter, and changing existing code: reusing the tasks, questions and interactions a project already has, following its structure, and refactoring it. Use when adding or changing a task, an interaction, an ability or a question, a test step that does more than one thing, when changing, adding to or refactoring a project's existing tests, tasks, questions or interactions, such as making an existing task wait, or when a test needs information about the system under test."
+description: "Guidance for writing and changing Serenity/JS tests with the Screenplay Pattern. Use when adding, fixing, extending, renaming, deduplicating, debugging or refactoring scenarios, or the tasks, questions and interactions they use, in a project that uses @serenity-js/* packages, including small changes such as adding one more scenario or check, and even when the request doesn't mention Serenity/JS. Helps AI agents reuse the project's existing tasks, interactions, abilities and questions, and follow its conventions instead of copying a nearby scenario; compose activities into tasks named after business goals; make steps wait for the outcomes they depend on; and add interactions and abilities for interfaces no Serenity/JS integration covers, such as the file system, a message queue or a command-line tool."
 ---
 
 # Writing Screenplay tasks, interactions, abilities and questions
@@ -10,14 +10,16 @@ and to answer **questions**, and **tasks** compose interactions and other tasks 
 
 ## Read the files for your change before you start
 
-The detail is in the files below: before you write or change any code, read each file your change needs. Most changes
-need more than one.
+This page is an overview: the rules for your change are in the files below. Before you edit any file, read every
+file listed for your change, even for a one-line change, and even when an existing scenario shows the pattern.
 
 - **Before changing a scenario or adding one**, such as fixing it, adding a step or a check to it, removing
   duplication across scenarios, or adding one to a new spec or an existing one, read
   [changing-existing-code.md](references/changing-existing-code.md), [tasks.md](references/tasks.md) and
   [questions.md](references/questions.md): a scenario's steps are tasks, and what it checks, or waits for, is a
-  question
+  question. If the scenario needs to use or check the system in a way the project has no interaction for, such as
+  writing or reading files, or calling a queue or a command-line tool, also read
+  [interactions-and-abilities.md](references/interactions-and-abilities.md)
 - **Before changing or adding to the tasks, questions or interactions the project already has**, such as renaming a
   concept, read [changing-existing-code.md](references/changing-existing-code.md), and the file below for each
   building block your change writes or changes
@@ -44,7 +46,7 @@ What each file covers:
 
 ## Rules for every change
 
-These rules apply to every change, and the files above explain each:
+These rules are summaries: read the files above first, because each one explains how to apply them:
 
 - Add behaviour without changing existing code, unless the request asks for it, as
   [changing-existing-code.md](references/changing-existing-code.md#reuse-what-the-project-already-has) explains
