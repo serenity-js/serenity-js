@@ -312,6 +312,18 @@ describe('a specs directory', () => {
                 `${ CASE_JSON }: unchanged[2] is visitors/queue.json, which is under visitors, which a run's changes leave out`,
                 `${ CASE_JSON }: unchanged[3] is .kiro/steering, which is under .kiro, which a run's changes leave out`,
             ] ],
+            [ "a case's unchanged directory has a path a run's changes leave out inside it", () => {
+                editJson('projects/greeter/project.json', json => {
+                    json.ignored = [ 'reports/', 'src/generated/', 'src/dist' ];
+                });
+                editJson(CASE_JSON, json => {
+                    delete json.noDoneChecks;
+                    json.unchanged = [ 'src/', '.github' ];
+                });
+            }, [
+                `${ CASE_JSON }: unchanged[0] is src/, which contains src/generated, src/dist, which a run's changes leave out, so a change to them would go unnoticed: name the paths you mean instead`,
+                `${ CASE_JSON }: unchanged[1] is .github, which contains .github/skills, which a run's changes leave out, so a change to them would go unnoticed: name the paths you mean instead`,
+            ] ],
             [ "a case's wrong answer is for an API it doesn't call, or is the right one", () => editJson(CASE_JSON, json => {
                 delete json.noDoneChecks;
                 json.wrongAnswers = [ { api: 'frankfurter', base: 'EUR', symbol: 'USD', answer: -1 }, { api: 'mathjs', result: '4', answer: '4' } ];

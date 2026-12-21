@@ -217,9 +217,9 @@ export class Case {
 
     /**
      * What's wrong with the paths the case says a run leaves as they started, in the project it starts from: each must be
-     * a path the project has, after its fixture and replacements, which a typo isn't, and mustn't be one a run's changes
-     * leave out, such as node_modules, since a run couldn't change it, in the diff, whatever it did. A path whose shape
-     * is wrong is left to `Unchanged.problemsOf`.
+     * a path the project has, after its fixture and replacements, which a typo isn't, and mustn't be, or contain, one a
+     * run's changes leave out, such as node_modules, since a change to it wouldn't show in the diff, whatever it did.
+     * A path whose shape is wrong is left to `Unchanged.problemsOf`.
      */
     unchangedProblems(project: Project): string[] {
         const file = `${ this.shown }/case.json`;
@@ -307,15 +307,21 @@ export class Project {
 
     /**
      * Why `path`, a path inside the project, can't be one a run leaves as it started, or undefined when it can: a run's
-     * changes leave it out, or the project doesn't have it, after its fixture and replacements, which is all validate
-     * can know of it, since it has no template: a file only the template has, which no replacement changes, is refused.
+     * changes leave it out, or leave out something inside it, or the project doesn't have it, after its fixture and
+     * replacements, which is all validate can know of it, since it has no template: a file only the template has, which
+     * no replacement changes, is refused.
      * A replacement's file is one the template has.
      */
     unchangedProblem(path: string): string | undefined {
         const wanted = posix.normalize(path).replace(/\/$/, '');
-        const left = exclusionsOf(this.definition).find(each => isUnder(wanted, each));
+        const exclusions = exclusionsOf(this.definition);
+        const left = exclusions.find(each => isUnder(wanted, each));
         if (left !== undefined) {
             return left === wanted ? "a run's changes leave out" : `is under ${ left }, which a run's changes leave out`;
+        }
+        const inside = exclusions.filter(each => isUnder(each, wanted));
+        if (inside.length > 0) {
+            return `contains ${ inside.join(', ') }, which a run's changes leave out, so a change to them would go unnoticed: name the paths you mean instead`;
         }
         const has = this.known().some(each => each === wanted || each.startsWith(`${ wanted }/`));
         return has ? undefined : `the ${ this.name } project doesn't have, after its fixture and replacements`;
