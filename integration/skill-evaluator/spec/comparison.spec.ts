@@ -232,6 +232,17 @@ describe("the comparison's verdict", () => {
             expect(comparison.couldntRun).toEqual([]);
         });
 
+        it("doesn't count a pair towards the verdict's minimum when a run of it was left out of the scored shares, so the agent is too small to decide", () => {
+            const [ first, second, third, ...others ] = runs('kiro', { correct: 12, of: 12 });
+            const failedLater = [ first, second, third ].map(record => ({ ...record, outcome: 'agent-failure' as const, failure: 'the agent crashed: it exited with 1', agentExitCode: 1 }));
+            const comparison = verdictOf([ ...failedLater, ...others ], runs('kiro', { correct: 12, of: 12, skills: false }));
+
+            expect(comparison.byAgent.get('kiro')!.pairs).toBe(12);
+            expect(comparison.byAgent.get('kiro')!.verdict).toMatchObject({ verdict: 'too small to decide', pairs: 9 });
+            expect(comparison.byAgent.get('kiro')!.verdict.undecided).toEqual([ '9 pairs of runs, fewer than the 10 it needs' ]);
+            expect(comparison.overall).toMatchObject({ verdict: 'too small to decide', pairs: 9 });
+        });
+
         it('still counts a run whose every tool call failed, since the agent tried to work, as one that edited files and ran failing tests in its first shell call did', () => {
             const failedCalls = runs('kiro', { correct: 12, of: 12 }).map(record => ({
                 ...record, outcome: 'agent-failure' as const, failure: 'the agent exited without attempting a tool call', agentExitCode: 1,

@@ -51,7 +51,9 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 const mean = (values: number[]) => values.length > 0 ? sum(values) / values.length : 0;
 
 /** A run says something about its condition unless it couldn't run: the set-up or the sandbox stopped it, or the agent didn't do the work */
-const saysSomething = ({ record }: Scored) => ! [ 'setup-failure', 'sandbox-failure', 'agent-failure' ].includes(record.outcome);
+export const isScored = (record: RunRecord) => ! [ 'setup-failure', 'sandbox-failure', 'agent-failure' ].includes(record.outcome);
+
+const saysSomething = ({ record }: Scored) => isScored(record);
 
 /**
  * Whether a run read skill files though its case needs none: the packages ship every file it needs, since it needs

@@ -8,7 +8,7 @@ import { AUTO } from '../runs.ts';
 import type { ProjectName } from '../work.ts';
 import { type CauseToLookInto, failuresToLookInto, failuresToLookIntoMarkdown } from './failures-to-look-into.ts';
 import type { RunRecord, VerdictThresholds } from './schemas.ts';
-import { points, type Share, shown, Summary } from './summary.ts';
+import { isScored, points, type Share, shown, Summary } from './summary.ts';
 
 /**
  * A share in both conditions, and the difference, with skills less without, in points, or null where either has no
@@ -83,7 +83,7 @@ export class ComparisonVerdict {
     }
 
     readonly verdict: VerdictOutcome;
-    /** The pairs of runs it's decided on */
+    /** The pairs of runs it's decided on: those whose runs were both scored */
     readonly pairs: number;
     /** Each criterion that failed, saying by how much; none unless the verdict is a fail */
     readonly failed: readonly string[];
@@ -254,12 +254,14 @@ export class Comparison {
                 conventions: compared(withStats.conventions, withoutStats.conventions),
                 loading: withStats.loading,
             };
-            const verdict = ComparisonVerdict.of(theirsWith.length, shares, thresholds, drifted.map(each => driftSaid('its', each)));
+            // a pair counts towards the minimum only where both its runs were scored, as the shares the verdict compares are
+            const scoredPairs = theirsWith.filter(record => isScored(record) && isScored(theirsWithout.find(other => keyOf(other) === keyOf(record))!)).length;
+            const verdict = ComparisonVerdict.of(scoredPairs, shares, thresholds, drifted.map(each => driftSaid('its', each)));
             const autoModels = onAuto ? { withSkills: modelCounts(theirsWith), withoutSkills: modelCounts(theirsWithout) } : null;
             return [ agent, { pairs: theirsWith.length, ...shares, drift, autoModels, verdict } ] as const;
         }));
         const agents = [ ...byAgent.values() ];
-        const overall = ComparisonVerdict.of(agents.reduce((total, { pairs }) => total + pairs, 0), {
+        const overall = ComparisonVerdict.of(agents.reduce((total, { verdict }) => total + verdict.pairs, 0), {
             correct: compared(added(agents.map(({ correct }) => correct.withSkills)) ?? NONE, added(agents.map(({ correct }) => correct.withoutSkills)) ?? NONE),
             conventions: compared(added(agents.map(({ conventions }) => conventions.withSkills)) ?? NONE, added(agents.map(({ conventions }) => conventions.withoutSkills)) ?? NONE),
             loading: added(agents.map(({ loading }) => loading)),

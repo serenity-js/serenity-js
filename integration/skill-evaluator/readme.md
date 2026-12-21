@@ -428,7 +428,8 @@ verdict for what the skills do:
 
 The comparison ends with a verdict on each agent, and one overall, over every agent's paired runs together, their counts
 added up: `pass`, `fail` or `too small to decide`. It's too small to decide with fewer than `minPairs` pairs of runs, of
-the same case, agent and repeat in both conditions, and, where it would pass, when fewer than `minPairs` runs with
+the same case, agent and repeat in both conditions and both scored, so a pair with a run that an agent failure left out of the
+shares stays listed, but doesn't count towards the minimum, and, where it would pass, when fewer than `minPairs` runs with
 skills were scored on loading, or an agent's version differs between the conditions, in the runs compared, or a pinned
 agent's models do, since the difference may then be theirs, overall when any agent's do; `comparison.json` and
 `comparison.md` say why, as each verdict's `undecided`. A verdict that fails a criterion fails, whatever else is
