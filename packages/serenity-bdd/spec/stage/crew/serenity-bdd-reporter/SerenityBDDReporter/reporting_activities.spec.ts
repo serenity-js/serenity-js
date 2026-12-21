@@ -67,8 +67,8 @@ describe('SerenityBDDReporter', () => {
 
             stage.announce(
                 new SceneStarts(sceneId, defaultCardScenario),
-                    new TaskStarts(sceneId, activityIds[0], pickACard),
-                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful()),
+                    new TaskStarts(sceneId, activityIds[0], pickACard, new Name('Alice')),
+                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful(), new Name('Alice')),
                 new SceneFinished(sceneId, defaultCardScenario, new ExecutionSuccessful()),
                 new TestRunFinishes(),
             );
@@ -89,10 +89,10 @@ describe('SerenityBDDReporter', () => {
 
             stage.announce(
                 new SceneStarts(sceneId, defaultCardScenario),
-                    new TaskStarts(sceneId, activityIds[0], pickACard),
-                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful()),
-                    new TaskStarts(sceneId, activityIds[1], makePayment),
-                    new TaskFinished(sceneId, activityIds[1], makePayment, new ExecutionSuccessful()),
+                    new TaskStarts(sceneId, activityIds[0], pickACard, new Name('Alice')),
+                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful(), new Name('Alice')),
+                    new TaskStarts(sceneId, activityIds[1], makePayment, new Name('Alice')),
+                    new TaskFinished(sceneId, activityIds[1], makePayment, new ExecutionSuccessful(), new Name('Alice')),
                 new SceneFinished(sceneId, defaultCardScenario, new ExecutionSuccessful()),
                 new TestRunFinishes(),
             );
@@ -115,10 +115,10 @@ describe('SerenityBDDReporter', () => {
 
             stage.announce(
                 new SceneStarts(sceneId, defaultCardScenario),
-                    new TaskStarts(sceneId, activityIds[0], pickACard),
-                        new TaskStarts(sceneId, activityIds[1], viewListOfCards),
-                        new TaskFinished(sceneId, activityIds[1], viewListOfCards, new ExecutionSuccessful()),
-                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful()),
+                    new TaskStarts(sceneId, activityIds[0], pickACard, new Name('Alice')),
+                        new TaskStarts(sceneId, activityIds[1], viewListOfCards, new Name('Alice')),
+                        new TaskFinished(sceneId, activityIds[1], viewListOfCards, new ExecutionSuccessful(), new Name('Alice')),
+                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful(), new Name('Alice')),
                 new SceneFinished(sceneId, defaultCardScenario, new ExecutionSuccessful()),
                 new TestRunFinishes(),
             );
@@ -141,8 +141,8 @@ describe('SerenityBDDReporter', () => {
 
             stage.announce(
                 new SceneStarts(sceneId, defaultCardScenario),
-                new TaskStarts(sceneId, activityIds[0], pickACardToString),
-                new TaskFinished(sceneId, activityIds[0], pickACardDynamicDescription, new ExecutionSuccessful()),
+                new TaskStarts(sceneId, activityIds[0], pickACardToString, new Name('Alice')),
+                new TaskFinished(sceneId, activityIds[0], pickACardDynamicDescription, new ExecutionSuccessful(), new Name('Alice')),
                 new SceneFinished(sceneId, defaultCardScenario, new ExecutionSuccessful()),
                 new TestRunFinishes(),
             );
@@ -168,8 +168,8 @@ describe('SerenityBDDReporter', () => {
 
             stage.announce(
                 new SceneStarts(sceneId, defaultCardScenario),
-                new TaskStarts(sceneId, activityIds[0], scenarioWithSpecialCharactersInDescription),
-                new TaskFinished(sceneId, activityIds[0], scenarioWithSpecialCharactersInDescription, new ExecutionSuccessful()),
+                new TaskStarts(sceneId, activityIds[0], scenarioWithSpecialCharactersInDescription, new Name('Alice')),
+                new TaskFinished(sceneId, activityIds[0], scenarioWithSpecialCharactersInDescription, new ExecutionSuccessful(), new Name('Alice')),
                 new SceneFinished(sceneId, defaultCardScenario, new ExecutionSuccessful()),
                 new TestRunFinishes(),
             );
@@ -195,10 +195,10 @@ describe('SerenityBDDReporter', () => {
 
             stage.announce(
                 new SceneStarts(sceneId, defaultCardScenario),
-                    new TaskStarts(sceneId, activityIds[0], pickACard),
+                    new TaskStarts(sceneId, activityIds[0], pickACard, new Name('Alice')),
                         new ActivityRelatedArtifactGenerated(sceneId, activityIds[0], new Name('photo1'), photo),
                         new ActivityRelatedArtifactArchived(sceneId, activityIds[0], new Name('photo1'), Photo, new Path('target/site/serenity/photo1.png'), t1),
-                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful()),
+                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful(), new Name('Alice')),
                         new ActivityRelatedArtifactGenerated(sceneId, activityIds[0], new Name('photo2'), photo),
                         new ActivityRelatedArtifactArchived(sceneId, activityIds[0], new Name('photo2'), Photo, new Path('target/site/serenity/photo2.png'), t2),
                 new SceneFinished(sceneId, defaultCardScenario, new ExecutionSuccessful()),
@@ -226,15 +226,15 @@ describe('SerenityBDDReporter', () => {
 
             stage.announce(
                 new SceneStarts(sceneId, defaultCardScenario),
-                    new TaskStarts(sceneId, activityIds[0], pickACard),
+                    new TaskStarts(sceneId, activityIds[0], pickACard, new Name('Alice')),
                         new ActivityRelatedArtifactGenerated(sceneId, activityIds[0], new Name('pick a card message'), JSONData.fromJSON({ card: 'default' }), artifactT1),
                         new ActivityRelatedArtifactArchived(sceneId, activityIds[0], new Name('pick a card message'), JSONData, new Path('target/site/serenity/pick-a-card-message-md5hash.json'), artifactT1),
-                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful()),
-                    new TaskStarts(sceneId, activityIds[1], makePayment),
+                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful(), new Name('Alice')),
+                    new TaskStarts(sceneId, activityIds[1], makePayment, new Name('Alice')),
                         new ActivityRelatedArtifactGenerated(sceneId, activityIds[1], new Name('make a payment message'), JSONData.fromJSON({ amount: '£42' }), artifactT2),
                         new ActivityRelatedArtifactArchived(sceneId, activityIds[1], new Name('make a payment message'), JSONData, new Path('target/site/serenity/make-a-payment-message-md5hash.json'), artifactT2),
                         new ActivityRelatedArtifactGenerated(sceneId, activityIds[1], new Name('server log'), TextData.fromJSON({ contentType: 'text/plain', data: 'received payment request' })),
-                    new TaskFinished(sceneId, activityIds[1], makePayment, new ExecutionSuccessful()),
+                    new TaskFinished(sceneId, activityIds[1], makePayment, new ExecutionSuccessful(), new Name('Alice')),
                 new SceneFinished(sceneId, defaultCardScenario, new ExecutionSuccessful()),
                 new TestRunFinishes(),
             );
@@ -269,10 +269,10 @@ describe('SerenityBDDReporter', () => {
 
             stage.announce(
                 new SceneStarts(sceneId, defaultCardScenario),
-                    new TaskStarts(sceneId, activityIds[0], pickACard),
+                    new TaskStarts(sceneId, activityIds[0], pickACard, new Name('Alice')),
                         new ActivityRelatedArtifactGenerated(sceneId, activityIds[0], new Name('photo1'), photo, t1),
                         new ActivityRelatedArtifactArchived(sceneId, activityIds[0], new Name('photo1'), Photo, new Path('target/site/serenity/photo1.png'), t1),
-                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful()),
+                    new TaskFinished(sceneId, activityIds[0], pickACard, new ExecutionSuccessful(), new Name('Alice')),
                         new ActivityRelatedArtifactGenerated(sceneId, activityIds[0], new Name('photo2'), photo, t2),
                         new ActivityRelatedArtifactArchived(sceneId, activityIds[0], new Name('photo2'), Photo, new Path('target/site/serenity/photo2.png'), t2),
                 new SceneFinished(sceneId, defaultCardScenario, new ExecutionSuccessful()),

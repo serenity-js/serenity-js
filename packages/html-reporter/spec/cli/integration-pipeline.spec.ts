@@ -69,14 +69,14 @@ function collectRunData(options: {
                 new Name(`attempt ${attempt + 1} step`),
                 new FileSystemLocation(Path.from('spec/retries.spec.ts'), 10, 1),
             );
-            queues.enqueue(new InteractionStarts(sceneId, actId, actDetails, attemptStart));
+            queues.enqueue(new InteractionStarts(sceneId, actId, actDetails, actorName, attemptStart));
 
             const isLastAttempt = attempt === options.retries;
             const outcome = isLastAttempt && !options.failed
                 ? new ExecutionSuccessful()
                 : new ExecutionFailedWithAssertionError(new AssertionError(`attempt ${attempt + 1} failed`));
 
-            queues.enqueue(new InteractionFinished(sceneId, actId, actDetails, outcome, attemptEnd));
+            queues.enqueue(new InteractionFinished(sceneId, actId, actDetails, outcome, actorName, attemptEnd));
             queues.enqueue(new SceneFinished(sceneId, details, outcome, attemptEnd));
         }
     } else {
@@ -91,13 +91,13 @@ function collectRunData(options: {
             new Name('single attempt step'),
             new FileSystemLocation(Path.from('spec/retries.spec.ts'), 10, 1),
         );
-        queues.enqueue(new InteractionStarts(sceneId, actId, actDetails, t0));
+        queues.enqueue(new InteractionStarts(sceneId, actId, actDetails, actorName, t0));
 
         const outcome = options.failed
             ? new ExecutionFailedWithAssertionError(new AssertionError('test failed'))
             : new ExecutionSuccessful();
 
-        queues.enqueue(new InteractionFinished(sceneId, actId, actDetails, outcome, t1));
+        queues.enqueue(new InteractionFinished(sceneId, actId, actDetails, outcome, actorName, t1));
         queues.enqueue(new SceneFinished(sceneId, details, outcome, t2));
     }
 
@@ -127,6 +127,8 @@ function aggregateRuns(runs: Record<string, string>): ReportData {
 }
 
 // -- Tests --
+
+const actorName = new Name('Alice');
 
 test.describe('Full pipeline integration: events → db.json → data.js', () => {
 

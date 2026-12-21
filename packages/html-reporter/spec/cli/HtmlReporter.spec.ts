@@ -47,6 +47,8 @@ import { HtmlReporter } from '../../src/cli/HtmlReporter.js';
 import { HtmlReportGenerator } from '../../src/cli/HtmlReportGenerator.js';
 import { ReportTemplateWriter } from '../../src/cli/reporting/ReportTemplateWriter.js';
 
+const actorName = new Name('Alice');
+
 test.describe('HtmlReporter', () => {
 
     const outputDirectory = Path.from('/reports/serenity-js');
@@ -459,8 +461,8 @@ test.describe('HtmlReporter', () => {
 
             stage.announce(new TestRunStarts(startTime));
             stage.announce(new SceneStarts(sceneId, details, startTime));
-            stage.announce(new InteractionStarts(sceneId, activityId, activityDetails, startTime));
-            stage.announce(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), endTime));
+            stage.announce(new InteractionStarts(sceneId, activityId, activityDetails, actorName, startTime));
+            stage.announce(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), actorName, endTime));
             stage.announce(new SceneFinished(sceneId, details, new ExecutionSuccessful(), endTime));
             stage.announce(new TestRunFinishes(endTime));
 
@@ -491,8 +493,8 @@ test.describe('HtmlReporter', () => {
 
             stage.announce(new TestRunStarts(startTime));
             stage.announce(new SceneStarts(sceneId, details, startTime));
-            stage.announce(new InteractionStarts(sceneId, activityId, activityDetails, startTime));
-            stage.announce(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionFailedWithAssertionError(error), endTime));
+            stage.announce(new InteractionStarts(sceneId, activityId, activityDetails, actorName, startTime));
+            stage.announce(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionFailedWithAssertionError(error), actorName, endTime));
             stage.announce(new SceneFinished(sceneId, details, new ExecutionFailedWithAssertionError(error), endTime));
             stage.announce(new TestRunFinishes(endTime));
 
