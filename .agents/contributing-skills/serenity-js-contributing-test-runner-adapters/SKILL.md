@@ -43,7 +43,11 @@ TestRunStarts         → TestRunFinishes    → TestRunFinished
 SceneStarts           → SceneFinishes      → SceneFinished
 InteractionStarts     → InteractionFinished
 TaskStarts            → TaskFinished
+StepStarts            → StepFinished
 ```
+
+`StepStarts → StepFinished` report the steps of a test, such as Cucumber steps or wrapped Jasmine expectations. Test
+runner adapters emit them, no actor performs them, and they're separate from `ActivityStarts` and `ActivityFinished`.
 
 ### Metadata Events
 
