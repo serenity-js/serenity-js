@@ -102,7 +102,8 @@ packages/<package>/skills/serenity-js-<name>/
 - **A package that ships skills has no `install`, `preinstall` or `postinstall` script, and no `binding.gyp`.**
   `pnpm approve` approves a package's builds as well as its skills, and the build of serenity-js.org refuses a
   package with either.
-- **Don't name or list skills in the package's README, or anywhere outside the skill.** Link to
+- **Don't name or list skills in the package's README or in other user-facing documentation.** The index in
+  `AGENTS.md` is the exception. Link to
   [AI coding agents](https://serenity-js.org/handbook/integration/ai-agents/), which lists them from the published
   packages, as the [`@serenity-js/core` README](../../packages/core/README.md#ai-coding-agents) does.
 
