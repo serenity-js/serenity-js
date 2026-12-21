@@ -14,7 +14,7 @@ const record: RunRecord = {
     id: planned.id, agent: planned.agent, case: planned.case, repeat: planned.repeat,
     outcome: 'correct', agentFailure: null, agentExitCode: 0, timedOut: false, durationMs: 1,
     tsc: { exitCode: 0 }, test: { exitCode: 0 }, testAttempts: 1, unreachable: [],
-    trace: { agentVersion: 'kiro-cli 3.5.0', models: [ 'claude-sonnet-5.5' ], modelAnswered: true, modelUnreported: false, autoMode: null, completedToolCalls: 1, shellCommands: [], skillReads: [ { file: 'serenity-js-screenplay/SKILL.md', via: 'skill-tool' } ], streamCutOff: false },
+    trace: { agentVersion: 'kiro-cli 3.5.0', models: [ 'claude-sonnet-5.5' ], modelAnswered: true, modelUnreported: false, autoMode: null, completedToolCalls: 1, attemptedToolCalls: 1, shellCommands: [], skillReads: [ { file: 'serenity-js-screenplay/SKILL.md', via: 'skill-tool' } ], streamCutOff: false },
     usage: { credits: 0.5, premiumRequests: null, nanoAiu: null, costUsd: null, tokens: null },
     loading: { verdict: 'pass', why: 'read every skill file the case needs', needed: [ 'serenity-js-screenplay/SKILL.md' ], read: [ 'serenity-js-screenplay/SKILL.md' ], missing: [], unshipped: [] },
     verdicts: [ { rule: 'actor-names', verdict: 'pass', evidence: [] } ],

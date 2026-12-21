@@ -52,6 +52,7 @@ describe('streams', () => {
 
         it('counts the tool calls that completed, and lists the shell commands among them', () => {
             expect(withSkills.completedToolCalls).toBe(11);
+            expect(withSkills.attemptedToolCalls).toBe(11);
             expect(withSkills.shellCommands).toEqual([
                 expect.stringMatching(/^npx mocha spec\/frankfurter_api\.spec\.ts/),
                 expect.stringMatching(/^npx eslint spec\/frankfurter_api\.spec\.ts/),
@@ -91,6 +92,16 @@ describe('streams', () => {
             [ 'a listing of a skill file',   call('t1', { kind: 'execute', rawInput: { command: 'ls .kiro/skills/serenity-js-writing-tasks/SKILL.md' } }, 'completed') ],
         ])("doesn't count %s as a read", (_, updates) => {
             expect(parseKiroStream(acp(...updates), skills).skillReads).toEqual([]);
+        });
+
+        it('counts a tool call that failed as attempted, though not as completed', () => {
+            const trace = parseKiroStream(acp(
+                ...call('t1', { kind: 'execute', rawInput: { command: 'npm test' } }, 'in_progress', 'failed'),
+                ...call('t2', { kind: 'execute', rawInput: { command: 'npx tsc' } }, 'in_progress', 'completed'),
+            ), skills);
+
+            expect(trace.completedToolCalls).toBe(1);
+            expect(trace.attemptedToolCalls).toBe(2);
         });
 
         describe('skill loads', () => {
@@ -287,8 +298,9 @@ describe('streams', () => {
                     expect(justThatCall.skillReads).toEqual([]);
                 });
 
-                it("isn't a completed tool call", () => {
+                it("isn't a completed tool call, though the agent attempted it", () => {
                     expect(justThatCall.completedToolCalls).toBe(0);
+                    expect(justThatCall.attemptedToolCalls).toBe(1);
                 });
             });
 

@@ -172,7 +172,7 @@ describe("the comparison's verdict", () => {
         /** `records` whose agent failed before doing any work, as when it can't authenticate: it exited with an error, and made no tool call */
         const unauthenticated = (records: RunRecord[]) => records.map(record => ({
             ...record, outcome: 'agent-failure' as const, agentFailure: 'the agent made no tool calls', agentExitCode: 1,
-            trace: record.trace && { ...record.trace, models: [], modelUnreported: true, completedToolCalls: 0 },
+            trace: record.trace && { ...record.trace, models: [], modelUnreported: true, completedToolCalls: 0, attemptedToolCalls: 0 },
         }));
 
         it("doesn't count them as paired runs, so that an agent none of whose runs ran is too small to decide, rather than failed", () => {
@@ -209,6 +209,17 @@ describe("the comparison's verdict", () => {
         it('still counts a run whose agent failed after doing some work, which its tests and its checks say something of', () => {
             const failedLater = runs('kiro', { correct: 12, of: 12 }).map(record => ({ ...record, outcome: 'agent-failure' as const, agentFailure: 'the agent exited with 1', agentExitCode: 1 }));
             const comparison = verdictOf(failedLater, runs('kiro', { correct: 12, of: 12, skills: false }));
+
+            expect(comparison.byAgent.get('kiro')!.pairs).toBe(12);
+            expect(comparison.couldntRun).toEqual([]);
+        });
+
+        it('still counts a run whose every tool call failed, since the agent tried to work, as one that edited files and ran failing tests in its first shell call did', () => {
+            const failedCalls = runs('kiro', { correct: 12, of: 12 }).map(record => ({
+                ...record, outcome: 'agent-failure' as const, agentFailure: 'the agent made no tool calls', agentExitCode: 1,
+                trace: record.trace && { ...record.trace, completedToolCalls: 0, attemptedToolCalls: 1 },
+            }));
+            const comparison = verdictOf(failedCalls, runs('kiro', { correct: 12, of: 12, skills: false }));
 
             expect(comparison.byAgent.get('kiro')!.pairs).toBe(12);
             expect(comparison.couldntRun).toEqual([]);

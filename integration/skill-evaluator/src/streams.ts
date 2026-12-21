@@ -65,6 +65,8 @@ export interface Trace {
     autoMode: AutoMode | undefined;
     /** How many tool calls completed, or succeeded */
     completedToolCalls: number;
+    /** How many tool calls the agent made, whatever came of them: work that failed is work the agent did */
+    attemptedToolCalls: number;
     /** The shell commands of the calls that completed, in order */
     shellCommands: string[];
     /** What the agent said at the end, after its last tool call, such as its report and suggestions, or '' */
@@ -247,6 +249,7 @@ export function parseKiroStream(stream: string, skills: SkillDirectories): Trace
         totalNanoAiu: undefined,
         autoMode: undefined,
         completedToolCalls: completed.length,
+        attemptedToolCalls: calls.size,
         shellCommands: completed
             .filter(call => call.kind === 'execute')
             .map(call => text(((call.rawInput ?? {}) as Record<string, unknown>).command))
@@ -549,6 +552,7 @@ export function parseCopilotStream(stream: string, { timedOut = false, skills }:
         premiumRequests: typeof ((result?.usage ?? {}) as Record<string, unknown>).premiumRequests === 'number'
             ? ((result!.usage as Record<string, unknown>).premiumRequests as number) : undefined,
         completedToolCalls: calls.filter(call => call.succeeded).length,
+        attemptedToolCalls: calls.length,
         shellCommands: calls
             .filter(call => call.succeeded && COPILOT_TOOLS.shell.includes(call.name) && typeof call.input.command === 'string')
             .map(call => call.input.command as string),

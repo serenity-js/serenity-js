@@ -107,7 +107,7 @@ export class RunScoring {
                 agentVersion: trace.agentVersion || versionOf(planned.agent),
                 models: trace.models, modelAnswered: trace.modelAnswered, modelUnreported: model!.unreported,
                 autoMode: trace.autoMode ?? null,
-                completedToolCalls: trace.completedToolCalls, shellCommands: trace.shellCommands, skillReads: trace.skillReads,
+                completedToolCalls: trace.completedToolCalls, attemptedToolCalls: trace.attemptedToolCalls, shellCommands: trace.shellCommands, skillReads: trace.skillReads,
                 streamCutOff: trace.cutOff,
             },
             usage: {

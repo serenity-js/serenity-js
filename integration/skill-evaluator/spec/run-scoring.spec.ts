@@ -122,7 +122,7 @@ describe("a run's scoring", () => {
             tsc: { exitCode: 0 }, test: { exitCode: 0 }, testAttempts: 1, unreachable: [],
             trace: {
                 agentVersion: 'kiro 3.5.0', models: [ 'claude-sonnet-5.5' ], modelAnswered: true, modelUnreported: false, autoMode: null,
-                completedToolCalls: 2, shellCommands: [ 'npm test' ], skillReads: [ { file: 'writing-greetings/SKILL.md', via: 'read' } ], streamCutOff: false,
+                completedToolCalls: 2, attemptedToolCalls: 2, shellCommands: [ 'npm test' ], skillReads: [ { file: 'writing-greetings/SKILL.md', via: 'read' } ], streamCutOff: false,
             },
             usage: { credits: 0.42, premiumRequests: null, nanoAiu: null, costUsd: null, tokens: null },
             loading: { verdict: 'pass', why: 'read every skill file the case needs', needed: [ 'writing-greetings/SKILL.md' ], read: [ 'writing-greetings/SKILL.md' ], missing: [], unshipped: [] },

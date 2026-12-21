@@ -89,7 +89,7 @@ export const RunRecord = z.strictObject({
     trace: z.strictObject({
         agentVersion: aString, models: strings, modelAnswered: aBoolean, modelUnreported: aBoolean,
         autoMode: AutoMode.nullable(),                  // Copilot's choice, with a pin of "auto"
-        completedToolCalls: aCount, shellCommands: strings,
+        completedToolCalls: aCount, attemptedToolCalls: aCount, shellCommands: strings,
         skillReads: z.array(SkillRead, { error: 'a list' }),
         streamCutOff: aBoolean,                         // the stream's final line was cut off, and left out
     }, { error: 'an object' }).nullable(),

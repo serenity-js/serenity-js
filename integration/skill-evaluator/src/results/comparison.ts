@@ -145,10 +145,11 @@ const inEach = ({ withSkills, withoutSkills }: Drifted) => `${ withSkills } with
  * Whether the agent failed before doing any work, as when it couldn't authenticate: it made no tool call, or it exited
  * with an error without the timeout stopping it, and left a stream that couldn't be read. Its code and the skills it
  * loaded say nothing about the condition, and nor does its pair's in the other one, so neither counts as a paired run.
- * An agent that failed after doing some work, or that the timeout stopped, did something to compare.
+ * An agent that failed after doing some work, or that the timeout stopped, did something to compare, and so did one
+ * whose every call failed, such as an edit and failing tests in a single shell call: it attempted the work.
  */
 const couldntRun = ({ outcome, trace, agentExitCode, timedOut }: RunRecord) => outcome === 'agent-failure'
-    && (trace === null ? exitedWithError({ exitCode: agentExitCode, timedOut }) !== undefined : trace.completedToolCalls === 0);
+    && (trace === null ? exitedWithError({ exitCode: agentExitCode, timedOut }) !== undefined : trace.attemptedToolCalls === 0);
 
 /** What drifted, as the comparison's drift says it */
 const driftShown = (drifted: Drifted) => `${ drifted.what }: ${ inEach(drifted) }`;
