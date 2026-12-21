@@ -386,6 +386,16 @@ describe("a run's scoring", () => {
         expect(record.failure!.length).toBeLessThan(400);
     });
 
+    it("redacts what looks like a token from why a stream couldn't be read, which the agent wrote", async () => {
+        const stream = `${ JSON.stringify({ type: 'session.start', data: {} }) }\n${ JSON.stringify({ type: 'session.error', data: { message: 'failed with Bearer abc.def-123 and ghp_abc123' } }) }\n${ JSON.stringify({ type: 'result' }) }\n`;
+        writeFileSync(results.run(planned.id).stream, stream);
+
+        const record = await new RunScoring(dependencies()).score({ ...planned, agent: 'copilot' }, found, project, performed({ exitCode: 1 }), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
+
+        expect(record.failure).toContain('failed with Bearer [redacted] and [redacted]');
+        expect(record.failure).not.toContain('abc.def');
+    });
+
     it("names the skill files the packages don't ship in the loading of a run without a trace too", async () => {
         const record = await score('', { run: { exitCode: 1 }, with: { unshippedOf: () => [ '@example/greetings/writing-greetings/SKILL.md' ] } });
 

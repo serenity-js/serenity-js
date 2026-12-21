@@ -40,7 +40,7 @@ const MAX_EVIDENCE = 300;
  * What looks like a token, which a line that quotes a rejected credential may carry along: a bearer or basic one, one of
  * GitHub's, however it's named in the line, or the user and password of a URL
  */
-const TOKENS = /\b(?:Bearer|Basic)\s+[\w.~+/=-]+|(?:gh[pousr]_|github_pat_)\w+|(?<=:\/\/)[^/\s:@]+:[^/\s@]+(?=@)/gi;
+const TOKENS = /\bBearer\s+[\w.~+/=-]+|\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}|(?:gh[pousr]_|github_pat_)\w+|(?<=:\/\/)[^/\s:@]+:[^/\s]+(?=@[^@\s/]*(?:[/\s]|$))/gi;
 
 /**
  * A line as a finding keeps it, whichever file it's from: on one line, without what looks like a token, and cut short.

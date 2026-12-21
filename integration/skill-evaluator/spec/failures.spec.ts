@@ -122,6 +122,15 @@ describe('findingsOf', () => {
         expect(finding.evidence).toBe('Bad credentials: MY_TOKEN_[redacted] Authorization: Basic [redacted] https://[redacted]@github.com/x after tab');
     });
 
+    it('redacts a password with an @ in it, leaves prose that says Basic alone, and redacts before it cuts, so that a token cannot straddle the cut', () => {
+        const [ url ] = findingsOf(left({ exitCode: 1, agentLog: 'Bad credentials https://user:pa@ss@host/x. Basic usage of the API\n' }));
+        const [ straddling ] = findingsOf(left({ exitCode: 1, agentLog: `Bad credentials ${ 'x'.repeat(260) } Bearer abcdefghijklmnopqrstuvwxyz0123456789\n` }));
+
+        expect(url.evidence).toBe('Bad credentials https://[redacted]@host/x. Basic usage of the API');
+        expect(straddling.evidence).not.toContain('abcdef');
+        expect(straddling.evidence.endsWith('…')).toBe(false);
+    });
+
     it('names only the first line of a command, and keeps what it names to a line of a log', () => {
         const long = SandboxDenial.of(`${ 'x'.repeat(500) }\nnpm test`, 'zsh:1: operation not permitted: /tmp/y');
         const [ finding ] = findingsOf(left({ sandboxDenials: [ long ] }));
