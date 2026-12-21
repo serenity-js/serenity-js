@@ -5,21 +5,22 @@
 // it, each problem with its file, without a template, the compiled packages or the network.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 import fg from 'fast-glob';
 import { z } from 'zod';
 
 import type { WrongAnswer } from '../server/wrong-answers.ts';
 import { type ApiServerUrls, fillInUrls } from './api-server.ts';
-import { DONE_PATTERN, type DoneCheck, DonePattern, type DonePatternDefinition, UNCHANGED, Unchanged, WRONG_ANSWER, wrongAnswerProblems } from './done.ts';
+import { DONE_PATTERN, type DoneCheck, DonePattern, type DonePatternDefinition, isUnder, UNCHANGED, Unchanged, WRONG_ANSWER, wrongAnswerProblems } from './done.ts';
 import { gitEntryProblem } from './git.ts';
 import { type Api, APIS } from './outcome.ts';
 import { madeWrong, markersIn, referenceFilesOf } from './references.ts';
 import { type DirectoryDiff, type Entries, entryProblems, isDirectory, isFile, Rule, SKILL_FILE } from './rules.ts';
 import { isReservedVariable } from './run-environment.ts';
+import { exclusionsOf } from './run-repository.ts';
 import { parseJson, problemsIn, recordOf } from './schemas/problems.ts';
-import { gitEntriesUnder, WALK } from './tree.ts';
+import { filesUnder, gitEntriesUnder, WALK } from './tree.ts';
 import { isVariableName, projectPathProblem } from './working-copy-paths.ts';
 
 /** cases/<case>/case.json. The prompt is cases/<case>/prompt.md, and the reference solution is cases/<case>/expected/ */
@@ -214,6 +215,23 @@ export class Case {
         return this.definition.skills.flatMap((file, index) => unshipped.includes(file) ? [] : [ files[index] ]);
     }
 
+    /**
+     * What's wrong with the paths the case says a run leaves as they started, in the project it starts from: each must be
+     * a path the project has, after its fixture and replacements, which a typo isn't, and mustn't be one a run's changes
+     * leave out, such as node_modules, since a run couldn't change it, in the diff, whatever it did. A path whose shape
+     * is wrong is left to `Unchanged.problemsOf`.
+     */
+    unchangedProblems(project: Project): string[] {
+        const file = `${ this.shown }/case.json`;
+        return (this.definition.unchanged ?? []).flatMap((path, index) => {
+            if (Unchanged.problemsOf([ path ], 'unchanged').length > 0) {
+                return [];
+            }
+            const problem = project.unchangedProblem(path);
+            return problem === undefined ? [] : [ `${ file }: unchanged[${ index }] is ${ path }, which ${ problem }` ];
+        });
+    }
+
     /** What the case names that the specs don't have: its project, and its rules, by the names of their directories */
     referenceProblems(projects: ReadonlySet<string>, rules: ReadonlySet<string>): string[] {
         const file = `${ this.shown }/case.json`;
@@ -278,12 +296,35 @@ export class Project {
     readonly definition: ProjectDefinition;
     /** The directory copied over the template, when there is one */
     readonly fixture: string | undefined;
+    private knownFiles: string[] | undefined;
 
     private constructor(name: string, shown: string, definition: ProjectDefinition, fixture: string | undefined) {
         this.name = name;
         this.shown = shown;
         this.definition = definition;
         this.fixture = fixture;
+    }
+
+    /**
+     * Why `path`, a path inside the project, can't be one a run leaves as it started, or undefined when it can: a run's
+     * changes leave it out, or the project doesn't have it, after its fixture and replacements, which is all validate
+     * can know of it, since it has no template: a file only the template has, which no replacement changes, is refused.
+     * A replacement's file is one the template has.
+     */
+    unchangedProblem(path: string): string | undefined {
+        const wanted = posix.normalize(path).replace(/\/$/, '');
+        const left = exclusionsOf(this.definition).find(each => isUnder(wanted, each));
+        if (left !== undefined) {
+            return left === wanted ? "a run's changes leave out" : `is under ${ left }, which a run's changes leave out`;
+        }
+        const has = this.known().some(each => each === wanted || each.startsWith(`${ wanted }/`));
+        return has ? undefined : `the ${ this.name } project doesn't have, after its fixture and replacements`;
+    }
+
+    /** The files validate knows the project has: its fixture's, and the files its replacements change, which the template has; listed once */
+    private known(): string[] {
+        this.knownFiles ??= [ ...(this.fixture ? filesUnder(this.fixture) : []), ...(this.definition.replacements ?? []).map(replacement => posix.normalize(replacement.file)) ];
+        return this.knownFiles;
     }
 
     /**
@@ -378,6 +419,10 @@ export class Specs {
             return rule;
         });
         problems.push(...[ ...cases.values() ].flatMap(each => each.referenceProblems(new Set(names('projects')), new Set(names('rules')))));
+        problems.push(...[ ...cases.values() ].flatMap(each => {
+            const project = projects.get(each.definition.project);
+            return project ? each.unchangedProblems(project) : [];
+        }));
         problems.push(...linkProblems(directory));
         return new Specs(directory, cases, projects, rules, problems, diff);
     }

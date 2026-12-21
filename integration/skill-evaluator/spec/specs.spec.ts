@@ -142,6 +142,26 @@ describe('a specs directory', () => {
         });
     });
 
+    describe("a case's unchanged paths", () => {
+
+        it("are valid when the project has them, as its fixture has them, or as a replacement's file is there", () => {
+            const root = mkdtempSync(join(tmpdir(), 'skill-evaluator-unchanged-'));
+            try {
+                cpSync(FIXTURE, root, { recursive: true });
+                const file = join(root, 'cases', 'greet-a-visitor', 'case.json');
+                const json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+                delete json.noDoneChecks;
+                json.unchanged = [ 'src', 'src/visitors.ts', 'package.json' ];
+                writeFileSync(file, JSON.stringify(json));
+
+                expect(read(root).validate()).toEqual([]);
+            }
+            finally {
+                rmSync(root, { recursive: true, force: true });
+            }
+        });
+    });
+
     describe('when something is wrong', () => {
 
         let root: string;
@@ -276,6 +296,21 @@ describe('a specs directory', () => {
                 json.unchanged = [];
             }), [
                 `${ CASE_JSON }: unchanged is [], not a list of one path or more`,
+            ] ],
+            [ "a case's unchanged path has a typo, so the project doesn't have it", () => editJson(CASE_JSON, json => {
+                delete json.noDoneChecks;
+                json.unchanged = [ 'src/visitor.ts', 'src/visitors.ts' ];
+            }), [
+                `${ CASE_JSON }: unchanged[0] is src/visitor.ts, which the greeter project doesn't have, after its fixture and replacements`,
+            ] ],
+            [ "a case's unchanged path is under one a run's changes leave out", () => editJson(CASE_JSON, json => {
+                delete json.noDoneChecks;
+                json.unchanged = [ 'node_modules/left-pad', 'reports/', 'visitors/queue.json', '.kiro/steering' ];
+            }), [
+                `${ CASE_JSON }: unchanged[0] is node_modules/left-pad, which is under node_modules, which a run's changes leave out`,
+                `${ CASE_JSON }: unchanged[1] is reports/, which a run's changes leave out`,
+                `${ CASE_JSON }: unchanged[2] is visitors/queue.json, which is under visitors, which a run's changes leave out`,
+                `${ CASE_JSON }: unchanged[3] is .kiro/steering, which is under .kiro, which a run's changes leave out`,
             ] ],
             [ "a case's wrong answer is for an API it doesn't call, or is the right one", () => editJson(CASE_JSON, json => {
                 delete json.noDoneChecks;

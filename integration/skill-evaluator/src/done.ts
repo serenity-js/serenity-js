@@ -75,7 +75,7 @@ const SHOWN = 10;
 const firstOf = (lines: readonly string[]): string[] => lines.length > SHOWN ? [ ...lines.slice(0, SHOWN), `… and ${ lines.length - SHOWN } more` ] : [ ...lines ];
 
 /** Whether `path` is the file or directory `each`, or under it */
-const isUnder = (path: string, each: string): boolean => {
+export const isUnder = (path: string, each: string): boolean => {
     const directory = each.replace(/\/$/, '');
     return path === each || path === directory || path.startsWith(`${ directory }/`);
 };

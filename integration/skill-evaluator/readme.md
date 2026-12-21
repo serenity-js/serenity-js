@@ -244,7 +244,9 @@ one it only removed lines from, changed the mode of, or moved, is `incorrect`, a
 which, as `changed <path>`, `added <path>` or `deleted <path>`. A `done` pattern can't say this: with `"scope": "diff"`
 it sees the lines a change added, which a deletion adds none of, and with `files` it sees the project as the run left
 it, not as it started. `validate` refuses a path that isn't inside the project, is the project itself, or isn't
-written normalised, and the list can't be empty.
+written normalised, and the list can't be empty. It also refuses a path the project doesn't have after its fixture and
+replacements, which a typo is, and one under a path a run's changes leave out, such as `node_modules`. It has no template,
+so a file only the template has, and no replacement changes, is refused too: put it in the fixture to leave it as it started.
 
 Case 6 has none of these: removing duplication changes no behaviour, and what makes the result right is how it's
 written, which its rules score.

@@ -43,7 +43,8 @@ A run is correct when its code compiles, passes the project's tests, and does wh
 - `done`: patterns for what the finished change must contain, or must no longer contain, such as case 7's scenario
   names having no "expression" left. They check the result, so every reasonable solution passes
 - `unchanged`: the files and directories of the project the run must leave as they started, whatever it changes, adds
-  or deletes in them, such as the calculation jobs service of cases 5 and 9
+  or deletes in them, such as the calculation jobs service of cases 5 and 9. `validate` refuses a path the project's
+  fixture and replacements don't have, which a typo is, and one under a path a run's changes leave out, such as `node_modules`
 - `noDoneChecks`: why the case has none, as case 6 says
 
 The evaluator's [readme](../readme.md#done-checks) has the format.
