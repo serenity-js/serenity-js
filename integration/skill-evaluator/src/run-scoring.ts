@@ -119,7 +119,7 @@ export class RunScoring {
             },
             loading: this.loadingOf(found, trace),
             verdicts: rules.flatMap(rule => rule.patterns ? [ { rule: rule.name, verdict: rule.patterns.verdictOn(performed.change) } ] : [])
-                .map(({ rule, verdict }) => ({ rule, verdict: verdict.verdict.name, evidence: [ ...verdict.evidence ] })),
+                .map(({ rule, verdict }) => ({ rule, verdict: verdict.verdict.name, evidence: verdict.evidence.map(line => redact(line, credentials)) })),
             environment: {
                 agent: [ ...performed.environment ],
                 checksSandboxed: tsc.sandboxed === true && test.sandboxed === true,

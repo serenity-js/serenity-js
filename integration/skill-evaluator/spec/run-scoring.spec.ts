@@ -410,6 +410,16 @@ describe("a run's scoring", () => {
         expect(JSON.stringify(record)).not.toContain(credential);
     });
 
+    it('redacts the credentials from the evidence of the pattern rules, which quotes the lines of the code the agent wrote', async () => {
+        const credential = 'made-up-credential-1';
+        const leaking = Change.of([ { path: 'src/greeting.ts', content: `export const greet = (name: string) => name == "${ credential }";\n`, addedLines: new Set([ 1 ]) } ]);
+        const record = await score(kiroStream(), { run: { change: leaking, credentials: [ credential ] } });
+
+        expect(record.verdicts.flatMap(({ evidence }) => evidence).length).toBeGreaterThan(0);
+        expect(readFileSync(results.run(planned.id).result, 'utf8')).not.toContain(credential);
+        expect(JSON.stringify(record)).not.toContain(credential);
+    });
+
     it("names the skill files the packages don't ship in the loading of a run without a trace too", async () => {
         const record = await score('', { run: { exitCode: 1 }, with: { unshippedOf: () => [ '@example/greetings/writing-greetings/SKILL.md' ] } });
 
