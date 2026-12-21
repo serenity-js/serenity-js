@@ -58,6 +58,17 @@ ways it has gone wrong, each with what keeps it from going wrong again.
   they couldn't reach the local API server, as a block of it, or a failed connection to its port. It reports a run whose
   agent didn't run them, or ran only tests that call no API, rather than scoring either as if it had worked, or blaming
   its environment
+- **A run that couldn't run is told by whose problem it was, from what its files say, and isn't ignored.** An untouched
+  project passes tsc and its tests, so a run the evaluator's set-up stopped, such as one whose agent's service rejected
+  its credential, or whose `npm test` couldn't reach the local API server, or one whose sandbox refused the agent's tests
+  or type check, would otherwise score as correct, or as a failure of the skills. `failures.ts` reads the agent's log, the
+  harness's `npm test` log and what the sandbox refused, and gives the run a `setup-failure`, a `sandbox-failure`, or,
+  with no sign of either, an `agent-failure`, each with the line that says so and the file it's in. Tool calls that fail
+  for other reasons aren't a failure. The scoring and the comparison leave the first two out, with their pair. They
+  aren't dropped: the comparison's "Failures to look into" section lists them by cause, with counts and evidence, together
+  with the scored runs whose sandbox refused commands or blocked requests. Read it after every measurement, to decide on
+  changes to the sandbox, the projects or the way runs are set up. A new cause needs a `Finding` in `failures.ts`, with a
+  spec that reads a recorded run's files, from `spec/fixtures/`, not a line written to match the code
 - **git runs with explicit settings on content the harness doesn't own**, so that only its arguments decide what it
   does: not a `.git` in the content or around it, nor the configuration or `GIT_*` variables of whoever runs the
   harness. That means no user or system configuration, no `GIT_*` variables, no hooks or fsmonitor, no attributes,
