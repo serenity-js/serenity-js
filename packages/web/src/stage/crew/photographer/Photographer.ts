@@ -1,6 +1,6 @@
 import { ConfigurationError, LogicError } from '@serenity-js/core';
 import type { DomainEvent } from '@serenity-js/core/events';
-import { ActivityFinished, ActivityStarts } from '@serenity-js/core/events';
+import { ActivityFinished, ActivityStarts, StepFinished } from '@serenity-js/core/events';
 import type { Stage, StageCrewMember } from '@serenity-js/core/stage';
 
 import * as strategies from './strategies/index.js';
@@ -218,11 +218,10 @@ export class Photographer implements StageCrewMember {
             throw new LogicError(`Photographer needs to be assigned to the Stage before it can be notified of any DomainEvents`);
         }
 
-        if (! this.stage.theShowHasStarted()) {
-            return void 0;
-        }
-
         if (event instanceof ActivityStarts || event instanceof ActivityFinished) {
+            this.photoTakingStrategy.considerTakingPhoto(event, this.stage);
+        }
+        else if (event instanceof StepFinished && this.stage.theShowHasStarted()) {
             this.photoTakingStrategy.considerTakingPhoto(event, this.stage);
         }
     }

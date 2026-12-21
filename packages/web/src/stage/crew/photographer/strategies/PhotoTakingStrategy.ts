@@ -1,6 +1,6 @@
-import type { Stage } from '@serenity-js/core';
+import type { Actor, Stage } from '@serenity-js/core';
 import { LogicError } from '@serenity-js/core';
-import type { ActivityFinished, ActivityStarts, DomainEvent } from '@serenity-js/core/events';
+import type { ActivityFinished, ActivityStarts, DomainEvent, StepFinished } from '@serenity-js/core/events';
 import { ActivityRelatedArtifactGenerated, AsyncOperationAborted, AsyncOperationAttempted, AsyncOperationCompleted, AsyncOperationFailed } from '@serenity-js/core/events';
 import { CorrelationId, Description, Name, Photo } from '@serenity-js/core/model';
 
@@ -27,15 +27,22 @@ export abstract class PhotoTakingStrategy {
      * @param stage
      *  The Stage that holds reference to the Actor in the spotlight
      */
-    async considerTakingPhoto(event: ActivityStarts | ActivityFinished, stage: Stage): Promise<void> {
+    async considerTakingPhoto(event: ActivityStarts | ActivityFinished | StepFinished, stage: Stage): Promise<void> {
         if (! this.shouldTakeAPhotoOf(event)) {
+            return void 0;
+        }
+
+        const actor = this.actorWhoPerformed(event, stage);
+
+        if (! actor) {
+            // actor unknown to the stage, abort
             return void 0;
         }
 
         let browseTheWeb: BrowseTheWeb;
 
         try {
-            browseTheWeb = BrowseTheWeb.as(stage.theActorInTheSpotlight());
+            browseTheWeb = BrowseTheWeb.as(actor);
         } catch {
             // actor doesn't have a browser, abort
             return void 0;
@@ -86,6 +93,17 @@ export abstract class PhotoTakingStrategy {
                 stage.announce(new AsyncOperationFailed(error, id, stage.currentTime()));
             }
         }
+    }
+
+    private actorWhoPerformed(event: ActivityStarts | ActivityFinished | StepFinished, stage: Stage): Actor | undefined {
+        if ('actorName' in event) {
+            return stage.existingActorCalled(event.actorName.value);
+        }
+
+        // A step is not performed by a single actor, so photograph the actor in the spotlight, if any
+        return stage.theShowHasStarted()
+            ? stage.theActorInTheSpotlight()
+            : undefined;
     }
 
     protected abstract shouldTakeAPhotoOf(event: DomainEvent): boolean;
