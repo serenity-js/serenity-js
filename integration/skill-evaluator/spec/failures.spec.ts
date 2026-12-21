@@ -123,10 +123,10 @@ describe('findingsOf', () => {
     });
 
     it('redacts a password with an @ in it, leaves prose that says Basic alone, and redacts before it cuts, so that a token cannot straddle the cut', () => {
-        const [ url ] = findingsOf(left({ exitCode: 1, agentLog: 'Bad credentials https://user:pa@ss@host/x. Basic usage of the API\n' }));
+        const [ url ] = findingsOf(left({ exitCode: 1, agentLog: 'Bad credentials https://user:pa@ss@host/x. Basic authentication was rejected, Basic usage of the API\n' }));
         const [ straddling ] = findingsOf(left({ exitCode: 1, agentLog: `Bad credentials ${ 'x'.repeat(260) } Bearer abcdefghijklmnopqrstuvwxyz0123456789\n` }));
 
-        expect(url.evidence).toBe('Bad credentials https://[redacted]@host/x. Basic usage of the API');
+        expect(url.evidence).toBe('Bad credentials https://[redacted]@host/x. Basic authentication was rejected, Basic usage of the API');
         expect(straddling.evidence).not.toContain('abcdef');
         expect(straddling.evidence.endsWith('…')).toBe(false);
     });
