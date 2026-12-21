@@ -221,6 +221,27 @@ describe("the comparison's verdict", () => {
             expect(comparison.byAgent.get('kiro')!.pairs).toBe(0);
         });
 
+        it("counts a run whose stream couldn't be read as one that couldn't run only when its agent exited with an error, and the timeout didn't stop it, since one that ran for a while did some work", () => {
+            const unreadable = (changes: Partial<RunRecord>) => runs('kiro', { correct: 12, of: 12 }).map(record => ({ ...record, outcome: 'agent-failure' as const, agentFailure: 'its stream is not JSON', trace: null, ...changes }));
+            const withoutSkills = runs('kiro', { correct: 12, of: 12, skills: false });
+
+            expect(verdictOf(unreadable({ agentExitCode: 1, timedOut: true }), withoutSkills).byAgent.get('kiro')!.pairs).toBe(12);
+            expect(verdictOf(unreadable({ agentExitCode: 0, timedOut: false }), withoutSkills).byAgent.get('kiro')!.pairs).toBe(12);
+            expect(verdictOf(unreadable({ agentExitCode: 1, timedOut: false }), withoutSkills).byAgent.get('kiro')!.pairs).toBe(0);
+        });
+
+        it('lists them with their agent, case, repeat and condition, apart from the runs whose pair did not run', () => {
+            const comparison = verdictOf(
+                [ ...unauthenticated(runs('copilot', { correct: 12, of: 12 })), ...runs('kiro', { correct: 12, of: 12 }) ],
+                [ ...runs('copilot', { correct: 12, of: 12, skills: false }), ...runs('kiro', { correct: 12, of: 11, skills: false }) ],
+            );
+
+            expect(comparison.couldntRun).toContainEqual({ id: 'copilot-0', agent: 'copilot', case: 'case-0', repeat: 1, condition: 'with-skills' });
+            expect(comparison.couldntRun).toContainEqual({ id: 'copilot-0', agent: 'copilot', case: 'case-0', repeat: 1, condition: 'without-skills' });
+            expect(comparison.unpaired).toEqual([ expect.objectContaining({ id: 'kiro-11', agent: 'kiro', condition: 'with-skills' }) ]);
+            expect(comparison.couldntRun.some(({ agent }) => agent === 'kiro')).toBe(false);
+        });
+
         it('says so in comparison.md and comparison.json, apart from the runs whose pair did not run', () => {
             const comparison = verdictOf(unauthenticated(runs('copilot', { correct: 12, of: 12 })), runs('copilot', { correct: 12, of: 12, skills: false }));
 

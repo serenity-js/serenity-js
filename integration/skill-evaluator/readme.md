@@ -389,10 +389,10 @@ much as the skills'. For an agent on `auto`, it reports how many runs answered w
 `autoModels`, and in `comparison.md`'s verdict: a run that used several is counted for each, and one that reported none,
 or whose stream couldn't be read, as `(not reported)`. It lists the runs whose pair in the other condition didn't run,
 as when the evaluation stopped between the two, apart, uncounted. So are the runs that couldn't run, those whose agent
-failed before doing any work, as when it couldn't authenticate: it made no tool call, or left a stream that couldn't
-be read after exiting with an error. A pair of which either run couldn't run isn't a paired run, since the one that did
-run has nothing to be compared with, and the comparison lists both apart. An agent whose runs all failed that way has no
-pair, and is too small to decide.
+failed before doing any work, as when it couldn't authenticate: it made no tool call, or it exited with an error, and
+the timeout didn't stop it, and left a stream that couldn't be read. A pair of which either run couldn't run isn't a
+paired run, since the one that did run has nothing to be compared with, and the comparison lists both apart. An agent
+whose runs all failed that way has no pair, and is too small to decide.
 
 The comparison ends with a verdict on each agent, and one overall, over every agent's paired runs together, their counts
 added up: `pass`, `fail` or `too small to decide`. It's too small to decide with fewer than `minPairs` pairs of runs, of

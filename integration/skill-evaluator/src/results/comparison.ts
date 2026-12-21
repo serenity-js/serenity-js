@@ -141,12 +141,13 @@ interface Drifted {
 const inEach = ({ withSkills, withoutSkills }: Drifted) => `${ withSkills } with skills, ${ withoutSkills } without`;
 
 /**
- * Whether the agent failed before doing any work, as when it couldn't authenticate: it made no tool call, or left a stream
- * that couldn't be read after exiting with an error. Its code and the skills it loaded say nothing about the condition,
- * and nor does its pair's in the other one, so neither counts as a paired run. An agent that failed after doing some
- * work did something to compare.
+ * Whether the agent failed before doing any work, as when it couldn't authenticate: it made no tool call, or it exited
+ * with an error without the timeout stopping it, and left a stream that couldn't be read. Its code and the skills it
+ * loaded say nothing about the condition, and nor does its pair's in the other one, so neither counts as a paired run.
+ * An agent that failed after doing some work, or that the timeout stopped, did something to compare.
  */
-const couldntRun = ({ outcome, trace }: RunRecord) => outcome === 'agent-failure' && (trace === null || trace.completedToolCalls === 0);
+const couldntRun = ({ outcome, trace, agentExitCode, timedOut }: RunRecord) => outcome === 'agent-failure'
+    && (trace === null ? agentExitCode !== 0 && ! timedOut : trace.completedToolCalls === 0);
 
 /** What drifted, as the comparison's drift says it */
 const driftShown = (drifted: Drifted) => `${ drifted.what }: ${ inEach(drifted) }`;
