@@ -5,6 +5,7 @@
 import { posix } from 'node:path';
 
 import { ALLOWED_HOSTS } from './agents/agent.ts';
+import { redact } from './redaction.ts';
 import { ShellCommand } from './shell-command.ts';
 
 /** One command of a shell call: its name, its arguments, the files its redirections name, and all its words */
@@ -267,7 +268,7 @@ export class SandboxDenial {
         const elsewhere = paths.length > 0 && commands.some(other => ! checks.includes(other) && namesExactly(other, paths)) && ! theirs;
         // a refusal that says no path was refused is the tests' only when it stops the call, as one of a here-document does
         const stops = refusedPathsIn(line).length > 0 || STOPS_THE_CALL.some(stopping => stopping(line));
-        return new SandboxDenial(command, cut(line), commands.length === 0 || (checks.length > 0 && stops && ! elsewhere), refusedPathsIn(line));
+        return new SandboxDenial(command, cut(redact(line)), commands.length === 0 || (checks.length > 0 && stops && ! elsewhere), refusedPathsIn(line));
     }
 
     /** The shell command, as the agent ran it */
@@ -301,7 +302,8 @@ export class SandboxDenial {
     }
 
     toJSON(): { command: string, line: string, keepsChecksFromRunning: boolean } {
-        return { command: this.command, line: this.line, keepsChecksFromRunning: this.checks };
+        // the command is kept as the agent ran it, which the checks of other commands read, but saved without what looks like a token
+        return { command: redact(this.command), line: this.line, keepsChecksFromRunning: this.checks };
     }
 }
 

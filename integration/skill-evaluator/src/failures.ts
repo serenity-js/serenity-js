@@ -4,6 +4,7 @@
 // comparison can list them for analysis, by cause: whether the sandbox or the set-up needs to change. A failure is the
 // finding that stopped the run, if there is one, and says whose problem it was.
 import { agentFailureOf, exitedWithError, type Failure } from './outcome.ts';
+import { redact } from './redaction.ts';
 import { localServerUnreachableIn, type SandboxDenial } from './sandbox-denials.ts';
 
 /** What can be wrong around a run, which isn't the agent's doing, in the order the comparison lists them */
@@ -37,17 +38,11 @@ const MAX_COMMAND = 120;
 const MAX_EVIDENCE = 300;
 
 /**
- * What looks like a token, which a line that quotes a rejected credential may carry along: a bearer or basic one, one of
- * GitHub's, however it's named in the line, or the user and password of a URL
- */
-const TOKENS = /\b[Bb]earer\s+[\w.~+/=-]+|\b[Bb]asic\s+(?=[\w+/-]*(?:[a-z][A-Z]|[\d+/=]))[\w+/-]{8,}={0,2}|(?:gh[pousr]_|github_pat_)\w+|(?<=:\/\/)[^/\s:@]+:[^/\s]+(?=@[^@\s/]*(?:[/\s]|$))/g;
-
-/**
  * A line as a finding keeps it, whichever file it's from: on one line, without what looks like a token, and cut short.
  * Redacting comes first, so that a token can't survive by straddling the cut
  */
 export function said(line: string): string {
-    const redacted = line.replaceAll(TOKENS, match => (/^(?:bearer|basic)\s/i.test(match) ? `${ match.split(/\s/)[0] } [redacted]` : '[redacted]')).replaceAll(/\s+/g, ' ').trim();
+    const redacted = redact(line).replaceAll(/\s+/g, ' ').trim();
     return [ ...redacted ].length > MAX_EVIDENCE ? `${ [ ...redacted ].slice(0, MAX_EVIDENCE).join('') }…` : redacted;
 }
 
@@ -58,7 +53,7 @@ export function credentialRejectedIn(log: string): string | undefined {
 
 /** The first line of a command, cut to what a finding says of it */
 function commandSaid(command: string): string {
-    const [ first ] = command.split('\n');
+    const [ first ] = redact(command).split('\n');
     return [ ...first ].length > MAX_COMMAND ? `${ [ ...first ].slice(0, MAX_COMMAND).join('') }…` : first;
 }
 

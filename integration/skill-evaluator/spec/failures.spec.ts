@@ -139,6 +139,17 @@ describe('findingsOf', () => {
         expect(finding.evidence.length).toBeLessThan(450);
     });
 
+    it("redacts a URL's password before it cuts a refused command or its line, so that the cut cannot leave the password without its @", () => {
+        const command = `curl ${ 'x'.repeat(100) } https://user:s3cretpassword@host/x\nnpm test`;
+        const line = `zsh:1: operation not permitted: ${ 'y'.repeat(150) } https://user:s3cretpassword@host/x`;
+        const [ finding ] = findingsOf(left({ sandboxDenials: [ SandboxDenial.of(command, line) ] }));
+
+        expect(finding.evidence).not.toContain('s3cret');
+        expect(finding.evidence).not.toContain('user:');
+        expect(SandboxDenial.of(command, line).line).not.toContain('s3cret');
+        expect(JSON.stringify(SandboxDenial.of(command, line).toJSON())).not.toContain('s3cret');
+    });
+
     it('names the refused command of a recorded Kiro run that wrote a mock server to /tmp, though its tests ran, as a refused command', () => {
         const sandboxDenials = adapterOf('kiro').sandboxDenials(fixture('kiro-v3.mock-server-in-tmp.jsonl'), [ '/work/runs/c967713b' ]);
 
