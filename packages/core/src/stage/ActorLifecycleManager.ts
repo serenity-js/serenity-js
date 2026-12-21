@@ -210,7 +210,16 @@ export class ActorLifecycleManager {
             : cast.constructor.name;
     }
 
-    private existingActorCalled(name: string): Actor {
+    /**
+     * Looks up an [`Actor`](https://serenity-js.org/api/core/class/Actor/) that has already been instantiated,
+     * without creating one, moving the spotlight, or announcing any events.
+     *
+     * Actors are first looked up in the `'background'` focus area, then in `'foreground'`.
+     *
+     * @param name - Case-sensitive name of the Actor, e.g. `Alice`
+     * @returns The actor with the given name, or `undefined` if no such actor has been instantiated
+     */
+    public existingActorCalled(name: string): Actor | undefined {
         return this.actors['background'].has(name)
             ? this.actors['background'].get(name)
             : this.actors['foreground'].get(name);

@@ -124,6 +124,24 @@ export class Stage implements EmitsDomainEvents {
     }
 
     /**
+     * Looks up an [`Actor`](https://serenity-js.org/api/core/class/Actor/) that is already on the stage,
+     * identified by their name.
+     *
+     * Unlike [`Stage.actor`](https://serenity-js.org/api/core/class/Stage/#actor), this method has no side effects:
+     * it does not instantiate an actor, does not move the spotlight,
+     * and does not emit an [`ActorSpotlighted`](https://serenity-js.org/api/core-events/class/ActorSpotlighted/) event.
+     *
+     * @param name
+     *  Case-sensitive name of the Actor, e.g. `Alice`
+     *
+     * @returns
+     *  The actor with the given name, or `undefined` if no actor with that name has been instantiated
+     */
+    existingActorCalled(name: string): Actor | undefined {
+        return this.actorLifecycleManager.existingActorCalled(name);
+    }
+
+    /**
      * Returns the last [`Actor`](https://serenity-js.org/api/core/class/Actor/) instantiated via [`Stage.actor`](https://serenity-js.org/api/core/class/Stage/#actor).
      * Useful when you don't can't or choose not to reference the actor by their name.
      *
