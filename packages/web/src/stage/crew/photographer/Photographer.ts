@@ -7,8 +7,10 @@ import * as strategies from './strategies/index.js';
 
 /**
  * The Photographer is a [`StageCrewMember`](https://serenity-js.org/api/core/interface/StageCrewMember/) who takes screenshots
- * using the web browser associated with the [actor](https://serenity-js.org/api/core/class/Actor/) that is
- * currently [in the spotlight](https://serenity-js.org/api/core/function/actorInTheSpotlight/).
+ * using the web browser associated with the [actor](https://serenity-js.org/api/core/class/Actor/) who performed
+ * the activity, as identified by the name recorded on the activity event. Events that have no single actor,
+ * such as [`StepFinished`](https://serenity-js.org/api/core-events/class/StepFinished/), are photographed using the browser
+ * of the actor currently [in the spotlight](https://serenity-js.org/api/core/function/actorInTheSpotlight/), if the show has started.
  *
  * ## Registering Photographer programmatically
  *

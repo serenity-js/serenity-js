@@ -5,7 +5,7 @@ import { PhotoTakingStrategy } from './PhotoTakingStrategy.js';
 
 /**
  * Configures the [`Photographer`](https://serenity-js.org/api/web/class/Photographer/) to take photos (a.k.a. screenshots)
- * when then [`Actor`](https://serenity-js.org/api/core/class/Actor/) in the [spotlight](https://serenity-js.org/api/core/function/actorInTheSpotlight/)
+ * when an [`Actor`](https://serenity-js.org/api/core/class/Actor/)
  * performs any [`Interaction`](https://serenity-js.org/api/core/class/Interaction/).
  *
  * This strategy works best when you want the results of your automated tests
