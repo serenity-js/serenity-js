@@ -1,10 +1,11 @@
 // The harness's side of the local API server: it starts server/server.ts on the port config.json sets, in a process of
 // its own, which keeps answering while the harness's own checks block on tsc and npm test, and reads the requests it
 // logged. One port for the whole evaluation means every run calls the same URLs.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 
+import type { WrongAnswer } from '../server/wrong-answers.ts';
 import { type Daemon, startDaemon } from './child-processes.ts';
 import { evalRoot } from './config.ts';
 
@@ -26,6 +27,8 @@ export interface ServerRequest {
     path: string;
     /** It was one of the harness's probes, rather than a request of the agent's or of npm test's */
     probe: boolean;
+    /** The server answered it wrongly, as it was set to; absent when it didn't */
+    wrong?: true;
 }
 
 export interface ApiServer {
@@ -33,6 +36,12 @@ export interface ApiServer {
     urls: ApiServerUrls;
     /** The requests the server answered, from its log */
     requests(): ServerRequest[];
+    /** From now on, answers each request that has one of `answers` wrongly, until `answerRightly` */
+    answerWrongly(answers: readonly WrongAnswer[]): void;
+    /** From now on, answers every request rightly */
+    answerRightly(): void;
+    /** Answers wrongly, as `answerWrongly` does, while `use` runs, and rightly once it settles, whatever it does */
+    answeringWrongly<T>(answers: readonly WrongAnswer[], use: () => T | Promise<T>): Promise<T>;
     /** What the server printed, such as the error it stopped with */
     output(): string;
     /** How the server exited, and what it last printed, if it did, though the harness hadn't stopped it; `undefined` while it runs */
@@ -98,9 +107,13 @@ export class ApiServers {
     start({ port, log }: { port: number, log: string }): Promise<ApiServer> {
         mkdirSync(dirname(log), { recursive: true });
         writeFileSync(log, '');
+        // the file the server reads its wrong answers from, which the harness writes while a check needs them; one an
+        // evaluation that stopped left would make this one's answers wrong
+        const wrongAnswers = join(dirname(log), 'wrong-answers.json');
+        rmSync(wrongAnswers, { force: true });
         let stopping = false;
         let exit: string | undefined;
-        const server = this.dependencies.startDaemon(process.execPath, [ join(evalRoot, 'server', 'server.ts'), '--port', String(port), '--log', log ], apiServerEnvironment(this.dependencies.host));
+        const server = this.dependencies.startDaemon(process.execPath, [ join(evalRoot, 'server', 'server.ts'), '--wrong-answers', wrongAnswers, '--port', String(port), '--log', log ], apiServerEnvironment(this.dependencies.host));
         server.exited.then(code => {
             const last = server.output().trim().split('\n').at(-1);
             exit = stopping ? undefined : `exited with ${ code }${ last ? `: ${ last }` : '' }`;
@@ -118,9 +131,21 @@ export class ApiServers {
                 }
                 stdout += chunk;
                 if (listening.test(stdout)) {
+                    const answerRightly = () => rmSync(wrongAnswers, { force: true });
                     resolve({
                         port,
                         urls: urlsOf(port),
+                        answerWrongly: answers => writeFileSync(wrongAnswers, JSON.stringify(answers)),
+                        answerRightly,
+                        answeringWrongly: async (answers, use) => {
+                            writeFileSync(wrongAnswers, JSON.stringify(answers));
+                            try {
+                                return await use();
+                            }
+                            finally {
+                                answerRightly();
+                            }
+                        },
                         requests: () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line) as ServerRequest),
                         output: () => server.output(),
                         stopped: () => exit,

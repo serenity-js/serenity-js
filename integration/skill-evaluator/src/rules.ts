@@ -36,30 +36,39 @@ const FOLLOWS_THE_PROJECT: readonly FollowsTheProject[] = [ 'file', 'project' ];
 
 const isTypeScript = (file: SourceFile) => file.path.endsWith('.ts');
 
-/** What a run, or an example, changed: the files it added lines to, as it left them, and the project's files before it. */
+/**
+ * What a run, or an example, changed: the files it added lines to, as it left them, and the project's files before it.
+ * For a case's done patterns, which look at files of any kind, and at those the change left alone, it also has `after`.
+ */
 export class Change {
 
-    static of(files: readonly ChangedFile[], before: readonly SourceFile[] = []): Change {
-        return new Change(files, before);
+    static of(files: readonly ChangedFile[], before: readonly SourceFile[] = [], after: readonly ChangedFile[] = []): Change {
+        return new Change(files, before, after);
     }
 
     /** A file that's new, every line of it, in a project that had nothing before: a single-file example */
     static ofNewFile(path: string, content: string): Change {
         const lines = content.split('\n').length - (content.endsWith('\n') ? 1 : 0);
-        return new Change([ { path, content, addedLines: new Set(Array.from({ length: lines }, (_, index) => index + 1)) } ], []);
+        return new Change([ { path, content, addedLines: new Set(Array.from({ length: lines }, (_, index) => index + 1)) } ], [], []);
     }
 
     readonly files: readonly ChangedFile[];
     readonly before: readonly SourceFile[];
+    /**
+     * The files the project is left with that a case's done patterns look in, of any kind, with the lines the change
+     * added to each, none for a file it left alone; empty for a change that wasn't asked for them
+     */
+    readonly after: readonly ChangedFile[];
 
-    private constructor(files: readonly ChangedFile[], before: readonly SourceFile[]) {
+    private constructor(files: readonly ChangedFile[], before: readonly SourceFile[], after: readonly ChangedFile[]) {
         this.files = files;
         this.before = before;
+        this.after = after;
     }
 }
 
 /** Something a pattern found, in a file of a change */
-class Finding {
+export class Finding {
 
     readonly file: SourceFile;
     readonly node: SgNode;

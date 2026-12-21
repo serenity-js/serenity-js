@@ -1,0 +1,148 @@
+// What makes a run correct besides tsc and npm test passing, which a case's case.json says:
+//
+// - `wrongAnswers`: the answers the local API server gives wrongly, for the project's tests to run against once they
+//   pass. A run whose tests still pass says they pass when the API gives the wrong answer, so it's incorrect
+// - `done`: patterns for what the finished change must contain, or must no longer contain, in the files the project is
+//   left with, or in the lines the change added. They look at what's left, not at how it got there, so every reasonable
+//   solution passes
+//
+// A case with neither says why, with `noDoneChecks`.
+import { Lang, type NapiConfig, parse } from '@ast-grep/napi';
+import { z } from 'zod';
+
+import type { WrongAnswer } from '../server/wrong-answers.ts';
+import { Change, type ChangedFile, Finding, PatternVerdict } from './rules.ts';
+import { Verdict } from './verdict.ts';
+import { projectPathProblem } from './working-copy-paths.ts';
+
+const aString = z.string({ error: 'a string' });
+const anObject = z.record(z.string(), z.unknown(), { error: 'an object' });
+
+const WRONG_MATHJS_ANSWER = z.strictObject({ api: z.literal('mathjs'), result: aString, answer: aString }, { error: 'an object' });
+const WRONG_FRANKFURTER_ANSWER = z.strictObject({ api: z.literal('frankfurter'), base: aString, symbol: aString, answer: z.number({ error: 'a number' }) }, { error: 'an object' });
+
+/**
+ * An answer the local API server gives wrongly in case.json's `wrongAnswers`: the math.js API's answer to the request
+ * whose right answer is `result`, however the request is phrased, or the Frankfurter API's rate of `symbol` for `base`
+ */
+export const WRONG_ANSWER = z.discriminatedUnion('api', [ WRONG_MATHJS_ANSWER, WRONG_FRANKFURTER_ANSWER ], { error: 'an object' });
+
+/** What's wrong with a wrong answer that its shape doesn't say, each as `<shown>: <what>` */
+export function wrongAnswerProblems(answer: WrongAnswer, shown: string): string[] {
+    if (answer.api === 'mathjs') {
+        return answer.answer === answer.result ? [ `${ shown }: answer is ${ answer.answer }, the right answer, which would answer nothing wrongly` ] : [];
+    }
+    return [ [ 'base', answer.base ], [ 'symbol', answer.symbol ] ]
+        .filter(([ , code ]) => ! /^[A-Z]{3}$/.test(code))
+        .map(([ field, code ]) => `${ shown }: ${ field } is ${ code }, not a currency code, as the Frankfurter API has them: three capital letters`);
+}
+
+export const DONE_PATTERN = z.strictObject({
+    /** What the finished change must be, or have, in a line: it's what the run's results say */
+    description: aString,
+    /** The files, or the directories, of the project it looks in, relative to its top */
+    in: z.array(aString, { error: 'a list' }).min(1, { error: 'a list of one path or more' }),
+    /** Whether it looks at the files the project is left with, or only at the lines the change added: the files by default */
+    scope: z.enum([ 'files', 'diff' ], { error: 'one of files, diff' }).optional(),
+    /** Whether what it looks for must be somewhere, or nowhere */
+    expect: z.enum([ 'some', 'none' ], { error: 'one of some, none' }),
+    /** What it looks for in each line of a file: a regular expression */
+    text: aString.optional(),
+    ignoreCase: z.boolean({ error: 'true or false' }).optional(),
+    /** Or an ast-grep rule, with its constraints and utils, which looks in TypeScript files */
+    rule: anObject.optional(),
+    constraints: anObject.optional(),
+    utils: anObject.optional(),
+}, { error: 'an object' });
+export type DonePatternDefinition = z.infer<typeof DONE_PATTERN>;
+
+/** How many lines of what it found a verdict shows */
+const SHOWN = 10;
+
+/** `lines`, the first of them, and how many more there are */
+const firstOf = (lines: readonly string[]): string[] => lines.length > SHOWN ? [ ...lines.slice(0, SHOWN), `… and ${ lines.length - SHOWN } more` ] : [ ...lines ];
+
+/** What the finished change must contain, or must no longer contain, as a case's case.json says. */
+export class DonePattern {
+
+    static of(definition: DonePatternDefinition): DonePattern {
+        return new DonePattern(definition);
+    }
+
+    /** What's wrong with a pattern that its shape doesn't say, each as `<shown>: <what>`: what ast-grep, regular expressions and paths take */
+    static problemsOf(definition: DonePatternDefinition, shown: string): string[] {
+        const { text, rule, constraints, utils } = definition;
+        if ((text === undefined) === (rule === undefined)) {
+            return [ `${ shown } has ${ text === undefined ? 'neither text nor a rule' : 'both text and a rule' }: it has one of them` ];
+        }
+        const paths = definition.in.flatMap((path, index) => ({
+            outside: [ `${ shown }: in[${ index }] is ${ path }, which isn't a path inside the project` ],
+            itself: [ `${ shown }: in[${ index }] is ${ path }, which is the project itself: name the files or directories inside it` ],
+            none: [],
+        })[projectPathProblem(path) ?? 'none']);
+        if (text !== undefined) {
+            try {
+                new RegExp(text);
+            }
+            catch (error) {
+                return [ ...paths, `${ shown }: text isn't a regular expression: ${ (error as Error).message }` ];
+            }
+        }
+        if (rule !== undefined) {
+            try {
+                parse(Lang.TypeScript, '').root().findAll({ rule, ...constraints ? { constraints } : {}, ...utils ? { utils } : {} } as NapiConfig);
+            }
+            catch (error) {
+                return [ ...paths, `${ shown }: ast-grep can't use its rule: ${ (error as Error).message.split('\n').map(line => line.replace(/^\s*\|->/, '').trim()).filter(Boolean).join(' ') }` ];
+            }
+        }
+        return paths;
+    }
+
+    readonly description: string;
+    readonly in: readonly string[];
+    readonly scope: 'files' | 'diff';
+    readonly expect: 'some' | 'none';
+    private readonly text: RegExp | undefined;
+    private readonly rule: NapiConfig | undefined;
+
+    private constructor(definition: DonePatternDefinition) {
+        this.description = definition.description;
+        this.in = definition.in;
+        this.scope = definition.scope ?? 'files';
+        this.expect = definition.expect;
+        this.text = definition.text === undefined ? undefined : new RegExp(definition.text, definition.ignoreCase ? 'i' : '');
+        this.rule = definition.rule === undefined ? undefined : { rule: definition.rule, ...definition.constraints ? { constraints: definition.constraints } : {}, ...definition.utils ? { utils: definition.utils } : {} } as NapiConfig;
+    }
+
+    /** Whether the pattern looks in the file at `path`: it's one of the pattern's paths, or under one */
+    covers(path: string): boolean {
+        return this.in.some(each => path === each || path.startsWith(`${ each.replace(/\/$/, '') }/`));
+    }
+
+    /** Pass when what the change left is as the pattern expects: nothing of what it looks for, or some of it */
+    verdictOn(change: Change): PatternVerdict {
+        const found = this.found(change.after.filter(file => this.covers(file.path)));
+        if (this.expect === 'none') {
+            return found.length > 0 ? PatternVerdict.of(Verdict.fail, firstOf(found)) : PatternVerdict.of(Verdict.pass, []);
+        }
+        return found.length > 0
+            ? PatternVerdict.of(Verdict.pass, firstOf(found))
+            : PatternVerdict.of(Verdict.fail, [ `nothing in ${ this.in.join(', ') } matches ${ this.text ? String(this.text) : 'the rule' }` ]);
+    }
+
+    /** What it looks for in `files`, each as `<file>:<line>: <the code's first line>`, within its scope */
+    private found(files: readonly ChangedFile[]): string[] {
+        const counts = (file: ChangedFile, lines: number[]) => this.scope === 'files' || lines.some(line => file.addedLines.has(line));
+        if (this.text) {
+            const text = this.text;
+            return files.flatMap(file => file.content.split('\n')
+                .flatMap((line, index) => text.test(line) && counts(file, [ index + 1 ]) ? [ `${ file.path }:${ index + 1 }: ${ line.trim() }` ] : []));
+        }
+        const rule = this.rule!;
+        return files.filter(file => file.path.endsWith('.ts')).flatMap(file => parse(Lang.TypeScript, file.content).root().findAll(rule)
+            .map(node => new Finding(file, node, file.addedLines))
+            .filter(finding => this.scope === 'files' || finding.isAdded)
+            .map(String));
+    }
+}

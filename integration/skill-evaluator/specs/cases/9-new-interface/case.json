@@ -30,5 +30,45 @@
   ],
   "apis": [
     "mathjs"
+  ],
+  "done": [
+    {
+      "description": "the scenario checks the result file",
+      "in": [
+        "spec"
+      ],
+      "scope": "diff",
+      "expect": "some",
+      "text": "Ensure\\."
+    },
+    {
+      "description": "the change reads the directory the service picks jobs up from, JOBS_DIR",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "scope": "diff",
+      "expect": "some",
+      "text": "JOBS_DIR"
+    },
+    {
+      "description": "the change reads the directory the service writes results to, RESULTS_DIR",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "scope": "diff",
+      "expect": "some",
+      "text": "RESULTS_DIR"
+    },
+    {
+      "description": "the calculation jobs service is left as it is",
+      "in": [
+        "system-under-test"
+      ],
+      "scope": "diff",
+      "expect": "none",
+      "text": "."
+    }
   ]
 }

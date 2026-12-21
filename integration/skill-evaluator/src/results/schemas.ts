@@ -86,6 +86,21 @@ const Finding = z.strictObject({
     file: z.enum(FINDING_FILES, { error: `one of ${ FINDING_FILES.join(', ') }` }),
 }, { error: 'an object' });
 
+/**
+ * What a case's done checks say of a run: its tests' verdict against the wrong answers, n/a for a case without any and
+ * for a run whose tests didn't get that far, with the exit code of that npm test and how many requests the server
+ * answered wrongly in it; and each done pattern's verdict on what the run left
+ */
+const Done = z.strictObject({
+    wrongAnswers: z.strictObject({
+        verdict,                                        // pass when the tests failed against the wrong answers, fail when they still passed
+        why: aString,
+        exitCode: z.int({ error: 'a whole number' }).nullable(),    // null when they weren't run
+        answeredWrongly: aCount,
+    }, { error: 'an object' }),
+    patterns: z.array(z.strictObject({ description: aString, verdict, evidence: strings }, { error: 'an object' }), { error: 'a list' }),
+}, { error: 'an object' });
+
 export const RunRecord = z.strictObject({
     id: name, agent: agentId, case: name, repeat: aRepeat,
     outcome,
@@ -108,6 +123,7 @@ export const RunRecord = z.strictObject({
     // read, where the packages ship none of those it needs, and where the run's stream couldn't be read
     loading: z.strictObject({ verdict, why: aString, needed: strings, read: strings, missing: strings, unshipped: strings }, { error: 'an object' }),
     verdicts: Verdicts,
+    done: Done,
     environment: z.strictObject({
         agent: strings,                                 // the names of the variables the agent's environment held, not their values
         checksSandboxed: aBoolean,

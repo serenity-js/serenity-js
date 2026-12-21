@@ -55,6 +55,7 @@ export function runs(agent: Agent, { correct, conventions = 5, loaded, skills = 
                 ? { verdict: index < (loaded ?? of) ? 'pass' : 'fail', why: '', needed: [], read: [], missing: [], unshipped: [] }
                 : { verdict: 'n/a', why: 'the packages shipped no skills', needed: [], read: [], missing: [], unshipped: [] },
             verdicts: Array.from({ length: 10 }, (__, rule) => ({ rule: `rule-${ rule }`, verdict: rule < conventions ? 'pass' as const : 'fail' as const, evidence: [] })),
+            done: { wrongAnswers: { verdict: 'n/a', why: 'the case has no wrong answers', exitCode: null, answeredWrongly: 0 }, patterns: [] },
             environment: { agent: [], checksSandboxed: true, serverRequests: { agent: 0, checks: 0 }, testsSentTo: [] },
         };
         return record;

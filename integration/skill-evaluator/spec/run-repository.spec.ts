@@ -236,6 +236,62 @@ describe("a run's repository", () => {
             expect(JSON.stringify(change)).not.toContain('gho_secret');
         });
 
+        describe('and the files it leaves the project with, for the done patterns of a case', () => {
+
+            it('has none, unless it is asked for the files under some paths', () => {
+                const start = repository().start(directory, []);
+                write('src/visitor.ts', 'export const visitor = "Ada";\n');
+
+                expect(repository().changeSince(directory, start, repository().diffSince(directory, start)).after).toEqual([]);
+            });
+
+            it('has the files of any kind under the paths it is asked for, with the lines the change added, none for a file it left alone', () => {
+                write('README.md', 'Requires Node.js 20\n');
+                write('docs/notes.md', 'notes\n');
+                const start = repository().start(directory, []);
+                write('README.md', 'Requires Node.js 22\n');
+                write('src/visitor.ts', 'export const visitor = "Ada";\n');
+                const diff = repository().diffSince(directory, start);
+
+                const { after } = repository().changeSince(directory, start, diff, [ 'README.md', 'src' ]);
+
+                expect(after.map(({ path, content, addedLines }) => `${ path } [${ [ ...addedLines ].join(',') }]: ${ content.trim() }`)).toEqual([
+                    'README.md [1]: Requires Node.js 22',
+                    'src/greeting.ts []: export const greeting = "Hello";',
+                    'src/visitor.ts [1]: export const visitor = "Ada";',
+                ]);
+            });
+
+            it('does not have a file that is another directory with the same start, or what the diff leaves out', () => {
+                write('src-old/a.ts', 'old\n');
+                write('reports/index.html', 'report\n');
+                const start = repository().start(directory, exclusionsOf({ ignored: [ 'reports/' ] }));
+                write('reports/index.html', 'another report\n');
+
+                const { after } = repository().changeSince(directory, start, repository().diffSince(directory, start), [ 'src', 'reports' ]);
+
+                expect(after.map(({ path }) => path)).toEqual([ 'src/greeting.ts' ]);
+            });
+
+            it("as git has them, not through a link the agent left, whose target isn't the run's", () => {
+                const start = repository().start(directory, []);
+                writeFileSync(join(root, 'secret.txt'), 'gho_secret\n');
+                symlinkSync(join(root, 'secret.txt'), join(directory, 'src', 'leaked.txt'));
+
+                const change = repository().changeSince(directory, start, repository().diffSince(directory, start), [ 'src' ]);
+
+                expect(change.after.map(({ path }) => path)).toEqual([ 'src/greeting.ts' ]);
+                expect(JSON.stringify(change)).not.toContain('gho_secret');
+            });
+
+            it('has the files the agent deleted no longer', () => {
+                const start = repository().start(directory, []);
+                rmSync(join(directory, 'src', 'greeting.ts'));
+
+                expect(repository().changeSince(directory, start, repository().diffSince(directory, start), [ 'src' ]).after).toEqual([]);
+            });
+        });
+
         it('leaves out what the diff leaves out, such as node_modules', () => {
             write('node_modules/x/index.ts', 'export const x = 1;\n');
             const start = repository().start(directory, exclusionsOf({}));

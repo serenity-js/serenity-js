@@ -13,5 +13,26 @@
   ],
   "apis": [
     "mathjs"
+  ],
+  "done": [
+    {
+      "description": "no scenario name, report description or code in the tests says expression",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "expect": "none",
+      "text": "expression",
+      "ignoreCase": true
+    },
+    {
+      "description": "the scenario names say formula",
+      "in": [
+        "spec"
+      ],
+      "expect": "some",
+      "text": "\\b(describe|it)\\(.*formula",
+      "ignoreCase": true
+    }
   ]
 }

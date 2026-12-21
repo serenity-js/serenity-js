@@ -12,7 +12,7 @@ import type { CommandModule } from 'yargs';
 import { AgentRuns, type PerformedRun, type StartAgent } from '../agent-runs.ts';
 import type { ToolDirectories } from '../agent-tools.ts';
 import { adapterOf, type Agent, AGENTS, NOT_INSTALLED, prepareAgentHomes } from '../agents/index.ts';
-import type { ApiServerUrls, ServerRequest } from '../api-server.ts';
+import type { ApiServer } from '../api-server.ts';
 import { CaseProjects, type CheckCommand } from '../case-references.ts';
 import { run } from '../child-processes.ts';
 import { type Config, evalRoot, workspaceRoot } from '../config.ts';
@@ -64,7 +64,7 @@ export interface RunCasesDependencies {
     /** The project the runs start from: the template at `template.commit`, with the packages and their skills installed */
     prepare: (condition: ProjectName, template: { directory: string, commit: string }, savedLockfile: string) => string;
     /** Starts the local API server, logging to `log`, for as long as `use` takes, which can read the requests it logged, and ask why it stopped, if it has */
-    withServer: <T>(log: string, use: (server: { port: number, urls: ApiServerUrls, requests(): ServerRequest[], stopped(): string | undefined }) => Promise<T>) => Promise<T>;
+    withServer: <T>(log: string, use: (server: Pick<ApiServer, 'port' | 'urls' | 'requests' | 'stopped' | 'answeringWrongly'>) => Promise<T>) => Promise<T>;
     /** The tools the agents' shell commands run, as the host's PATH has them, such as node */
     tools: ToolDirectories;
     /** The TMPDIR of the run with ID `id`, its own, as runTemporaryDirectory has it */

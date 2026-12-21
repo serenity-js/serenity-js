@@ -10,7 +10,9 @@ import { join } from 'node:path';
 import fg from 'fast-glob';
 import { z } from 'zod';
 
+import type { WrongAnswer } from '../server/wrong-answers.ts';
 import { type ApiServerUrls, fillInUrls } from './api-server.ts';
+import { DONE_PATTERN, DonePattern, type DonePatternDefinition, WRONG_ANSWER, wrongAnswerProblems } from './done.ts';
 import { gitEntryProblem } from './git.ts';
 import { type Api, APIS } from './outcome.ts';
 import { madeWrong, markersIn, referenceFilesOf } from './references.ts';
@@ -35,6 +37,15 @@ export interface CaseDefinition {
     skills: string[];
     /** The local API server's APIs its scenarios call, which the harness probes when npm test fails */
     apis: Api[];
+    /**
+     * The answers the local API server gives wrongly, once a run's npm test has passed, for it to run again: a run
+     * whose tests still pass says they pass when the API gives the wrong answer, so it's incorrect
+     */
+    wrongAnswers?: WrongAnswer[];
+    /** What the finished change must contain, or must no longer contain: a run that doesn't pass these is incorrect */
+    done?: DonePatternDefinition[];
+    /** Why the case has no `wrongAnswers` or `done`, when it has neither */
+    noDoneChecks?: string;
 }
 
 /** projects/<project>/project.json. projects/<project>/fixture/, when there is one, is copied over the template */
@@ -76,6 +87,9 @@ const CASE = z.strictObject({
     skills: listOf(z.string({ error: SKILL_FILE_EXPECTED }).regex(SKILL_FILE, { error: SKILL_FILE_EXPECTED })
         .refine(file => file.split('/').every(segment => segment !== '.' && segment !== '..'), { error: SKILL_FILE_EXPECTED })),
     apis: listOf(z.enum(APIS, { error: `one of ${ APIS.join(', ') }` })),
+    wrongAnswers: listOf(WRONG_ANSWER).optional(),
+    done: listOf(DONE_PATTERN).optional(),
+    noDoneChecks: aString.optional(),
 }, { error: 'an object' });
 
 const PROJECT = z.strictObject({
@@ -110,7 +124,28 @@ export class Case {
             problems.push(...Case.markerProblems(expected, `${ shown }/expected`));
         }
         const prompt = join(directory, 'prompt.md');
-        return definition && isFile(prompt) ? new Case(name, shown, definition, readFileSync(prompt, 'utf8'), expected) : undefined;
+        const checks = definition ? Case.doneProblems(definition, `${ shown }/case.json`) : [];
+        problems.push(...checks);
+        return definition && isFile(prompt) ? new Case(name, shown, definition, readFileSync(prompt, 'utf8'), expected, checks.length === 0) : undefined;
+    }
+
+    /**
+     * What's wrong with what the case says makes a run correct besides its tests passing, that its shape doesn't say:
+     * it says something, or why it says nothing, not both; each wrong answer is for an API the case calls and isn't the
+     * right one; and each done pattern's paths, text and rule can be used
+     */
+    private static doneProblems(definition: CaseDefinition, file: string): string[] {
+        const { wrongAnswers = [], done = [], noDoneChecks } = definition;
+        const says = wrongAnswers.length > 0 || done.length > 0;
+        return [
+            ...(! says && noDoneChecks === undefined ? [ `${ file } has no wrongAnswers, done patterns or noDoneChecks: say what makes a run correct besides its tests passing, or why there is nothing to say` ] : []),
+            ...(says && noDoneChecks !== undefined ? [ `${ file } has noDoneChecks, which says why it has none, and has ${ wrongAnswers.length > 0 ? 'wrongAnswers' : 'done patterns' }` ] : []),
+            ...wrongAnswers.flatMap((answer, index) => [
+                ...(definition.apis.includes(answer.api) ? [] : [ `${ file }: wrongAnswers[${ index }] is for the ${ answer.api } API, which the case's apis don't list` ]),
+                ...wrongAnswerProblems(answer, `${ file }: wrongAnswers[${ index }]`),
+            ]),
+            ...done.flatMap((pattern, index) => DonePattern.problemsOf(pattern, `${ file }: done[${ index }]`)),
+        ];
     }
 
     /** At most one `// wrong:` marker, with the value it makes wrong on its line; a reference without one is only checked to pass */
@@ -138,13 +173,24 @@ export class Case {
     readonly prompt: string;
     /** Its reference solution's directory */
     readonly expected: string;
+    /** The answers the local API server gives wrongly for the case's done checks; none for a case that says none, or whose done checks are wrong */
+    readonly wrongAnswers: readonly WrongAnswer[];
+    /** What the finished change must contain, or no longer contain; none for a case that says none, or whose done checks are wrong */
+    readonly donePatterns: readonly DonePattern[];
 
-    private constructor(name: string, shown: string, definition: CaseDefinition, prompt: string, expected: string) {
+    private constructor(name: string, shown: string, definition: CaseDefinition, prompt: string, expected: string, usable: boolean) {
         this.name = name;
         this.shown = shown;
         this.definition = definition;
         this.prompt = prompt;
         this.expected = expected;
+        this.wrongAnswers = usable ? definition.wrongAnswers ?? [] : [];
+        this.donePatterns = usable ? (definition.done ?? []).map(pattern => DonePattern.of(pattern)) : [];
+    }
+
+    /** The files and directories of the project the case's done patterns look in, each once */
+    donePaths(): string[] {
+        return [ ...new Set(this.donePatterns.flatMap(pattern => pattern.in)) ];
     }
 
     /**

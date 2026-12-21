@@ -126,33 +126,40 @@ export class RunRepository {
      * What the pattern rules score of a run: the TypeScript files it added lines to, as `diff`, its diffSince, has
      * them, with those lines, and the project's TypeScript files as the run started. Each is read from the harness's
      * repository, as git has it, rather than from the working copy, so a link the agent left there is no file of the
-     * run's, and nothing it points to is read.
+     * run's, and nothing it points to is read. For a case's done patterns, `paths` are the files and directories, of
+     * the project, whose files of any kind it also has, as the run left them, with the lines it added to each.
      */
-    changeSince(directory: string, start: RunStart, diff: string): Change {
+    changeSince(directory: string, start: RunStart, diff: string, paths: readonly string[] = []): Change {
         const added = addedLinesOf(diff);
         // the whole index, rather than a pathspec of each path, which could be more than a command line takes
-        const changed = this.filesIn(directory, this.git(directory, 'ls-files', '--stage', '-z')).flatMap(file => {
+        const index = this.git(directory, 'ls-files', '--stage', '-z');
+        const changed = this.filesIn(directory, index).flatMap(file => {
             const addedLines = added.get(file.path);
             return addedLines === undefined ? [] : [ { ...file, addedLines } ];
         });
+        const under = (path: string) => paths.some(each => path === each || path.startsWith(`${ each.replace(/\/$/, '') }/`));
+        const after = paths.length === 0 ? [] : this.filesIn(directory, index, under)
+            .map(file => ({ ...file, addedLines: added.get(file.path) ?? new Set<number>() }));
         return Change.of(
             changed,
             this.filesIn(directory, this.git(directory, 'ls-tree', '-r', '-z', start.commit)),
+            after,
         );
     }
 
     /**
-     * The regular TypeScript files of git's listing, `ls-tree`'s or `ls-files --stage`'s, NUL-terminated, each as
-     * `<mode> <type or object> <object or stage>\t<path>`, with their content, by path
+     * The regular files of git's listing, `ls-tree`'s or `ls-files --stage`'s, NUL-terminated, each as
+     * `<mode> <type or object> <object or stage>\t<path>`, with their content, by path: the TypeScript ones, or those
+     * `wanted` says, of any kind
      */
-    private filesIn(directory: string, listing: string): SourceFile[] {
+    private filesIn(directory: string, listing: string, wanted: (path: string) => boolean = path => path.endsWith('.ts')): SourceFile[] {
         return listing.split('\0').filter(Boolean)
             .map(entry => {
                 const [ fields, path ] = [ entry.slice(0, entry.indexOf('\t')), entry.slice(entry.indexOf('\t') + 1) ];
                 const [ mode, ...rest ] = fields.split(' ');
                 return { mode, object: rest.find(field => /^[\da-f]{40,64}$/.test(field)), path };
             })
-            .filter((entry): entry is { mode: string, object: string, path: string } => REGULAR_FILES.has(entry.mode) && entry.path.endsWith('.ts') && entry.object !== undefined)
+            .filter((entry): entry is { mode: string, object: string, path: string } => REGULAR_FILES.has(entry.mode) && wanted(entry.path) && entry.object !== undefined)
             .sort((one, other) => one.path < other.path ? -1 : one.path > other.path ? 1 : 0)
             .map(({ object, path }) => ({ path, content: this.git(directory, 'cat-file', 'blob', object) }));
     }

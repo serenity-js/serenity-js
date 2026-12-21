@@ -6,9 +6,11 @@ skills teach, with a pattern that checks it in the agent's change. The evaluator
 [readme](../readme.md#specs-directories) describes the format in full.
 
 - `cases/<case>/`: `prompt.md`, the request; `case.json`, with the `project` it starts from, the `rules` it
-  exercises, the skill files an agent has to read for it, as `<package>/<skill>/<path>`, and the APIs its scenarios
-  call; and `expected/`, its reference solution, which `check-references` makes sure passes, and fails once its
-  `// wrong:` marker makes its expected value wrong. `8-control` is a control: a change that needs no skill
+  exercises, the skill files an agent has to read for it, as `<package>/<skill>/<path>`, the APIs its scenarios
+  call, and what makes a run correct besides its tests passing, as its `wrongAnswers`, its `done` patterns, or
+  `noDoneChecks`, which says why it has neither; and `expected/`, its reference solution, which `check-references`
+  makes sure passes, fails once its `// wrong:` marker makes its expected value wrong, passes the case's `done` patterns,
+  and fails its `wrongAnswers`. `8-control` is a control: a change that needs no skill
 - `projects/<project>/`: the template a case starts from, at a pinned commit, and what's laid over it: a `fixture/`,
   the `replacements` that point its tests at the local API server, and the `directories` its tests write to
 - `rules/<rule>/`: a `README.md`, whose frontmatter names the skill section the rule comes from, and which is all a
@@ -29,6 +31,20 @@ doesn't fail a change for what the project already did:
 
 Its README says what that means for the rule, as `scenario-names` does for a name written the way the names around
 it are.
+
+## What makes a run correct
+
+A run is correct when its code compiles, passes the project's tests, and does what the case asks, which a case says in
+`case.json`:
+
+- `wrongAnswers`: the answer an API gives wrongly while the project's tests run once more. A run whose tests still pass
+  says they pass when the API is wrong. They name the right answer, such as `12.7 cm`, not the request, so every way to
+  ask for it is covered, and change nothing else the project's scenarios see
+- `done`: patterns for what the finished change must contain, or must no longer contain, such as case 7's scenario
+  names having no "expression" left. They check the result, so every reasonable solution passes
+- `noDoneChecks`: why the case has neither, as cases 5 and 6 say
+
+The evaluator's [readme](../readme.md#done-checks) has the format.
 
 ## Checking a change
 

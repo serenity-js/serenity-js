@@ -198,7 +198,7 @@ describe('the run command', { timeout: 30_000 }, () => {
             writeFileSync(lockfile, JSON.stringify({ packages: { 'node_modules/@serenity-js/core': { resolved: 'file:../tarballs/serenity-js-core.tgz', integrity: 'sha512-core' } } }));
             return project;
         },
-        withServer: (log, use) => (serverLogs.push(log), use({ port: 4170, urls: { mathjs: 'http://127.0.0.1:4170/v4/', frankfurter: 'http://127.0.0.1:4170/v1' }, requests: () => [ ...requests ], stopped: () => serverStopped })),
+        withServer: (log, use) => (serverLogs.push(log), use({ port: 4170, urls: { mathjs: 'http://127.0.0.1:4170/v4/', frankfurter: 'http://127.0.0.1:4170/v1' }, requests: () => [ ...requests ], stopped: () => serverStopped, answeringWrongly: async (_, answering) => answering() })),
         tools: ToolDirectories.of([ '/no-such-home/user/.nvm/versions/node/v24.11.0' ], '/no-such-home/user'),
         temporaryDirectory: id => join(root, 'tmp', id),
         startAgent: agent,
@@ -614,7 +614,7 @@ describe('the run command', { timeout: 30_000 }, () => {
         const doubles = fakeDaemons();
         const apiServers = new ApiServers({ startDaemon: doubles.startDaemon, host: { PATH: '/usr/bin', HOME: '/home/user' } });
         const withWatchedServer: RunCasesDependencies['withServer'] = (log, use) => apiServers.with(log, 4170, server =>
-            use({ port: server.port, urls: server.urls, requests: () => [ ...requests ], stopped: () => server.stopped() }));
+            use({ port: server.port, urls: server.urls, requests: () => [ ...requests ], stopped: () => server.stopped(), answeringWrongly: server.answeringWrongly }));
         const killing: StartAgent = async (command, agentArgs, options) => {
             const finished = await agent(command, agentArgs, options);
             doubles.started[0].daemon.exitsWith(null);

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -327,6 +327,24 @@ describe("an agent's run", () => {
 
         expect(performed.exitCode).toBe(0);
         expect(existsSync(new ResultsDirectory(out, nodeFilesystem()).run('aaaa0001').diff)).toBe(true);
+    });
+
+    it("leaves the project with the files its case's done patterns look in, as the run left them, and with none for a case that has no done patterns", async () => {
+        const copy = join(root, 'specs');
+        cpSync(FIXTURE, copy, { recursive: true });
+        const file = join(copy, 'cases', 'greet-a-visitor', 'case.json');
+        const definition = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+        delete definition.noDoneChecks;
+        definition.done = [ { description: 'a greeting is made', in: [ 'src/greeting.ts' ], expect: 'some', text: 'Hello' } ];
+        writeFileSync(file, JSON.stringify(definition));
+        const read = Specs.read(copy, () => '');
+        const found = read.cases.get('greet-a-visitor')!;
+
+        const performed = await runsWith(agent()).perform(planned(), found, read.projects.get(found.definition.project)!, runsWith(agent()).prepared(prepared), server);
+        const without = await perform(agent());
+
+        expect(performed.change.after.map(({ path, addedLines }) => `${ path } ${ [ ...addedLines ].join(',') }`)).toEqual([ 'src/greeting.ts 1' ]);
+        expect(without.change.after).toEqual([]);
     });
 
     it('starts each run from the prepared project afresh, whatever an earlier run of the same ID left behind', async () => {

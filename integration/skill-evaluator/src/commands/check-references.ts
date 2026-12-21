@@ -8,10 +8,12 @@ import type { CommandModule } from 'yargs';
 
 import { ensurePortFree, withApiServer } from '../api-server.ts';
 import { CaseProjects, type CaseReferenceCheck, CaseReferenceChecks, ReferenceResults } from '../case-references.ts';
+import { run } from '../child-processes.ts';
 import { type Config, loadConfig, workspaceRoot } from '../config.ts';
 import { nodeFilesystem } from '../filesystem.ts';
 import { checkTemplateCommit, packPackages, prepareProject } from '../project.ts';
 import { filesIn } from '../rules.ts';
+import { RunRepository } from '../run-repository.ts';
 import { type CheckOptions, resultOf } from '../runs.ts';
 import { checksSandbox } from '../sandbox.ts';
 import { Work } from '../work.ts';
@@ -104,6 +106,7 @@ async function checkCaseReferences(args: CheckReferencesArguments, directory: st
     const references = new CaseReferenceChecks({
         projects: new CaseProjects({ filesystem, paths: new WorkingCopyPaths(filesystem) }),
         filesystem,
+        repository: new RunRepository({ run, filesystem, host: process.env, repositories: new Work(args.work).repositories }),
         copyProject: (from, to) => cpSync(from, to, { recursive: true, verbatimSymlinks: true }),
         filesIn,
         command: (command, commandArgs, { cwd, logFile, timeoutMinutes, directories }) => resultOf(command, commandArgs, cwd, logFile, timeoutMinutes, { ...options, directories }),
@@ -114,7 +117,7 @@ async function checkCaseReferences(args: CheckReferencesArguments, directory: st
     const checks: CaseReferenceCheck[] = [];
     for (const found of specs.cases.values()) {
         const check = await withApiServer(store.referenceServerLog(found.name), config.apiServer.port, server =>
-            references.check(found, specs.projects.get(found.definition.project)!, project, server.urls));
+            references.check(found, specs.projects.get(found.definition.project)!, project, server));
         console.log(String(check));
         checks.push(check);
     }
@@ -122,5 +125,5 @@ async function checkCaseReferences(args: CheckReferencesArguments, directory: st
     if (failed.length > 0) {
         throw new Error(`${ failed.length } of ${ counted(checks.length, 'case') }' references failed their check: ${ failed.join(', ') }`);
     }
-    log(`the references of all ${ counted(checks.length, 'case') } pass, and ${ checks.filter(check => check.madeWrong).length } of them fail with their expected values made wrong`);
+    log(`the references of all ${ counted(checks.length, 'case') } pass, ${ checks.filter(check => check.madeWrong).length } of them fail with their expected values made wrong, ${ checks.filter(check => check.wrongAnswers).length } fail against their cases' wrong answers, and ${ checks.filter(check => check.patterns > 0).length } pass their cases' done patterns`);
 }

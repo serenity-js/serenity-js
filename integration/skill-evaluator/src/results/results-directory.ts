@@ -21,6 +21,8 @@ export interface ResultFiles {
     readonly reply: string;
     readonly tscLog: string;
     readonly testLog: string;
+    /** The log of npm test run again against the case's wrong answers, which only a case that has some, and a run whose tests passed, has */
+    readonly testWrongLog: string;
     /** The shell calls that ran the project's tests, and what the agent's sandbox refused its shell commands */
     readonly shell: string;
 }
@@ -69,6 +71,7 @@ export class ResultsDirectory {
             reply: join(directory, 'reply.md'),
             tscLog: join(directory, 'tsc.log'),
             testLog: join(directory, 'test.log'),
+            testWrongLog: join(directory, 'test.wrong.log'),
             shell: join(directory, 'shell.json'),
         };
     }

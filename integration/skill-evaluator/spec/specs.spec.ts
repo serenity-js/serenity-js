@@ -65,6 +65,7 @@ describe('a specs directory', () => {
                 rules: [ 'strict-equality', 'descriptive-names' ],
                 skills: [ '@example/greetings/writing-greetings/SKILL.md' ],
                 apis: [ 'mathjs' ],
+                noDoneChecks: 'its scenario calls no API, and what a correct greeting is has many forms',
             });
             expect(greeting.expected).toBe(join(FIXTURE, 'cases', 'greet-a-visitor', 'expected'));
         });
@@ -204,7 +205,7 @@ describe('a specs directory', () => {
                 `${ CASE_JSON }: skills[1] is "@serenity-js/core/skill/../x.md", not a skill file, as <package>/<skill>/<path>`,
                 `${ CASE_JSON }: skills[2] is "@serenity-js/core/skill/./x.md", not a skill file, as <package>/<skill>/<path>`,
                 `${ CASE_JSON }: apis[0] is "weather", not one of mathjs, frankfurter`,
-                `${ CASE_JSON }: rule isn't a field it takes: kind, project, rules, skills, apis`,
+                `${ CASE_JSON }: rule isn't a field it takes: kind, project, rules, skills, apis, wrongAnswers, done, noDoneChecks`,
             ] ],
             [ 'case.json names a project and a rule there are none of', () => editJson(CASE_JSON, json => {
                 json.project = 'shop';
@@ -212,6 +213,40 @@ describe('a specs directory', () => {
             }), [
                 `${ CASE_JSON }: project is "shop", which isn't in projects/`,
                 `${ CASE_JSON }: rules[1] is "no-semicolons", which isn't in rules/`,
+            ] ],
+            [ 'a case says nothing of what makes a run correct besides its tests passing', () => editJson(CASE_JSON, json => {
+                delete json.noDoneChecks;
+            }), [
+                `${ CASE_JSON } has no wrongAnswers, done patterns or noDoneChecks: say what makes a run correct besides its tests passing, or why there is nothing to say`,
+            ] ],
+            [ 'a case says why it has no done checks, and has some', () => editJson(CASE_JSON, json => {
+                json.done = [ { description: 'greets', in: [ 'src' ], expect: 'some', text: 'Hello' } ];
+            }), [
+                `${ CASE_JSON } has noDoneChecks, which says why it has none, and has done patterns`,
+            ] ],
+            [ "a case's done patterns and wrong answers have wrong fields", () => editJson(CASE_JSON, json => {
+                delete json.noDoneChecks;
+                json.done = [ { description: 'greets', in: [], expect: 'all', text: 'Hello' } ];
+                json.wrongAnswers = [ { api: 'mathjs', result: '4' } ];
+            }), [
+                `${ CASE_JSON }: wrongAnswers[0].answer is missing`,
+                `${ CASE_JSON }: done[0].in is [], not a list of one path or more`,
+                `${ CASE_JSON }: done[0].expect is "all", not one of some, none`,
+            ] ],
+            [ "a case's done patterns can't be used", () => editJson(CASE_JSON, json => {
+                delete json.noDoneChecks;
+                json.done = [ { description: 'greets', in: [ '../x' ], expect: 'some', text: '(' }, { description: 'either', in: [ 'src' ], expect: 'some' } ];
+            }), [
+                `${ CASE_JSON }: done[0]: in[0] is ../x, which isn't a path inside the project`,
+                expect.stringMatching(new RegExp(`^${ CASE_JSON }: done\\[0\\]: text isn't a regular expression: `)),
+                `${ CASE_JSON }: done[1] has neither text nor a rule: it has one of them`,
+            ] ],
+            [ "a case's wrong answer is for an API it doesn't call, or is the right one", () => editJson(CASE_JSON, json => {
+                delete json.noDoneChecks;
+                json.wrongAnswers = [ { api: 'frankfurter', base: 'EUR', symbol: 'USD', answer: -1 }, { api: 'mathjs', result: '4', answer: '4' } ];
+            }), [
+                `${ CASE_JSON }: wrongAnswers[0] is for the frankfurter API, which the case's apis don't list`,
+                `${ CASE_JSON }: wrongAnswers[1]: answer is 4, the right answer, which would answer nothing wrongly`,
             ] ],
             [ 'a reference solution has two markers', () => edit(`${ CASE }/expected/src/greeting.ts`, content => content.replace("'Hello!'", "'Hello!'    // wrong: 'Hello!' => 'Hi!'")), [
                 `${ CASE }/expected has 2 markers of its expected value, and may have one at most`,
