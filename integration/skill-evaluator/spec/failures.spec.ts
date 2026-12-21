@@ -168,7 +168,7 @@ describe('failureOf', () => {
         });
     });
 
-    it('is the set-up when the harness\'s npm test could not reach the local API server, whatever the agent did', () => {
+    it("is the set-up when the harness's npm test could not reach the local API server, whatever the agent did", () => {
         const findings = findingsOf(left({ test: { exitCode: 1, log: 'Error: connect EPERM 127.0.0.1:4170\n', requests: 0 } }));
 
         expect(failureOf({ ...none, findings })).toEqual({ outcome: 'setup-failure', why: "npm test couldn't reach the local API server: Error: connect EPERM 127.0.0.1:4170; see test.log" });
@@ -189,13 +189,13 @@ describe('failureOf', () => {
         });
     });
 
-    it('is the sandbox\'s for a recorded Kiro run whose zsh couldn\'t write a here-document in the call that ran the type check', () => {
+    it("is the sandbox's for a recorded Kiro run whose zsh couldn't write a here-document in the call that ran the type check", () => {
         const sandboxDenials = adapterOf('kiro').sandboxDenials(fixture('kiro-v3.here-document-denied.jsonl'), [ '/work/runs/b0b01c8b' ]);
 
         expect(failureOf({ ...none, findings: findingsOf(left({ sandboxDenials })) })?.outcome).toBe('sandbox-failure');
     });
 
-    it('is not the sandbox\'s when it refused only other commands, as in a recorded Kiro run that wrote a mock server to /tmp', () => {
+    it("is not the sandbox's when it refused only other commands, as in a recorded Kiro run that wrote a mock server to /tmp", () => {
         const sandboxDenials = adapterOf('kiro').sandboxDenials(fixture('kiro-v3.mock-server-in-tmp.jsonl'), [ '/work/runs/c967713b' ]);
 
         expect(failureOf({ ...none, findings: findingsOf(left({ sandboxDenials })) })).toBeUndefined();
