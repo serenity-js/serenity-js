@@ -3,12 +3,12 @@ import 'mocha';
 import { expect, ifExitCodeIsOtherThan, logOutput, PickEvent } from '@integration/testing-tools';
 import { Timestamp } from '@serenity-js/core';
 import {
-    ActivityFinished,
-    ActivityStarts,
     SceneFinished,
     SceneFinishes,
     SceneStarts,
     SceneTagged,
+    StepFinished,
+    StepStarts,
     TestRunFinished,
     TestRunFinishes,
     TestRunnerDetected,
@@ -45,8 +45,8 @@ describe('CucumberCLIAdapter', function () {
                         })
                         .next(TestRunnerDetected, event => expect(event.name).to.equal(new Name('Cucumber')))
                         .next(SceneTagged, event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises a passing scenario')))
-                        .next(ActivityStarts, event => expect(event.details.name).to.equal(new Name('Given a step that passes')))
-                        .next(ActivityFinished, event => expect(event.outcome).to.equal(new ExecutionSuccessful()))
+                        .next(StepStarts, event => expect(event.details.name).to.equal(new Name('Given a step that passes')))
+                        .next(StepFinished, event => expect(event.outcome).to.equal(new ExecutionSuccessful()))
                         .next(SceneFinishes, event => {
                             expect(event.sceneId).to.equal(currentSceneId);
                         })

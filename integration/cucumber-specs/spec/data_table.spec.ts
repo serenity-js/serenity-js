@@ -1,7 +1,7 @@
 import 'mocha';
 
 import { expect, ifExitCodeIsOtherThan, logOutput, PickEvent } from '@integration/testing-tools';
-import { ActivityStarts } from '@serenity-js/core/events';
+import { StepStarts } from '@serenity-js/core/events';
 
 import { cucumber, cucumberVersion } from '../src';
 
@@ -14,7 +14,7 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                 expect(result.exitCode).to.equal(0);
 
                 PickEvent.from(result.events)
-                    .next(ActivityStarts, event => expect(event.details.name.value).to.match(new RegExp(
+                    .next(StepStarts, event => expect(event.details.name.value).to.match(new RegExp(
                         '^Given a step that receives a table:\\n' +
                         '| Developer | Website\\s+|\\n' +
                         '| Jan Molak | janmolak.com |',

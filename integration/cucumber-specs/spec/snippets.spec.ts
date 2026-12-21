@@ -1,7 +1,7 @@
 import 'mocha';
 
 import { expect, ifExitCodeIsOtherThan, logOutput, PickEvent, when } from '@integration/testing-tools';
-import { ActivityFinished, ActivityStarts, SceneFinished, SceneFinishes, SceneStarts, SceneTagged, TestRunnerDetected } from '@serenity-js/core/events';
+import { SceneFinished, SceneFinishes, SceneStarts, SceneTagged, StepFinished, StepStarts, TestRunnerDetected } from '@serenity-js/core/events';
 import { trimmed } from '@serenity-js/core/io';
 import { CorrelationId, FeatureTag, ImplementationPending, Name } from '@serenity-js/core/model';
 
@@ -28,8 +28,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, () => {
                         })
                         .next(TestRunnerDetected, event => expect(event.name).to.equal(new Name('Cucumber')))
                         .next(SceneTagged, event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS suggest implementation snippets')))
-                        .next(ActivityStarts, event => expect(event.details.name).to.equal(new Name(`Given a step that hasn't been implemented yet`)))
-                        .next(ActivityFinished, event => {
+                        .next(StepStarts, event => expect(event.details.name).to.equal(new Name(`Given a step that hasn't been implemented yet`)))
+                        .next(StepFinished, event => {
                             expect(event.outcome).to.be.instanceOf(ImplementationPending);
                             const error = (event.outcome as ImplementationPending).error;
 

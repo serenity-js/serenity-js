@@ -3,13 +3,13 @@ import 'mocha';
 import { expect, ifExitCodeIsOtherThan, logOutput, PickEvent, when } from '@integration/testing-tools';
 import { Timestamp } from '@serenity-js/core';
 import {
-    ActivityFinished,
-    ActivityStarts,
     RetryableSceneDetected,
     SceneFinished,
     SceneFinishes,
     SceneStarts,
     SceneTagged,
+    StepFinished,
+    StepStarts,
     TestRunFinished,
     TestRunFinishes,
     TestRunStarts,
@@ -36,8 +36,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                             expect(event.details.name).to.equal(new Name('An eventually passing scenario'));
                             currentSceneId = event.sceneId;
                         })
-                        .next(ActivityStarts, event => expect(event.details.name).to.equal(new Name('Given a step that eventually passes')))
-                        .next(ActivityFinished, event => expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError))
+                        .next(StepStarts, event => expect(event.details.name).to.equal(new Name('Given a step that eventually passes')))
+                        .next(StepFinished, event => expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError))
                         .next(SceneFinishes, event => {
                             expect(event.sceneId).to.equal(currentSceneId);
                         })
@@ -52,8 +52,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                             expect(event.details.name).to.equal(new Name('An eventually passing scenario'));
                             currentSceneId = event.sceneId;
                         })
-                        .next(ActivityStarts, event => expect(event.details.name).to.equal(new Name('Given a step that eventually passes')))
-                        .next(ActivityFinished, event => expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError))
+                        .next(StepStarts, event => expect(event.details.name).to.equal(new Name('Given a step that eventually passes')))
+                        .next(StepFinished, event => expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError))
                         .next(SceneFinishes, event => {
                             expect(event.sceneId).to.equal(currentSceneId);
                         })
@@ -69,8 +69,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                             expect(event.details.name).to.equal(new Name('An eventually passing scenario'));
                             currentSceneId = event.sceneId;
                         })
-                        .next(ActivityStarts, event => expect(event.details.name).to.equal(new Name('Given a step that eventually passes')))
-                        .next(ActivityFinished, event => expect(event.outcome).to.be.instanceOf(ExecutionSuccessful))
+                        .next(StepStarts, event => expect(event.details.name).to.equal(new Name('Given a step that eventually passes')))
+                        .next(StepFinished, event => expect(event.outcome).to.be.instanceOf(ExecutionSuccessful))
                         .next(SceneFinishes, event => {
                             expect(event.sceneId).to.equal(currentSceneId);
                         })
@@ -106,8 +106,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                             expect(event.details.name).to.equal(new Name('An eventually passing scenario'));
                             currentSceneId = event.sceneId;
                         })
-                        .next(ActivityStarts, event => expect(event.details.name).to.equal(new Name('Given a step that eventually passes')))
-                        .next(ActivityFinished, event => expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError))
+                        .next(StepStarts, event => expect(event.details.name).to.equal(new Name('Given a step that eventually passes')))
+                        .next(StepFinished, event => expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError))
                         .next(SceneFinishes, event => {
                             expect(event.sceneId).to.equal(currentSceneId);
                         })
@@ -122,8 +122,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                             expect(event.details.name).to.equal(new Name('An eventually passing scenario'));
                             currentSceneId = event.sceneId;
                         })
-                        .next(ActivityStarts, event => expect(event.details.name).to.equal(new Name('Given a step that eventually passes')))
-                        .next(ActivityFinished, event => expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError))
+                        .next(StepStarts, event => expect(event.details.name).to.equal(new Name('Given a step that eventually passes')))
+                        .next(StepFinished, event => expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError))
                         .next(SceneFinishes, event => {
                             expect(event.sceneId).to.equal(currentSceneId);
                         })
