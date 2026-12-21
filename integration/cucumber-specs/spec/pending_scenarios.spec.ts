@@ -1,7 +1,7 @@
 import 'mocha';
 
 import { expect, ifExitCodeIsOtherThan, logOutput, PickEvent, when } from '@integration/testing-tools';
-import { ActivityFinished, ActivityStarts, SceneFinished, SceneFinishes, SceneStarts, SceneTagged, TestRunnerDetected } from '@serenity-js/core/events';
+import { SceneFinished, SceneFinishes, SceneStarts, SceneTagged, StepFinished, StepStarts, TestRunnerDetected } from '@serenity-js/core/events';
 import { CorrelationId, ExecutionSkipped, FeatureTag, ImplementationPending, Name } from '@serenity-js/core/model';
 
 import { cucumber, cucumberVersion } from '../src';
@@ -23,8 +23,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                     })
                     .next(TestRunnerDetected,  event => expect(event.name).to.equal(new Name('Cucumber')))
                     .next(SceneTagged,         event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises pending scenarios')))
-                    .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name(`Given a step that's marked as pending`)))
-                    .next(ActivityFinished,    event => expect(event.outcome.constructor).to.equal(ImplementationPending))
+                    .next(StepStarts,      event => expect(event.details.name).to.equal(new Name(`Given a step that's marked as pending`)))
+                    .next(StepFinished,    event => expect(event.outcome.constructor).to.equal(ImplementationPending))
                     .next(SceneFinishes,       event => {
                         expect(event.sceneId).to.equal(currentSceneId);
                     })
@@ -51,8 +51,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                     })
                     .next(TestRunnerDetected,  event => expect(event.name).to.equal(new Name('Cucumber')))
                     .next(SceneTagged,         event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises pending scenarios')))
-                    .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name(`Given a step that hasn't been implemented yet`)))
-                    .next(ActivityFinished,    event => expect(event.outcome.constructor).to.equal(ImplementationPending))
+                    .next(StepStarts,      event => expect(event.details.name).to.equal(new Name(`Given a step that hasn't been implemented yet`)))
+                    .next(StepFinished,    event => expect(event.outcome.constructor).to.equal(ImplementationPending))
                     .next(SceneFinishes,       event => {
                         expect(event.sceneId).to.equal(currentSceneId);
                     })
@@ -83,12 +83,12 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                         })
                         .next(TestRunnerDetected,  event => expect(event.name).to.equal(new Name('Cucumber')))
                         .next(SceneTagged,         event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises pending scenarios')))
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name(`Given step number one that passes`)))
-                        .next(ActivityFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name(`And step number two that is marked as pending`)))
-                        .next(ActivityFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name(`And step number three that fails with a generic error`)))
-                        .next(ActivityFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name(`Given step number one that passes`)))
+                        .next(StepFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name(`And step number two that is marked as pending`)))
+                        .next(StepFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name(`And step number three that fails with a generic error`)))
+                        .next(StepFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
                         .next(SceneFinishes, event => {
                             expect(event.sceneId).to.equal(currentSceneId);
                         })
@@ -118,12 +118,12 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                         })
                         .next(TestRunnerDetected,  event => expect(event.name).to.equal(new Name('Cucumber')))
                         .next(SceneTagged,         event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises pending scenarios')))
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name(`Given step number one that passes`)))
-                        .next(ActivityFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name(`And step number two that is marked as pending`)))
-                        .next(ActivityFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name(`And step number three that fails with a generic error`)))
-                        .next(ActivityFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name(`Given step number one that passes`)))
+                        .next(StepFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name(`And step number two that is marked as pending`)))
+                        .next(StepFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name(`And step number three that fails with a generic error`)))
+                        .next(StepFinished,    event => expect(event.outcome).to.equal(new ExecutionSkipped()))
                         .next(SceneFinishes, event => {
                             expect(event.sceneId).to.equal(currentSceneId);
                         })
@@ -154,8 +154,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                         })
                         .next(TestRunnerDetected,  event => expect(event.name).to.equal(new Name('Cucumber')))
                         .next(SceneTagged,         event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises pending scenarios')))
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name(`Before`)))
-                        .next(ActivityFinished,    event => expect(event.outcome).to.be.instanceOf(ImplementationPending))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name(`Before`)))
+                        .next(StepFinished,    event => expect(event.outcome).to.be.instanceOf(ImplementationPending))
                         .next(SceneFinishes, event => {
                             expect(event.sceneId).to.equal(currentSceneId);
                         })

@@ -1,7 +1,7 @@
 import 'mocha';
 
 import { expect, ifExitCodeIsOtherThan, logOutput, PickEvent, when } from '@integration/testing-tools';
-import { ActivityFinished, ActivityStarts, SceneFinished, SceneFinishes, SceneStarts, SceneTagged, TestRunnerDetected } from '@serenity-js/core/events';
+import { ActivityFinished, ActivityStarts, SceneFinished, SceneFinishes, SceneStarts, SceneTagged, StepFinished, StepStarts, TestRunnerDetected } from '@serenity-js/core/events';
 import { CorrelationId, ExecutionSuccessful, FeatureTag, Name } from '@serenity-js/core/model';
 
 import { cucumber, cucumberVersion } from '../src';
@@ -28,17 +28,17 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                         .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Lara makes an arrow')))
                         .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Lara makes an arrow')))
                         // when step
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('When Lara shoots an arrow')))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name('When Lara shoots an arrow')))
                         .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Lara fits an arrow to the bowstring')))
                         .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Lara fits an arrow to the bowstring')))
                         .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Lara draws the bow')))
                         .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Lara draws the bow')))
                         .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Lara releases the bowstring')))
                         .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Lara releases the bowstring')))
-                        .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('When Lara shoots an arrow')))
+                        .next(StepFinished,    event => expect(event.details.name).to.equal(new Name('When Lara shoots an arrow')))
                         // then step
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Then she should hit a target')))
-                        .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Then she should hit a target')))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name('Then she should hit a target')))
+                        .next(StepFinished,    event => expect(event.details.name).to.equal(new Name('Then she should hit a target')))
                         // after
                         .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Lara retrieves the arrow from the target')))
                         .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Lara retrieves the arrow from the target')))
@@ -70,27 +70,27 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                         .next(TestRunnerDetected,  event => expect(event.name).to.equal(new Name('Cucumber')))
                         .next(SceneTagged,         event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises Screenplay activities')))
                         // before
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Before')))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name('Before')))
                         .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Lara makes an arrow')))
                         .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Lara makes an arrow')))
-                        .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Before')))
+                        .next(StepFinished,    event => expect(event.details.name).to.equal(new Name('Before')))
                         // when step
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('When Lara shoots an arrow')))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name('When Lara shoots an arrow')))
                         .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Lara fits an arrow to the bowstring')))
                         .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Lara fits an arrow to the bowstring')))
                         .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Lara draws the bow')))
                         .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Lara draws the bow')))
                         .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Lara releases the bowstring')))
                         .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Lara releases the bowstring')))
-                        .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('When Lara shoots an arrow')))
+                        .next(StepFinished,    event => expect(event.details.name).to.equal(new Name('When Lara shoots an arrow')))
                         // then step
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Then she should hit a target')))
-                        .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Then she should hit a target')))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name('Then she should hit a target')))
+                        .next(StepFinished,    event => expect(event.details.name).to.equal(new Name('Then she should hit a target')))
                         // after
-                        .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('After')))
+                        .next(StepStarts,      event => expect(event.details.name).to.equal(new Name('After')))
                         .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Lara retrieves the arrow from the target')))
                         .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('Lara retrieves the arrow from the target')))
-                        .next(ActivityFinished,    event => expect(event.details.name).to.equal(new Name('After')))
+                        .next(StepFinished,    event => expect(event.details.name).to.equal(new Name('After')))
                         .next(SceneFinishes,       event => {
                             expect(event.sceneId).to.equal(currentSceneId);
                         })

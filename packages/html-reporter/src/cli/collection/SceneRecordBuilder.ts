@@ -15,6 +15,8 @@ import {
     SceneStarts,
     SceneTagged,
     SceneTemplateDetected,
+    StepFinished,
+    StepStarts,
     TaskFinished,
     TaskStarts,
 } from '@serenity-js/core/events';
@@ -169,8 +171,10 @@ export class SceneRecordBuilder {
             });
         }],
         [TaskStarts, (event: TaskStarts) => { this.handleActivityStarts(event); }],
+        [StepStarts, (event: StepStarts) => { this.handleActivityStarts(event); }],
         [InteractionStarts, (event: InteractionStarts) => { this.handleActivityStarts(event); }],
         [TaskFinished, (event: TaskFinished) => { this.handleActivityFinished(event); }],
+        [StepFinished, (event: StepFinished) => { this.handleActivityFinished(event); }],
         [InteractionFinished, (event: InteractionFinished) => { this.handleActivityFinished(event); }],
         [ActivityRelatedArtifactGenerated, (event: ActivityRelatedArtifactGenerated) => { this.handleArtifact(event); }],
         [SceneFinished, (event: SceneFinished) => { this.handleSceneFinished(event); }],
@@ -198,9 +202,9 @@ export class SceneRecordBuilder {
         }
     }
 
-    private handleActivityStarts(event: TaskStarts | InteractionStarts): void {
+    private handleActivityStarts(event: TaskStarts | StepStarts | InteractionStarts): void {
         const activity: ActivityRecord = {
-            type: event instanceof TaskStarts ? 'Task' : 'Interaction',
+            type: event instanceof InteractionStarts ? 'Interaction' : 'Task',
             name: event.details.name.value,
             outcome: { code: ImplementationPending.Code },
             duration: 0,
@@ -219,7 +223,7 @@ export class SceneRecordBuilder {
         this.activityStack.push({ record: activity, startTimestamp: event.timestamp });
     }
 
-    private handleActivityFinished(event: TaskFinished | InteractionFinished): void {
+    private handleActivityFinished(event: TaskFinished | StepFinished | InteractionFinished): void {
         const entry = this.activityStack.pop();
         if (!entry) {
             return;

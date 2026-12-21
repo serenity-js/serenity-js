@@ -667,6 +667,80 @@ describe('Stage', () => {
         });
     });
 
+    describe('existingActorCalled', () => {
+
+        class EventCapturingListener {
+            public readonly events: any[] = [];
+
+            notifyOf(event: any): void {
+                this.events.push(event);
+            }
+        }
+
+        let manager: StageManager;
+
+        beforeEach(() => {
+            manager = new StageManager(Duration.ofMilliseconds(100), new Clock());
+        });
+
+        it('returns an existing actor without moving the spotlight', () => {
+            const stage = new Stage(new Extras(), manager, new ErrorFactory(), clock, interactionTimeout);
+
+            const alice = stage.actor('Alice');
+            stage.actor('Bob');
+
+            const found = stage.existingActorCalled('Alice');
+
+            expect(found).to.equal(alice);
+            expect(stage.theActorInTheSpotlight().name).to.equal('Bob');
+        });
+
+        it('returns undefined when no actor with the given name has been instantiated', () => {
+            const stage = new Stage(new Extras(), manager, new ErrorFactory(), clock, interactionTimeout);
+
+            stage.actor('Alice');
+
+            expect(stage.existingActorCalled('Bob')).to.equal(undefined);
+        });
+
+        it('does not announce any events', () => {
+            const listener = new EventCapturingListener();
+            const stage = new Stage(new Extras(), manager, new ErrorFactory(), clock, interactionTimeout);
+            stage.assign(listener);
+
+            stage.actor('Alice');
+            stage.actor('Bob');
+            listener.events.length = 0;
+
+            stage.existingActorCalled('Alice');
+            stage.existingActorCalled('Unknown');
+
+            expect(listener.events.filter(e => e.constructor.name === 'ActorSpotlighted')).to.have.lengthOf(0);
+            expect(listener.events).to.have.lengthOf(0);
+        });
+
+        it('finds actors in both the background and the foreground focus', () => {
+            const stage = new Stage(new Extras(), manager, new ErrorFactory(), clock, interactionTimeout);
+
+            const backgroundActor = stage.actor('Alice');
+
+            stage.announce(new SceneStarts(
+                new CorrelationId('test-scene'),
+                new ScenarioDetails(
+                    new Name('Test scenario'),
+                    new Category('Test'),
+                    new FileSystemLocation(new Path('test.feature')),
+                ),
+                stage.currentTime(),
+            ));
+
+            const foregroundActor = stage.actor('Bob');
+
+            expect(stage.existingActorCalled('Alice')).to.equal(backgroundActor);
+            expect(stage.existingActorCalled('Bob')).to.equal(foregroundActor);
+        });
+    });
+
     describe('when unassigning listeners', () => {
 
         let manager: StageManager;

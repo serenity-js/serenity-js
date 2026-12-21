@@ -2,12 +2,12 @@ import 'mocha';
 
 import { expect, ifExitCodeIsOtherThan, logOutput, PickEvent } from '@integration/testing-tools';
 import {
-    ActivityFinished,
-    ActivityStarts,
     SceneFinished,
     SceneFinishes,
     SceneStarts,
     SceneTagged,
+    StepFinished,
+    StepStarts,
     TestRunFinished,
     TestRunFinishes,
     TestRunnerDetected,
@@ -35,8 +35,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                     })
                     .next(TestRunnerDetected,  event => expect(event.name).to.equal(new Name('Cucumber')))
                     .next(SceneTagged,         event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises a failing scenario')))
-                    .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Given a step that fails with a generic error')))
-                    .next(ActivityFinished,    event => expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError))
+                    .next(StepStarts,      event => expect(event.details.name).to.equal(new Name('Given a step that fails with a generic error')))
+                    .next(StepFinished,    event => expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError))
                     .next(SceneFinishes,       event => {
                         expect(event.sceneId).to.equal(currentSceneId);
                     })
@@ -70,8 +70,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                     })
                     .next(TestRunnerDetected,  event => expect(event.name).to.equal(new Name('Cucumber')))
                     .next(SceneTagged,         event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises a failing scenario')))
-                    .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Given a step that fails with a generic error')))
-                    .next(ActivityFinished,    event => {
+                    .next(StepStarts,      event => expect(event.details.name).to.equal(new Name('Given a step that fails with a generic error')))
+                    .next(StepFinished,    event => {
                         expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError)
                         const outcome = event.outcome as ExecutionFailedWithError;
 

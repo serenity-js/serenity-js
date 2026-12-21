@@ -15,6 +15,8 @@ import {
     SceneFinished,
     SceneStarts,
     SceneTagged,
+    StepFinished,
+    StepStarts,
     TestRunnerDetected,
 } from '@serenity-js/core/events';
 import { match } from 'tiny-types';
@@ -58,6 +60,8 @@ export class SingleSceneEventQueueProcessor extends EventQueueProcessor {
                 .when(SceneTagged,                      this.onSceneTagged(context))
                 .when(ActivityStarts,                   this.onActivityStarts(context))
                 .when(ActivityFinished,                 this.onActivityFinished(context))
+                .when(StepStarts,                       this.onActivityStarts(context))
+                .when(StepFinished,                     this.onActivityFinished(context))
                 .when(ActivityRelatedArtifactGenerated, this.onActivityRelatedArtifactGenerated(context))
                 .when(ActivityRelatedArtifactArchived,  this.onActivityRelatedArtifactArchived(context))
                 .when(SceneFinished,                    this.onSceneFinished(context))
@@ -75,13 +79,13 @@ export class SingleSceneEventQueueProcessor extends EventQueueProcessor {
     }
 
     private onActivityStarts(report: SerenityBDDReportContext) {
-        return (event: ActivityStarts) =>
+        return (event: ActivityStarts | StepStarts) =>
             report
                 .with(activityStarted(event.activityId, event.details.name, event.timestamp))
     }
 
     private onActivityFinished(report: SerenityBDDReportContext) {
-        return (event: ActivityFinished) =>
+        return (event: ActivityFinished | StepFinished) =>
             report
                 .with(activityFinished(event.activityId, event.details.name, event.outcome, event.timestamp))
     }

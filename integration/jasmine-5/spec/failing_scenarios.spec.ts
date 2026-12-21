@@ -1,6 +1,6 @@
 import { expect, ifExitCodeIsOtherThan, logOutput, PickEvent } from '@integration/testing-tools';
 import { AssertionError } from '@serenity-js/core';
-import { ActivityFinished, ActivityStarts, SceneFinished, SceneStarts, SceneTagged, TestRunnerDetected } from '@serenity-js/core/events';
+import { SceneFinished, SceneStarts, SceneTagged, StepFinished, StepStarts, TestRunnerDetected } from '@serenity-js/core/events';
 import { trimmed } from '@serenity-js/core/io';
 import { CapabilityTag, ExecutionFailedWithAssertionError, ExecutionFailedWithError, FeatureTag, Name, ProblemIndication, ThemeTag } from '@serenity-js/core/model';
 import { describe, it } from 'mocha';
@@ -95,20 +95,20 @@ describe('Serenity/JS with Jasmine 5', function () {
                     .next(SceneTagged,         event => expect(event.tag).to.equal(new CapabilityTag('Failing')))
                     .next(SceneTagged,         event => expect(event.tag).to.equal(new FeatureTag('Jasmine')))
                     .next(TestRunnerDetected,  event => expect(event.name).to.equal(new Name('Jasmine')))
-                    .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Expectation')))
-                    .next(ActivityFinished,    event => {
+                    .next(StepStarts,          event => expect(event.details.name).to.equal(new Name('Expectation')))
+                    .next(StepFinished,        event => {
                         const outcome = event.outcome as ProblemIndication;
                         expect(outcome).to.be.instanceOf(ExecutionFailedWithError);
                         expect(outcome.error.message).to.equal('Failed: first issue');
                     })
-                    .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Expectation')))
-                    .next(ActivityFinished,    event => {
+                    .next(StepStarts,          event => expect(event.details.name).to.equal(new Name('Expectation')))
+                    .next(StepFinished,        event => {
                         const outcome = event.outcome as ProblemIndication;
                         expect(outcome).to.be.instanceOf(ExecutionFailedWithError);
                         expect(outcome.error.message).to.equal('Failed: second issue');
                     })
-                    .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Expectation')))
-                    .next(ActivityFinished,    event => {
+                    .next(StepStarts,          event => expect(event.details.name).to.equal(new Name('Expectation')))
+                    .next(StepFinished,        event => {
                         const outcome: ProblemIndication = event.outcome as ProblemIndication;
                         expect(outcome).to.be.instanceOf(ExecutionFailedWithAssertionError);
 

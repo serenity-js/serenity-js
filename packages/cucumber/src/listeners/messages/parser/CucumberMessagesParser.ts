@@ -32,8 +32,8 @@ import {
     SceneStarts,
     SceneTagged,
     SceneTemplateDetected,
-    TaskFinished,
-    TaskStarts,
+    StepFinished,
+    StepStarts,
     TestRunnerDetected,
 } from '@serenity-js/core/events';
 import type { Version } from '@serenity-js/core/io';
@@ -147,7 +147,7 @@ export class CucumberMessagesParser {
                 const activityDetails = this.activityDetailsFor(step);
                 this.currentStepActivityId = this.serenity.assignNewActivityId(activityDetails);
 
-                return new TaskStarts(
+                return new StepStarts(
                     this.serenity.currentSceneId(),
                     this.currentStepActivityId,
                     this.activityDetailsFor(step),
@@ -166,7 +166,7 @@ export class CucumberMessagesParser {
 
         return this.extract(parsedStep, (step): DomainEvent | void => {
             if (this.shouldReportStep(step)) {
-                return new TaskFinished(
+                return new StepFinished(
                     this.serenity.currentSceneId(),
                     this.currentStepActivityId,
                     this.activityDetailsFor(step),

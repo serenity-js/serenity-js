@@ -3,7 +3,7 @@ import { given } from 'mocha-testdata';
 import * as sinon from 'sinon';
 
 import { ConfigurationError, TestCompromisedError } from '../../src/errors';
-import { InteractionFinished, InteractionStarts } from '../../src/events';
+import { InteractionFinished, InteractionStarts, TaskFinished, TaskStarts } from '../../src/events';
 import { CorrelationId, ExecutionSuccessful, Name } from '../../src/model';
 import type {
     AnswersQuestions,
@@ -13,6 +13,7 @@ import {
     Ability,
     Actor,
     Interaction,
+    Task,
     Timestamp
 } from '../../src/screenplay';
 import { Stage } from '../../src/stage';
@@ -327,12 +328,44 @@ describe('Actor', () => {
                 expect(firstEvent).to.be.instanceOf(InteractionStarts);
                 expect(firstEvent).to.have.property('details').property('name').equal(activityName);
                 expect(firstEvent).to.have.property('timestamp').equal(now);
+                expect(firstEvent).to.have.property('actorName').equal(new Name('Bob'));
 
                 expect(secondEvent).to.be.instanceOf(InteractionFinished);
                 expect(secondEvent).to.have.property('details').property('name').equal(activityName);
                 expect(secondEvent).to.have.property('outcome').equal(new ExecutionSuccessful());
                 expect(secondEvent).to.have.property('timestamp').equal(now);
+                expect(secondEvent).to.have.property('actorName').equal(new Name('Bob'));
             }));
+
+            it('records the actor name on the events about a task', () => Bob.attemptsTo(
+                new DoNothing(),
+            ).then(() => {
+                const
+                    firstEvent = stage.announce.getCall(0).args[0],
+                    secondEvent = stage.announce.getCall(1).args[0];
+
+                expect(firstEvent).to.be.instanceOf(TaskStarts);
+                expect(firstEvent).to.have.property('actorName').equal(new Name('Bob'));
+
+                expect(secondEvent).to.be.instanceOf(TaskFinished);
+                expect(secondEvent).to.have.property('actorName').equal(new Name('Bob'));
+            }));
+
+            it('records the actor name on the finished event when the activity fails', () => {
+                const error = new Error('Something went wrong');
+
+                return expect(Bob.attemptsTo(new Fail(error))).to.be.rejectedWith(error).then(() => {
+                    const
+                        firstEvent = stage.announce.getCall(0).args[0],
+                        secondEvent = stage.announce.getCall(1).args[0];
+
+                    expect(firstEvent).to.be.instanceOf(InteractionStarts);
+                    expect(firstEvent).to.have.property('actorName').equal(new Name('Bob'));
+
+                    expect(secondEvent).to.be.instanceOf(InteractionFinished);
+                    expect(secondEvent).to.have.property('actorName').equal(new Name('Bob'));
+                });
+            });
         });
     });
 });
@@ -353,6 +386,26 @@ class See<S> extends Interaction {
 
     performAs(actor: AnswersQuestions): Promise<void> {
         return actor.answer(this.question).then(this.assert);
+    }
+}
+
+class DoNothing extends Task {
+    constructor() {
+        super('#actor does nothing');
+    }
+
+    async performAs(_actor: AnswersQuestions): Promise<void> {
+        return void 0;
+    }
+}
+
+class Fail extends Interaction {
+    constructor(private readonly error: Error) {
+        super('#actor fails');
+    }
+
+    async performAs(_actor: AnswersQuestions): Promise<void> {
+        throw this.error;
     }
 }
 

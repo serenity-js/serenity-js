@@ -12,6 +12,10 @@ import {
     SceneStarts,
     SceneTagged,
     SceneTemplateDetected,
+    StepFinished,
+    StepStarts,
+    TaskFinished,
+    TaskStarts,
 } from '@serenity-js/core/events';
 import { FileSystemLocation, Path, Version } from '@serenity-js/core/io';
 import {
@@ -38,6 +42,8 @@ import { SceneDataCollector } from '../../../src/cli/collection/SceneDataCollect
 import type { SystemContext } from '../../../src/cli/collection/SystemContextDetector.js';
 
 const systemContext: SystemContext = { nodeVersion: 'v22', os: { name: 'linux', version: '6', arch: 'x64' }, serenityVersion: new Version('3.44.0'), runtime: { provider: 'localhost', buildNumber: '1', branch: 'main', commit: 'abc123' } };
+
+const actorName = new Name('Alice');
 
 test.describe('SceneDataCollector', () => {
 
@@ -66,8 +72,8 @@ test.describe('SceneDataCollector', () => {
             queues.enqueue(new SceneTagged(sceneId, new ArbitraryTag('retried'), t0));
             const act1 = CorrelationId.create();
             const actDetails1 = new ActivityDetails(new Name('Tess ensures that 0 does equal 2'), new FileSystemLocation(Path.from('spec/retries.spec.ts'), 10, 1));
-            queues.enqueue(new InteractionStarts(sceneId, act1, actDetails1, t0));
-            queues.enqueue(new InteractionFinished(sceneId, act1, actDetails1, new ExecutionFailedWithAssertionError(new AssertionError('Expected 0 to equal 2')), t1));
+            queues.enqueue(new InteractionStarts(sceneId, act1, actDetails1, actorName, t0));
+            queues.enqueue(new InteractionFinished(sceneId, act1, actDetails1, new ExecutionFailedWithAssertionError(new AssertionError('Expected 0 to equal 2')), actorName, t1));
             queues.enqueue(new SceneFinished(sceneId, details, new ExecutionFailedWithAssertionError(new AssertionError('Expected 0 to equal 2')), t2));
 
             // Attempt 2: succeeds
@@ -75,8 +81,8 @@ test.describe('SceneDataCollector', () => {
             queues.enqueue(new SceneTagged(sceneId, new ArbitraryTag('retried'), t3));
             const act2 = CorrelationId.create();
             const actDetails2 = new ActivityDetails(new Name('Tess ensures that 2 does equal 2'), new FileSystemLocation(Path.from('spec/retries.spec.ts'), 10, 1));
-            queues.enqueue(new InteractionStarts(sceneId, act2, actDetails2, t3));
-            queues.enqueue(new InteractionFinished(sceneId, act2, actDetails2, new ExecutionSuccessful(), t4));
+            queues.enqueue(new InteractionStarts(sceneId, act2, actDetails2, actorName, t3));
+            queues.enqueue(new InteractionFinished(sceneId, act2, actDetails2, new ExecutionSuccessful(), actorName, t4));
             queues.enqueue(new SceneFinished(sceneId, details, new ExecutionSuccessful(), t5));
 
             const runData = collector.collect({ queues, testRunStartedAt: '2024-01-01T00:00:00.000Z', testRunnerName: 'Playwright', testRunnerVersion: '1.50.0', artifactPaths: new Map(), systemContext });
@@ -135,8 +141,8 @@ test.describe('SceneDataCollector', () => {
             queues.enqueue(new SceneTagged(sceneId, new ArbitraryTag('retried'), t0));
             const act1 = CorrelationId.create();
             const actDetails1 = new ActivityDetails(new Name('Alice ensures that 0 does equal 1'), new FileSystemLocation(Path.from('spec/failing.spec.ts'), 7, 1));
-            queues.enqueue(new InteractionStarts(sceneId, act1, actDetails1, t0));
-            queues.enqueue(new InteractionFinished(sceneId, act1, actDetails1, new ExecutionIgnored(new AssertionError('Expected 0 to equal 1')), t1));
+            queues.enqueue(new InteractionStarts(sceneId, act1, actDetails1, actorName, t0));
+            queues.enqueue(new InteractionFinished(sceneId, act1, actDetails1, new ExecutionIgnored(new AssertionError('Expected 0 to equal 1')), actorName, t1));
             queues.enqueue(new SceneFinished(sceneId, details, new ExecutionIgnored(new AssertionError('Expected 0 to equal 1')), t2));
 
             // Attempt 2: fails, will be retried (ExecutionIgnored)
@@ -144,8 +150,8 @@ test.describe('SceneDataCollector', () => {
             queues.enqueue(new SceneTagged(sceneId, new ArbitraryTag('retried'), t3));
             const act2 = CorrelationId.create();
             const actDetails2 = new ActivityDetails(new Name('Alice ensures that 0 does equal 1'), new FileSystemLocation(Path.from('spec/failing.spec.ts'), 7, 1));
-            queues.enqueue(new InteractionStarts(sceneId, act2, actDetails2, t3));
-            queues.enqueue(new InteractionFinished(sceneId, act2, actDetails2, new ExecutionIgnored(new AssertionError('Expected 0 to equal 1')), t4));
+            queues.enqueue(new InteractionStarts(sceneId, act2, actDetails2, actorName, t3));
+            queues.enqueue(new InteractionFinished(sceneId, act2, actDetails2, new ExecutionIgnored(new AssertionError('Expected 0 to equal 1')), actorName, t4));
             queues.enqueue(new SceneFinished(sceneId, details, new ExecutionIgnored(new AssertionError('Expected 0 to equal 1')), t5));
 
             // Attempt 3: final failure (ExecutionFailedWithAssertionError)
@@ -153,8 +159,8 @@ test.describe('SceneDataCollector', () => {
             queues.enqueue(new SceneTagged(sceneId, new ArbitraryTag('retried'), t6));
             const act3 = CorrelationId.create();
             const actDetails3 = new ActivityDetails(new Name('Alice ensures that 0 does equal 1'), new FileSystemLocation(Path.from('spec/failing.spec.ts'), 7, 1));
-            queues.enqueue(new InteractionStarts(sceneId, act3, actDetails3, t6));
-            queues.enqueue(new InteractionFinished(sceneId, act3, actDetails3, new ExecutionFailedWithAssertionError(new AssertionError('Expected 0 to equal 1')), t7));
+            queues.enqueue(new InteractionStarts(sceneId, act3, actDetails3, actorName, t6));
+            queues.enqueue(new InteractionFinished(sceneId, act3, actDetails3, new ExecutionFailedWithAssertionError(new AssertionError('Expected 0 to equal 1')), actorName, t7));
             queues.enqueue(new SceneFinished(sceneId, details, new ExecutionFailedWithAssertionError(new AssertionError('Expected 0 to equal 1')), t8));
 
             const runData = collector.collect({ queues, testRunStartedAt: '2024-01-01T00:00:00.000Z', testRunnerName: 'Playwright', testRunnerVersion: '1.50.0', artifactPaths: new Map(), systemContext });
@@ -189,8 +195,8 @@ test.describe('SceneDataCollector', () => {
             queues.enqueue(new SceneStarts(sceneId, details, t0));
             const act = CorrelationId.create();
             const actDetails = new ActivityDetails(new Name('do something'), new FileSystemLocation(Path.from('test.spec.ts'), 5, 1));
-            queues.enqueue(new InteractionStarts(sceneId, act, actDetails, t0));
-            queues.enqueue(new InteractionFinished(sceneId, act, actDetails, new ExecutionSuccessful(), t1));
+            queues.enqueue(new InteractionStarts(sceneId, act, actDetails, actorName, t0));
+            queues.enqueue(new InteractionFinished(sceneId, act, actDetails, new ExecutionSuccessful(), actorName, t1));
             queues.enqueue(new SceneFinished(sceneId, details, new ExecutionSuccessful(), t1));
 
             const runData = collector.collect({ queues, testRunStartedAt: '2024-01-01T00:00:00.000Z', testRunnerName: 'Mocha', testRunnerVersion: '11.0.0', artifactPaths: new Map(), systemContext });
@@ -265,8 +271,8 @@ test.describe('SceneDataCollector', () => {
 
             const activityId1 = CorrelationId.create();
             const activityDetails1 = new ActivityDetails(new Name('Given jan-molak is a contributor'), new FileSystemLocation(Path.from('features/greetings.feature'), 10, 1));
-            queues.enqueue(new InteractionStarts(sceneId1, activityId1, activityDetails1, t0));
-            queues.enqueue(new InteractionFinished(sceneId1, activityId1, activityDetails1, new ExecutionSuccessful(), t1));
+            queues.enqueue(new InteractionStarts(sceneId1, activityId1, activityDetails1, actorName, t0));
+            queues.enqueue(new InteractionFinished(sceneId1, activityId1, activityDetails1, new ExecutionSuccessful(), actorName, t1));
             queues.enqueue(new SceneFinished(sceneId1, outlineDetails, new ExecutionSuccessful(), t2));
 
             // Row 2
@@ -275,8 +281,8 @@ test.describe('SceneDataCollector', () => {
 
             const activityId2 = CorrelationId.create();
             const activityDetails2 = new ActivityDetails(new Name('Given alice is a contributor'), new FileSystemLocation(Path.from('features/greetings.feature'), 10, 1));
-            queues.enqueue(new InteractionStarts(sceneId1, activityId2, activityDetails2, t3));
-            queues.enqueue(new InteractionFinished(sceneId1, activityId2, activityDetails2, new ExecutionFailedWithError(new Error('oops')), t4));
+            queues.enqueue(new InteractionStarts(sceneId1, activityId2, activityDetails2, actorName, t3));
+            queues.enqueue(new InteractionFinished(sceneId1, activityId2, activityDetails2, new ExecutionFailedWithError(new Error('oops')), actorName, t4));
             queues.enqueue(new SceneFinished(sceneId1, outlineDetails, new ExecutionFailedWithError(new Error('oops')), t4));
 
             const runData = collector.collect({
@@ -343,8 +349,8 @@ test.describe('SceneDataCollector', () => {
             queues.enqueue(new SceneStarts(sceneId1, outlineDetails, t0));
             const act1 = CorrelationId.create();
             const actDetails1 = new ActivityDetails(new Name('When jan-molak makes a contribution'), new FileSystemLocation(Path.from('features/outlines.feature'), 10, 1));
-            queues.enqueue(new InteractionStarts(sceneId1, act1, actDetails1, t0));
-            queues.enqueue(new InteractionFinished(sceneId1, act1, actDetails1, new ExecutionSuccessful(), t1));
+            queues.enqueue(new InteractionStarts(sceneId1, act1, actDetails1, actorName, t0));
+            queues.enqueue(new InteractionFinished(sceneId1, act1, actDetails1, new ExecutionSuccessful(), actorName, t1));
             queues.enqueue(new SceneFinished(sceneId1, outlineDetails, new ExecutionSuccessful(), t1));
 
             // Example row 2 (sceneId2)
@@ -354,8 +360,8 @@ test.describe('SceneDataCollector', () => {
             queues.enqueue(new SceneStarts(sceneId2, outlineDetails, t2));
             const act2 = CorrelationId.create();
             const actDetails2 = new ActivityDetails(new Name('When alice makes a contribution'), new FileSystemLocation(Path.from('features/outlines.feature'), 10, 1));
-            queues.enqueue(new InteractionStarts(sceneId2, act2, actDetails2, t2));
-            queues.enqueue(new InteractionFinished(sceneId2, act2, actDetails2, new ExecutionSuccessful(), t3));
+            queues.enqueue(new InteractionStarts(sceneId2, act2, actDetails2, actorName, t2));
+            queues.enqueue(new InteractionFinished(sceneId2, act2, actDetails2, new ExecutionSuccessful(), actorName, t3));
             queues.enqueue(new SceneFinished(sceneId2, outlineDetails, new ExecutionSuccessful(), t3));
 
             // Example row 3 (sceneId3)
@@ -365,8 +371,8 @@ test.describe('SceneDataCollector', () => {
             queues.enqueue(new SceneStarts(sceneId3, outlineDetails, t4));
             const act3 = CorrelationId.create();
             const actDetails3 = new ActivityDetails(new Name('When bob makes a contribution'), new FileSystemLocation(Path.from('features/outlines.feature'), 10, 1));
-            queues.enqueue(new InteractionStarts(sceneId3, act3, actDetails3, t4));
-            queues.enqueue(new InteractionFinished(sceneId3, act3, actDetails3, new ExecutionSuccessful(), t5));
+            queues.enqueue(new InteractionStarts(sceneId3, act3, actDetails3, actorName, t4));
+            queues.enqueue(new InteractionFinished(sceneId3, act3, actDetails3, new ExecutionSuccessful(), actorName, t5));
             queues.enqueue(new SceneFinished(sceneId3, outlineDetails, new ExecutionSuccessful(), t5));
 
             const runData = collector.collect({
@@ -505,8 +511,8 @@ test.describe('SceneDataCollector', () => {
             const t2 = new Timestamp(new Date('2024-01-01T00:00:00.100Z'));
 
             queues.enqueue(new SceneStarts(sceneId, details, t0));
-            queues.enqueue(new InteractionStarts(sceneId, activityId, activityDetails, t0));
-            queues.enqueue(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), t1));
+            queues.enqueue(new InteractionStarts(sceneId, activityId, activityDetails, actorName, t0));
+            queues.enqueue(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), actorName, t1));
             queues.enqueue(new ActivityRelatedArtifactGenerated(
                 sceneId,
                 activityId,
@@ -561,8 +567,8 @@ test.describe('SceneDataCollector', () => {
             const t2 = new Timestamp(new Date('2024-01-01T00:00:00.100Z'));
 
             queues.enqueue(new SceneStarts(sceneId, details, t0));
-            queues.enqueue(new InteractionStarts(sceneId, activityId, activityDetails, t0));
-            queues.enqueue(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), t1));
+            queues.enqueue(new InteractionStarts(sceneId, activityId, activityDetails, actorName, t0));
+            queues.enqueue(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), actorName, t1));
             queues.enqueue(new ActivityRelatedArtifactGenerated(
                 sceneId,
                 activityId,
@@ -643,6 +649,55 @@ test.describe('SceneDataCollector', () => {
         });
     });
 
+    test.describe('steps and tasks', () => {
+
+        const details = new ScenarioDetails(
+            new Name('should record steps'),
+            new Category('Steps'),
+            new FileSystemLocation(Path.from('spec/steps.spec.ts'), 5, 1),
+        );
+        const activityDetails = new ActivityDetails(new Name('Given Alice logs in'), new FileSystemLocation(Path.from('spec/steps.spec.ts'), 6, 1));
+        const t0 = new Timestamp(new Date('2024-01-01T00:00:00.000Z'));
+        const t1 = new Timestamp(new Date('2024-01-01T00:00:00.050Z'));
+        const t2 = new Timestamp(new Date('2024-01-01T00:00:00.100Z'));
+
+        test('records a StepStarts/StepFinished pair as an activity of type Task', () => {
+            const collector = new SceneDataCollector();
+            const queues = new DomainEventQueues();
+            const sceneId = CorrelationId.create();
+            const activityId = CorrelationId.create();
+
+            queues.enqueue(new SceneStarts(sceneId, details, t0));
+            queues.enqueue(new StepStarts(sceneId, activityId, activityDetails, t1));
+            queues.enqueue(new StepFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), t2));
+            queues.enqueue(new SceneFinished(sceneId, details, new ExecutionSuccessful(), t2));
+
+            const runData = collector.collect({ queues, testRunStartedAt: '2024-01-01T00:00:00.000Z', testRunnerName: 'Cucumber', testRunnerVersion: '10.0.0', artifactPaths: new Map(), systemContext });
+
+            expect(runData.scenes[0].activities).toHaveLength(1);
+            expect(runData.scenes[0].activities[0].type).toBe('Task');
+            expect(runData.scenes[0].activities[0].name).toBe('Given Alice logs in');
+            expect(runData.scenes[0].activities[0].duration).toBe(50);
+        });
+
+        test('characterisation: records a TaskStarts/TaskFinished pair as an activity of type Task', () => {
+            const collector = new SceneDataCollector();
+            const queues = new DomainEventQueues();
+            const sceneId = CorrelationId.create();
+            const activityId = CorrelationId.create();
+
+            queues.enqueue(new SceneStarts(sceneId, details, t0));
+            queues.enqueue(new TaskStarts(sceneId, activityId, activityDetails, actorName, t1));
+            queues.enqueue(new TaskFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), actorName, t2));
+            queues.enqueue(new SceneFinished(sceneId, details, new ExecutionSuccessful(), t2));
+
+            const runData = collector.collect({ queues, testRunStartedAt: '2024-01-01T00:00:00.000Z', testRunnerName: 'Cucumber', testRunnerVersion: '10.0.0', artifactPaths: new Map(), systemContext });
+
+            expect(runData.scenes[0].activities).toHaveLength(1);
+            expect(runData.scenes[0].activities[0].type).toBe('Task');
+        });
+    });
+
     test.describe('text and log artifacts (reportData)', () => {
 
         test('captures LogEntry artifact as reportData on the activity', () => {
@@ -666,8 +721,8 @@ test.describe('SceneDataCollector', () => {
             const t2 = new Timestamp(new Date('2024-01-01T00:00:00.100Z'));
 
             queues.enqueue(new SceneStarts(sceneId, details, t0));
-            queues.enqueue(new InteractionStarts(sceneId, activityId, activityDetails, t0));
-            queues.enqueue(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), t1));
+            queues.enqueue(new InteractionStarts(sceneId, activityId, activityDetails, actorName, t0));
+            queues.enqueue(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), actorName, t1));
             queues.enqueue(new ActivityRelatedArtifactGenerated(
                 sceneId,
                 activityId,
@@ -707,8 +762,8 @@ test.describe('SceneDataCollector', () => {
             const t2 = new Timestamp(new Date('2024-01-01T00:00:00.100Z'));
 
             queues.enqueue(new SceneStarts(sceneId, details, t0));
-            queues.enqueue(new InteractionStarts(sceneId, activityId, activityDetails, t0));
-            queues.enqueue(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), t1));
+            queues.enqueue(new InteractionStarts(sceneId, activityId, activityDetails, actorName, t0));
+            queues.enqueue(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), actorName, t1));
             queues.enqueue(new ActivityRelatedArtifactGenerated(
                 sceneId,
                 activityId,
@@ -749,8 +804,8 @@ test.describe('SceneDataCollector', () => {
             const t2 = new Timestamp(new Date('2024-01-01T00:00:00.100Z'));
 
             queues.enqueue(new SceneStarts(sceneId, details, t0));
-            queues.enqueue(new InteractionStarts(sceneId, activityId, activityDetails, t0));
-            queues.enqueue(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), t1));
+            queues.enqueue(new InteractionStarts(sceneId, activityId, activityDetails, actorName, t0));
+            queues.enqueue(new InteractionFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), actorName, t1));
             queues.enqueue(new ActivityRelatedArtifactGenerated(
                 sceneId, activityId, new Name('request'),
                 LogEntry.fromJSON({ data: 'GET /api/items' }), t1,
@@ -790,12 +845,12 @@ test.describe('SceneDataCollector', () => {
             const t2 = new Timestamp(new Date('2024-01-01T00:00:00.100Z'));
 
             queues.enqueue(new SceneStarts(sceneId, details, t0));
-            queues.enqueue(new InteractionStarts(sceneId, activityId, actDetails, t0));
+            queues.enqueue(new InteractionStarts(sceneId, activityId, actDetails, actorName, t0));
             queues.enqueue(new ActivityRelatedArtifactGenerated(
                 sceneId, activityId, new Name('API response'),
                 JSONData.fromJSON({ status: 'ok', items: [1, 2, 3] }), t1,
             ));
-            queues.enqueue(new InteractionFinished(sceneId, activityId, actDetails, new ExecutionSuccessful(), t1));
+            queues.enqueue(new InteractionFinished(sceneId, activityId, actDetails, new ExecutionSuccessful(), actorName, t1));
             queues.enqueue(new SceneFinished(sceneId, details, new ExecutionSuccessful(), t2));
 
             const runData = collector.collect({ queues, testRunStartedAt: '2024-01-01T00:00:00.000Z', testRunnerName: 'Playwright', testRunnerVersion: '1.50.0', artifactPaths: new Map(), systemContext });
@@ -824,7 +879,7 @@ test.describe('SceneDataCollector', () => {
             const t2 = new Timestamp(new Date('2024-01-01T00:00:00.100Z'));
 
             queues.enqueue(new SceneStarts(sceneId, details, t0));
-            queues.enqueue(new InteractionStarts(sceneId, activityId, actDetails, t0));
+            queues.enqueue(new InteractionStarts(sceneId, activityId, actDetails, actorName, t0));
             queues.enqueue(new ActivityRelatedArtifactGenerated(
                 sceneId, activityId, new Name('HTTP exchange'),
                 HTTPRequestResponse.fromJSON({
@@ -832,7 +887,7 @@ test.describe('SceneDataCollector', () => {
                     response: { status: 200, headers: {}, data: { result: true } },
                 }), t1,
             ));
-            queues.enqueue(new InteractionFinished(sceneId, activityId, actDetails, new ExecutionSuccessful(), t1));
+            queues.enqueue(new InteractionFinished(sceneId, activityId, actDetails, new ExecutionSuccessful(), actorName, t1));
             queues.enqueue(new SceneFinished(sceneId, details, new ExecutionSuccessful(), t2));
 
             const runData = collector.collect({ queues, testRunStartedAt: '2024-01-01T00:00:00.000Z', testRunnerName: 'Playwright', testRunnerVersion: '1.50.0', artifactPaths: new Map(), systemContext });
@@ -1046,12 +1101,12 @@ test.describe('SceneDataCollector', () => {
             const t2 = new Timestamp(new Date('2024-01-01T00:00:00.100Z'));
 
             queues.enqueue(new SceneStarts(sceneId, details, t0));
-            queues.enqueue(new InteractionStarts(sceneId, activityId, actDetails, t0));
+            queues.enqueue(new InteractionStarts(sceneId, activityId, actDetails, actorName, t0));
             queues.enqueue(new ActivityRelatedArtifactGenerated(
                 sceneId, activityId, new Name('screenshot'),
                 JSONData.fromJSON({ ignored: true }), t1,
             ));
-            queues.enqueue(new InteractionFinished(sceneId, activityId, actDetails, new ExecutionSuccessful(), t1));
+            queues.enqueue(new InteractionFinished(sceneId, activityId, actDetails, new ExecutionSuccessful(), actorName, t1));
             queues.enqueue(new SceneFinished(sceneId, details, new ExecutionSuccessful(), t2));
 
             const artifactPaths = new Map<string, Path[]>();
