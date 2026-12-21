@@ -14,8 +14,8 @@ import {
     SceneFinished,
     SceneStarts,
     SceneTagged,
-    TaskFinished,
-    TaskStarts,
+    StepFinished,
+    StepStarts,
     TestRunFinished,
     TestRunnerDetected,
     TestRunStarts,
@@ -613,8 +613,8 @@ describe('SerenityReporterForJasmine', () => {
                     });
 
                     PickEvent.from(listener.events)
-                        .next(TaskStarts,   event => expect(event.details.name).to.equal(new Name('Expectation')))
-                        .next(TaskFinished, event => {
+                        .next(StepStarts,   event => expect(event.details.name).to.equal(new Name('Expectation')))
+                        .next(StepFinished, event => {
                             const outcome = event.outcome as ExecutionFailedWithAssertionError;
                             expect(outcome).to.be.instanceOf(ExecutionFailedWithAssertionError);
 
@@ -629,8 +629,8 @@ describe('SerenityReporterForJasmine', () => {
                                 |     at /examples/feature.spec.js:5:9
                             `);
                         })
-                        .next(TaskStarts,   event => expect(event.details.name).to.equal(new Name('Expectation')))
-                        .next(TaskFinished, event => {
+                        .next(StepStarts,   event => expect(event.details.name).to.equal(new Name('Expectation')))
+                        .next(StepFinished, event => {
                             const outcome = event.outcome as ExecutionFailedWithAssertionError;
                             expect(outcome).to.be.instanceOf(ExecutionFailedWithAssertionError);
 
