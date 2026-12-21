@@ -19,15 +19,31 @@ export const CAUSES_SAID: Readonly<Record<Cause, string>> = {
     'requests-blocked': "the sandbox blocked the tests' requests to hosts other than the local API server",
 };
 
+/** The files of a run's directory that a finding can come from */
+export const FINDING_FILES = [ 'agent.log', 'test.log', 'stream.jsonl', 'shell.json' ] as const;
+export type FindingFile = typeof FINDING_FILES[number];
+
 /** One thing a run's files say went wrong around it: the cause, what says so, and the file of the run's directory it's in */
 export interface Finding {
     readonly cause: Cause;
     readonly evidence: string;
-    readonly file: string;
+    readonly file: FindingFile;
 }
 
 /** How long the command a finding names can be: its first line, and about as much of it as a line of a log */
 const MAX_COMMAND = 120;
+
+/** How long the evidence a finding keeps can be, whichever file it's from, which the agent's code may have written to */
+const MAX_EVIDENCE = 300;
+
+/** What looks like a token, which a line that quotes a rejected credential may carry along: a bearer token, or one of GitHub's */
+const TOKENS = /\bBearer\s+[\w.~+/=-]+|\b(?:gh[pousr]_|github_pat_)\w+/gi;
+
+/** A line as a finding keeps it: without what looks like a token, and cut short */
+function said(line: string): string {
+    const redacted = line.replaceAll(TOKENS, match => (/^bearer/i.test(match) ? 'Bearer [redacted]' : '[redacted]'));
+    return [ ...redacted ].length > MAX_EVIDENCE ? `${ [ ...redacted ].slice(0, MAX_EVIDENCE).join('') }…` : redacted;
+}
 
 /** The line of an agent's log that says its service rejected the credential it was given, as GitHub's 401 "Bad credentials" does, or undefined */
 export function credentialRejectedIn(log: string): string | undefined {
@@ -47,8 +63,11 @@ export interface FailureEvidence {
     readonly timedOut: boolean;
     /** What the agent's log, agent.log, says */
     readonly agentLog: string;
-    /** The harness's npm test: its exit code and what it printed, test.log */
-    readonly test: { readonly exitCode: number, readonly log: string };
+    /**
+     * The harness's npm test: its exit code, what it printed, test.log, and how many requests the local API server got
+     * from it, which it didn't get when it couldn't be reached
+     */
+    readonly test: { readonly exitCode: number, readonly log: string, readonly requests: number };
     /** The port of the local API server, which the tests' connections name */
     readonly port: number;
     /** What the agent's sandbox refused its shell commands, as shell.json has them */
@@ -69,17 +88,19 @@ export interface FailureEvidence {
  */
 export function findingsOf(run: FailureEvidence): Finding[] {
     const rejected = exitedWithError(run) === undefined ? undefined : credentialRejectedIn(run.agentLog);
-    const harnessLine = run.test.exitCode === 0 ? undefined : localServerUnreachableIn(run.test.log.split('\n').map(line => line.trim()).filter(line => line !== ''), run.port);
+    // the tests are the agent's code, which could print any line: one that says the server couldn't be reached is
+    // believed only when the server got no request from them
+    const harnessLine = run.test.exitCode === 0 || run.test.requests > 0 ? undefined : localServerUnreachableIn(run.test.log.split('\n').map(line => line.trim()).filter(line => line !== ''), run.port);
     const stopsTests = (denial: SandboxDenial) => denial.keepsChecksFromRunning() && ! run.pointedElsewhere.includes(denial);
     const denied = (cause: Cause, denials: readonly SandboxDenial[]): Finding[] =>
-        denials.map(denial => ({ cause, evidence: `${ denial.line } (in: ${ commandSaid(denial.command) })`, file: 'shell.json' }));
+        denials.map(denial => ({ cause, evidence: said(`${ denial.line } (in: ${ commandSaid(denial.command) })`), file: 'shell.json' as const }));
     const found: Finding[] = [
-        ...rejected === undefined ? [] : [ { cause: 'credential-rejected' as const, evidence: rejected, file: 'agent.log' } ],
-        ...harnessLine === undefined ? [] : [ { cause: 'local-server-unreachable' as const, evidence: harnessLine, file: 'test.log' } ],
-        ...run.localServerUnreachable === undefined ? [] : [ { cause: 'local-server-unreachable' as const, evidence: run.localServerUnreachable, file: 'stream.jsonl' } ],
+        ...rejected === undefined ? [] : [ { cause: 'credential-rejected' as const, evidence: said(rejected), file: 'agent.log' as const } ],
+        ...harnessLine === undefined ? [] : [ { cause: 'local-server-unreachable' as const, evidence: said(harnessLine), file: 'test.log' as const } ],
+        ...run.localServerUnreachable === undefined ? [] : [ { cause: 'local-server-unreachable' as const, evidence: said(run.localServerUnreachable), file: 'stream.jsonl' as const } ],
         ...denied('tests-refused', run.sandboxDenials.filter(stopsTests)),
         ...denied('commands-refused', run.sandboxDenials.filter(denial => ! stopsTests(denial))),
-        ...run.testsSentTo.map(host => ({ cause: 'requests-blocked' as const, evidence: host, file: 'shell.json' })),
+        ...run.testsSentTo.map(host => ({ cause: 'requests-blocked' as const, evidence: said(host), file: 'shell.json' as const })),
     ];
     return [ ...new Map(found.map(finding => [ JSON.stringify(finding), finding ])).values() ];
 }

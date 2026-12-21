@@ -57,6 +57,13 @@ const CONDITIONS_SAID: Record<ProjectName, string> = { 'with-skills': 'with skil
 /** What came of a run, as the section says it: left out, or scored */
 const outcomeSaid = (outcome: Outcome) => outcome.endsWith('-failure') ? `${ outcome }, left out` : `scored ${ outcome }`;
 
+/** `text` as a code span, with a fence longer than any run of backticks in it, so that what the agent wrote renders as text */
+function codeSpan(text: string): string {
+    const longest = Math.max(0, ...[ ...text.matchAll(/`+/g) ].map(([ ticks ]) => ticks.length));
+    const fence = '`'.repeat(longest + 1);
+    return longest === 0 ? `${ fence }${ text }${ fence }` : `${ fence } ${ text } ${ fence }`;
+}
+
 /** The section "Failures to look into", as the comparison's markdown has it */
 export function failuresToLookIntoMarkdown(causes: readonly CauseToLookInto[]): string[] {
     return [
@@ -73,7 +80,7 @@ export function failuresToLookIntoMarkdown(causes: readonly CauseToLookInto[]): 
                 const more = run.evidence.length - SAID_EVIDENCE;
                 return [
                     `- ${ run.id }: ${ run.agent } on ${ run.case }, repeat ${ run.repeat }, ${ CONDITIONS_SAID[run.condition] }, ${ outcomeSaid(run.outcome) }`,
-                    ...run.evidence.slice(0, SAID_EVIDENCE).map(({ file, text }) => `  - \`${ file }\`: ${ text }`),
+                    ...run.evidence.slice(0, SAID_EVIDENCE).map(({ file, text }) => `  - \`${ file }\`: ${ codeSpan(text) }`),
                     ...more > 0 ? [ `  - and ${ more } more in the results JSON` ] : [],
                 ];
             }),

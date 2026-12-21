@@ -37,7 +37,7 @@ describe('the failures to look into, in the comparison', () => {
 
     it("lists a run the set-up stopped, with its agent, case, the cause and the line of agent.log that says so, as a recorded Copilot run's credential was rejected", () => {
         const [ line ] = findingsOf({
-            exitCode: 1, timedOut: false, agentLog: fixture('copilot-cli.rejected-credential.agent.txt'), test: { exitCode: 0, log: '' }, port: 4170,
+            exitCode: 1, timedOut: false, agentLog: fixture('copilot-cli.rejected-credential.agent.txt'), test: { exitCode: 0, log: '', requests: 0 }, port: 4170,
             sandboxDenials: [], pointedElsewhere: [], testsSentTo: [], localServerUnreachable: undefined,
         });
         const comparison = compare([ found(copilot0, [ line ], 'setup-failure') ], withoutSkills);
@@ -54,14 +54,14 @@ describe('the failures to look into, in the comparison', () => {
             "### The agent's service rejected its credential: 1 run",
             '',
             '- copilot-0: copilot on case-0, repeat 1, with skills, setup-failure, left out',
-            '  - `agent.log`: Failed to fetch PAT user login (401): GitHub returned: Bad credentials',
+            '  - `agent.log`: `Failed to fetch PAT user login (401): GitHub returned: Bad credentials`',
         ].join('\n'));
     });
 
     it('lists a run that was scored though its sandbox refused commands, with the refused command, as a recorded Kiro run that wrote a mock server to /tmp was', () => {
         const sandboxDenials = adapterOf('kiro').sandboxDenials(fixture('kiro-v3.mock-server-in-tmp.jsonl'), [ '/work/runs/c967713b' ]);
         const comparison = compare([ found(kiro0, findingsOf({
-            exitCode: 0, timedOut: false, agentLog: '', test: { exitCode: 0, log: '' }, port: 4170,
+            exitCode: 0, timedOut: false, agentLog: '', test: { exitCode: 0, log: '', requests: 0 }, port: 4170,
             sandboxDenials, pointedElsewhere: [], testsSentTo: [], localServerUnreachable: undefined,
         })) ], withoutSkills);
 
@@ -70,8 +70,8 @@ describe('the failures to look into, in the comparison', () => {
         expect(comparison.toMarkdown()).toContain("### The sandbox refused the agent's other commands: 1 run");
         expect(comparison.toMarkdown()).toContain([
             '- kiro-0: kiro on case-0, repeat 1, with skills, scored correct',
-            '  - `shell.json`: zsh:1: operation not permitted: timeout (in: BASE_API_URL=http://api.mathjs.org/v4/ timeout 50 npx mocha 2>&1 | grep -v "trust settings" | tail -25)',
-            "  - `shell.json`: zsh:1: operation not permitted: /tmp/mock.js (in: cat > /tmp/mock.js <<'E')",
+            '  - `shell.json`: `zsh:1: operation not permitted: timeout (in: BASE_API_URL=http://api.mathjs.org/v4/ timeout 50 npx mocha 2>&1 | grep -v "trust settings" | tail -25)`',
+            "  - `shell.json`: `zsh:1: operation not permitted: /tmp/mock.js (in: cat > /tmp/mock.js <<'E')`",
         ].join('\n'));
     });
 
@@ -115,9 +115,16 @@ describe('the failures to look into, in the comparison', () => {
         const comparison = compare([ found(kiro0, evidence) ], withoutSkills);
         const markdown = comparison.toMarkdown();
 
-        expect(markdown).toContain('  - `shell.json`: zsh:1: operation not permitted: /tmp/3\n  - and 2 more in the results JSON');
+        expect(markdown).toContain('  - `shell.json`: `zsh:1: operation not permitted: /tmp/3`\n  - and 2 more in the results JSON');
         expect(markdown).not.toContain('/tmp/4');
         expect(JSON.parse(JSON.stringify(comparison)).failuresToLookInto[0].runs[0].evidence).toHaveLength(5);
+    });
+
+    it('shows the evidence as code, so that what the agent wrote in a file renders as text, not as markdown or HTML, however many backticks it has', () => {
+        const hostile: Finding = { cause: 'credential-rejected', evidence: 'x `` ![a](http://e/x.png) <img src=x> @org/team | y', file: 'agent.log' };
+        const markdown = compare([ found(copilot0, [ hostile ], 'setup-failure') ], withoutSkills).toMarkdown();
+
+        expect(markdown).toContain('  - `agent.log`: ``` x `` ![a](http://e/x.png) <img src=x> @org/team | y ```');
     });
 
     it('puts the same in comparison.json, by cause, with the counts', () => {

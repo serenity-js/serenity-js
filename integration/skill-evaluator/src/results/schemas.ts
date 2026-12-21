@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 import { AGENTS } from '../agents/index.ts';
-import { CAUSES } from '../failures.ts';
+import { CAUSES, FINDING_FILES } from '../failures.ts';
 import { APIS, type Outcome } from '../outcome.ts';
 import { isSafeName } from '../working-copy-paths.ts';
 
@@ -83,7 +83,7 @@ export type ShellRecord = z.infer<typeof ShellRecord>;
 const Finding = z.strictObject({
     cause: z.enum(CAUSES, { error: `one of ${ CAUSES.join(', ') }` }),
     evidence: aString,
-    file: aString,
+    file: z.enum(FINDING_FILES, { error: `one of ${ FINDING_FILES.join(', ') }` }),
 }, { error: 'an object' });
 
 export const RunRecord = z.strictObject({

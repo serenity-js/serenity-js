@@ -96,7 +96,7 @@ export class RunScoring {
         const checks = server.requests().slice(before).filter(request => ! request.probe).length;
 
         // what the run's files say went wrong around it, and which of it stopped the run, as whose problem it was
-        const findings = findingsOf(this.evidenceOf(performed, files.agentLog, test, server.port));
+        const findings = findingsOf(this.evidenceOf(performed, files.agentLog, test, checks, server.port));
         const unreadableSaid = trace ? undefined : `${ unreadable }; see ${ basename(files.agentLog) }`;
         const failure = failureOf({ findings, exitCode: performed.exitCode, timedOut: performed.timedOut, attemptedToolCalls: trace?.attemptedToolCalls, unreadable: unreadableSaid });
 
@@ -134,11 +134,11 @@ export class RunScoring {
     }
 
     /** What the run's files say, as findingsOf reads them: the agent's log, by its name, next to result.json, rather than by a path that names whoever ran the evaluation */
-    private evidenceOf(performed: PerformedRun, agentLogFile: string, test: CheckResult, port: number): FailureEvidence {
+    private evidenceOf(performed: PerformedRun, agentLogFile: string, test: CheckResult, testRequests: number, port: number): FailureEvidence {
         return {
             exitCode: performed.exitCode, timedOut: performed.timedOut,
             agentLog: this.dependencies.filesystem.readFile(agentLogFile) ?? '',
-            test: { exitCode: test.exitCode, log: test.log },
+            test: { exitCode: test.exitCode, log: test.log, requests: testRequests },
             port,
             sandboxDenials: performed.sandboxDenials, pointedElsewhere: performed.pointedElsewhere,
             testsSentTo: performed.testsSentTo, localServerUnreachable: performed.localServerUnreachable,

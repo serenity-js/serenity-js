@@ -893,7 +893,7 @@ describe('the run command', { timeout: 30_000 }, () => {
         expect(logged).toContain(`the comparison's "Failures to look into" section, in ${ join(args.out, 'comparison.md') }, has entries, by cause: the agent's service rejected its credential: 2`);
         const markdown = readFileSync(join(args.out, 'comparison.md'), 'utf8');
         expect(markdown).toContain("### The agent's service rejected its credential: 2 runs");
-        expect(markdown).toContain('  - `agent.log`: Failed to fetch PAT user login (401): GitHub returned: Bad credentials');
+        expect(markdown).toContain('  - `agent.log`: `Failed to fetch PAT user login (401): GitHub returned: Bad credentials`');
         expect(JSON.parse(readFileSync(join(args.out, 'comparison.json'), 'utf8')).failuresToLookInto).toMatchObject([
             { cause: 'credential-rejected', count: 2, runs: [ { agent: 'copilot', case: 'greet-a-visitor', outcome: 'setup-failure' }, { outcome: 'setup-failure' } ] },
         ]);

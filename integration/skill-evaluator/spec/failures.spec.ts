@@ -11,7 +11,7 @@ const fixture = (name: string) => readFileSync(join(import.meta.dirname, 'fixtur
 
 /** What a run that did its work left: its agent exited with 0, its npm test passed, and its sandbox refused nothing */
 const left = (overrides: Partial<FailureEvidence> = {}): FailureEvidence => ({
-    exitCode: 0, timedOut: false, agentLog: '', test: { exitCode: 0, log: '' }, port: 4170,
+    exitCode: 0, timedOut: false, agentLog: '', test: { exitCode: 0, log: '', requests: 0 }, port: 4170,
     sandboxDenials: [], pointedElsewhere: [], testsSentTo: [], localServerUnreachable: undefined,
     ...overrides,
 });
@@ -59,11 +59,17 @@ describe('findingsOf', () => {
     it("names the line of the harness's npm test that says it couldn't reach the local API server, when it failed", () => {
         const log = 'Calculation\n  1) adds up\nError: connect EPERM 127.0.0.1:4170\n';
 
-        expect(findingsOf(left({ test: { exitCode: 1, log } }))).toEqual([
+        expect(findingsOf(left({ test: { exitCode: 1, log, requests: 0 } }))).toEqual([
             { cause: 'local-server-unreachable', evidence: 'Error: connect EPERM 127.0.0.1:4170', file: 'test.log' },
         ]);
-        expect(findingsOf(left({ test: { exitCode: 0, log } }))).toEqual([]);
-        expect(findingsOf(left({ test: { exitCode: 1, log: 'Error: connect ECONNREFUSED 127.0.0.1:9999\n' } }))).toEqual([]);
+        expect(findingsOf(left({ test: { exitCode: 0, log, requests: 0 } }))).toEqual([]);
+        expect(findingsOf(left({ test: { exitCode: 1, log: 'Error: connect ECONNREFUSED 127.0.0.1:9999\n', requests: 0 } }))).toEqual([]);
+    });
+
+    it("doesn't take a line the harness's npm test printed for a failed connection when the local API server answered it, since only the code the agent wrote could have printed it", () => {
+        const log = 'Error: connect EPERM 127.0.0.1:4170\n';
+
+        expect(findingsOf(left({ test: { exitCode: 1, log, requests: 2 } }))).toEqual([]);
     });
 
     it("names the line the agent's own tests printed when they couldn't reach the local API server, from the stream", () => {
@@ -90,6 +96,24 @@ describe('findingsOf', () => {
             { cause: 'requests-blocked', evidence: 'api.mathjs.org', file: 'shell.json' },
             { cause: 'requests-blocked', evidence: 'api.frankfurter.app', file: 'shell.json' },
         ]);
+    });
+
+    it('cuts the evidence to about a line of a log, whichever file it comes from, so that a file the agent wrote to cannot swell the results', () => {
+        const long = `${ 'x'.repeat(5000) } Bad credentials ${ 'y'.repeat(5000) }`;
+        const [ rejected ] = findingsOf(left({ exitCode: 1, agentLog: long }));
+        const [ unreachable ] = findingsOf(left({ test: { exitCode: 1, log: `${ 'z'.repeat(5000) } connect EPERM 127.0.0.1:4170`, requests: 0 } }));
+        const [ streamed ] = findingsOf(left({ localServerUnreachable: `connect EPERM 127.0.0.1:4170 ${ 'z'.repeat(5000) }` }));
+
+        for (const finding of [ rejected, unreachable, streamed ]) {
+            expect(finding.evidence.length).toBeLessThanOrEqual(301);
+            expect(finding.evidence.endsWith('…')).toBe(true);
+        }
+    });
+
+    it('redacts what looks like a token from the evidence, as a rejected credential may be quoted with the one that was sent', () => {
+        const [ finding ] = findingsOf(left({ exitCode: 1, agentLog: 'Request failed (401): Bad credentials, Authorization: Bearer abc.def-123 for github_pat_11AAAA22bbbb and ghp_abcdef0123456789\n' }));
+
+        expect(finding.evidence).toBe('Request failed (401): Bad credentials, Authorization: Bearer [redacted] for [redacted] and [redacted]');
     });
 
     it('names only the first line of a command, and keeps what it names to a line of a log', () => {
@@ -130,7 +154,7 @@ describe('failureOf', () => {
     });
 
     it('is the set-up when the harness\'s npm test could not reach the local API server, whatever the agent did', () => {
-        const findings = findingsOf(left({ test: { exitCode: 1, log: 'Error: connect EPERM 127.0.0.1:4170\n' } }));
+        const findings = findingsOf(left({ test: { exitCode: 1, log: 'Error: connect EPERM 127.0.0.1:4170\n', requests: 0 } }));
 
         expect(failureOf({ ...none, findings })).toEqual({ outcome: 'setup-failure', why: "npm test couldn't reach the local API server: Error: connect EPERM 127.0.0.1:4170; see test.log" });
         expect(failureOf({ ...none, attemptedToolCalls: 0, findings })?.outcome).toBe('setup-failure');

@@ -350,7 +350,7 @@ files say, by whose problem it was:
 
 | Outcome | When | Evidence |
 |---|---|---|
-| `setup-failure` | The evaluator's set-up stopped the run: the agent's service rejected its credential, or the harness's `npm test` failed because it couldn't reach the local API server | `agent.log` says `401` and `Bad credentials`, or unauthorized, after the agent exited with an error; `test.log` has a failed connection to the local API server's port |
+| `setup-failure` | The evaluator's set-up stopped the run: the agent's service rejected its credential, or the harness's `npm test` failed because it couldn't reach the local API server | `agent.log` says `401` and `Bad credentials`, or unauthorized, after the agent exited with an error; `test.log` has a failed connection to the local API server's port, and the server got no request from that `npm test`, since its code could print the line too |
 | `sandbox-failure` | The agent attempted tool calls, and its sandbox refused its tests or type check, as `sandbox-denials.ts` recognises | `shell.json` has a refusal that keeps them from running, which the agent didn't cause by pointing the project's directories elsewhere |
 | `agent-failure` | The agent crashed, exiting with an error the timeout didn't cause, or exited without attempting a tool call, or left a stream that couldn't be read after a crash or a timeout, with no sign of either cause above | The agent's exit code and its stream |
 
@@ -358,7 +358,9 @@ Each says in `failure` what stopped the run, and names the file that says so. An
 run points to its credential, the set-up or its sandbox, so the agent's own is what's left. Tool calls that fail for
 other reasons, such as a command that exited with an error, aren't a failure: an agent that attempted tool calls did the
 work, and the run is `correct`, `incorrect` or `no-change`, by what it left. A refusal of other commands, such as of a
-mock server the agent wrote to `/tmp`, doesn't stop a run either.
+mock server the agent wrote to `/tmp`, doesn't stop a run either. The evidence a finding keeps is one line, cut to 300
+characters, with what looks like a token redacted, and the comparison shows it as code. A `result.json` from before
+these outcomes, with an `agentFailure`, or a `network-failure`, and no `findings`, is refused by its schema.
 
 A run whose diff changes nothing in the project is a `no-change`, never `correct`, whatever the checks say: the project is
 as it started, and its tsc and tests do what they did before the run. The summary and the comparison count it as not correct, and apart. That an agent changed

@@ -52,6 +52,8 @@ describe("a run's scoring", () => {
     let exitCodes: { tsc: number, test: number };
     /** What the harness's npm test printed, which its test.log has */
     let testLog: string;
+    /** How many requests of the local API server the harness's npm test makes */
+    let testRequests: number;
     let unreachable: string[];
     let probed: string[][];
 
@@ -62,7 +64,7 @@ describe("a run's scoring", () => {
         const tsc = args.includes('tsc');
         writeFileSync(logFile, `${ command } ${ args.join(' ') }\n`);
         if (! tsc) {
-            requests.push(request(), request());
+            requests.push(...Array.from({ length: testRequests }, () => request()));
         }
         return { exitCode: tsc ? exitCodes.tsc : exitCodes.test, log: tsc ? '' : testLog, sandboxed: true };
     };
@@ -114,6 +116,7 @@ describe("a run's scoring", () => {
         ran = [];
         exitCodes = { tsc: 0, test: 0 };
         testLog = '';
+        testRequests = 2;
         unreachable = [];
         probed = [];
     });
@@ -238,6 +241,7 @@ describe("a run's scoring", () => {
         it("is a setup failure when the harness's npm test failed because it couldn't reach the local API server, though the probe answers", async () => {
             exitCodes = { tsc: 0, test: 1 };
             testLog = 'Calculation\n  1) adds up\n\nError: connect EPERM 127.0.0.1:4170\n';
+            testRequests = 0;
 
             const record = await score(kiroStream());
 
@@ -246,6 +250,15 @@ describe("a run's scoring", () => {
                 failure: "npm test couldn't reach the local API server: Error: connect EPERM 127.0.0.1:4170; see test.log",
                 findings: [ { cause: 'local-server-unreachable', evidence: 'Error: connect EPERM 127.0.0.1:4170', file: 'test.log' } ],
             });
+        });
+
+        it('scores a run as incorrect, not as a setup failure, when its npm test printed a failed connection to the local API server, which answered it, as code the agent wrote could print', async () => {
+            exitCodes = { tsc: 0, test: 1 };
+            testLog = 'Error: connect EPERM 127.0.0.1:4170\n';
+
+            const record = await score(kiroStream());
+
+            expect([ record.outcome, record.findings ]).toEqual([ 'incorrect', [] ]);
         });
 
         it("is a sandbox failure when the agent attempted tool calls and its sandbox refused the project's tests, whatever the checks say", async () => {
