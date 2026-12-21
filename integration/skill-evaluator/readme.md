@@ -83,8 +83,8 @@ when there's any. A specs directory holds:
 
 - `cases/<case>/`: `prompt.md`, the request; `case.json`, with its `kind`, its `project`, the `rules` it exercises, the
   `skills` files an agent has to read, as `<package>/<skill>/<path>`, the `apis` its scenarios call, and what makes a
-  run correct besides its tests passing: `wrongAnswers`, `done` patterns, or `noDoneChecks`, which says why it has
-  neither; and `expected/`, its reference solution, with at most one `// wrong:` marker
+  run correct besides its tests passing: `wrongAnswers`, `done` patterns, `unchanged` paths, or `noDoneChecks`, which
+  says why it has none; and `expected/`, its reference solution, with at most one `// wrong:` marker
 - `projects/<project>/`: `project.json`, with the `template`'s repository and commit, and optionally the `replacements`,
   `directories` and `ignored` paths; and optionally `fixture/`, which is copied over the template. The harness writes
   the replacements' files and empties the directories itself, outside the checks' sandbox, so each must be a relative
@@ -167,13 +167,14 @@ saying where. The specs must pass `validate` first, and their projects must all 
 commit, which `--template` is a clone of.
 
 A case that says what makes a run correct besides its tests passing, in its `case.json`, has that checked too, as
-[Done checks](#done-checks) describe: its reference passes its `done` patterns, and its `npm test` fails against its
-`wrongAnswers`. Those are checked around the first two, in this order:
+[Done checks](#done-checks) describe: its reference passes its `done` patterns and leaves its `unchanged` paths as they
+started, and its `npm test` fails against its `wrongAnswers`. Those are checked around the first two, in this order:
 
 1. With `wrongAnswers`, the project's own `npm test`, before the reference is written, passes against them, so they
    change nothing but the one answer the case is about, and the project's other scenarios still pass. A case whose
    `wrongAnswers` fail the project's own scenarios fails the check, since no run could pass it
-2. With `done` patterns, the reference's change, as a run's diff would show it, passes each of them
+2. With `done` patterns or `unchanged` paths, the reference's change, as a run's diff would show it, passes each of them,
+   and changes, adds and deletes no file under the `unchanged` paths
 3. With `wrongAnswers`, the reference's `npm test` fails against them, and the local API server did answer a request
    wrongly while it ran, so its failure is the scenario noticing the wrong answer and no other problem
 
@@ -186,7 +187,7 @@ working copies in `<work>/references/<case>/`. A case's `test.baseline.log` and 
 
 A run whose code compiles and passes its tests is correct only when it does what the case asks, which neither says: an
 agent that deletes the scenario's assertion, or checks the wrong thing, leaves tests that pass. A case says what else
-makes a run correct, in its `case.json`, in one of two ways, or both, and a case that has neither says why, in
+makes a run correct, in its `case.json`, in one of three ways, or more, and a case that has none says why, in
 `noDoneChecks`:
 
 ```json
@@ -203,7 +204,8 @@ makes a run correct, in its `case.json`, in one of two ways, or both, and a case
     "ignoreCase": true
   }
 ],
-"noDoneChecks": "why the case has neither"
+"unchanged": [ "system-under-test" ],
+"noDoneChecks": "why the case has none"
 ```
 
 **Wrong answers** are for a case whose scenario checks a value the API answers. Once a run's `npm test` has passed, the
@@ -234,8 +236,18 @@ which names, files or structure a solution has. A case's patterns all have to pa
 `done.patterns`, with the first lines that failed it, or that it found. `validate` refuses a pattern with both or
 neither of `text` and `rule`, a regular expression or a rule that can't be used, and a path that isn't inside the project.
 
-Case 6 has neither: removing duplication changes no behaviour, and what makes the result right is how it's written,
-which its rules score. Nor has case 5, whose service runs inside the project, so there's no answer to get wrong.
+**Unchanged paths** are for a case whose project has code the run is asked to use, not to change, such as the
+calculation jobs service of cases 5 and 9, which runs inside the project's tests, so there's no API answer to get wrong,
+and which an agent could make pass by editing it. `unchanged` lists the files and directories of the project, relative
+to its top, that a run must leave as they started. A run that changed, added or deleted any file under them, including
+one it only removed lines from, changed the mode of, or moved, is `incorrect`, and its verdict, in `done.patterns`, says
+which, as `changed <path>`, `added <path>` or `deleted <path>`. A `done` pattern can't say this: with `"scope": "diff"`
+it sees the lines a change added, which a deletion adds none of, and with `files` it sees the project as the run left
+it, not as it started. `validate` refuses a path that isn't inside the project, is the project itself, or isn't
+written normalised, and the list can't be empty.
+
+Case 6 has none of these: removing duplication changes no behaviour, and what makes the result right is how it's
+written, which its rules score.
 
 ## Running the agents
 
@@ -415,7 +427,7 @@ harness probes the APIs the case names, on the local API server, and when one do
 it does for another model, since every later run's tests would fail with it.
 
 A run is `correct` when both pass, and its case's [done checks](#done-checks) are met: its `npm test` fails against the
-wrong answers, and each done pattern passes on what it left. It is `incorrect` otherwise, but for a `no-change`, and the
+wrong answers, each done pattern passes on what it left, and it left its unchanged paths as they started. It is `incorrect` otherwise, but for a `no-change`, and the
 runs that couldn't run.
 Those are decided first, whatever the checks say, since an untouched project passes them, and only from what the run's
 files say, by whose problem it was:

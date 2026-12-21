@@ -302,7 +302,7 @@ export class CaseReferenceChecks {
                 return CaseReferenceCheck.failed(found.name, `the project's own npm test fails against the wrong answers, so they change more than one answer, see ${ log('test.baseline.log') }`);
             }
         }
-        const start = found.donePatterns.length > 0 ? repository.start(workingCopy.root, exclusionsOf(project.definition)) : undefined;
+        const start = found.doneChecks.length > 0 ? repository.start(workingCopy.root, exclusionsOf(project.definition)) : undefined;
         this.write(workingCopy, found, files);
 
         const right = this.checks(workingCopy, project, log, '');
@@ -337,14 +337,14 @@ export class CaseReferenceChecks {
                 return CaseReferenceCheck.failed(found.name, `npm test fails against the wrong answers, but the server gave none, so it isn't noticing one, see ${ log('test.answers.log') }`);
             }
         }
-        return CaseReferenceCheck.passed(found.name, { madeWrong: wrong !== undefined, wrongAnswers: withWrongAnswers, patterns: found.donePatterns.length });
+        return CaseReferenceCheck.passed(found.name, { madeWrong: wrong !== undefined, wrongAnswers: withWrongAnswers, patterns: found.doneChecks.length });
     }
 
     /** What the reference's done patterns say of what it left, as a run's diff has it: each that fails, as `<description> (<what it found>)` */
     private failingPatterns(found: Case, workingCopy: WorkingCopy, start: ReturnType<RunRepository['start']>): string[] {
         const { repository } = this.dependencies;
         const change = repository.changeSince(workingCopy.root, start, repository.diffSince(workingCopy.root, start), found.donePaths());
-        return found.donePatterns.flatMap(pattern => {
+        return found.doneChecks.flatMap(pattern => {
             const { verdict, evidence } = pattern.verdictOn(change);
             return verdict === Verdict.pass ? [] : [ `${ pattern.description } (${ evidence[0] })` ];
         });

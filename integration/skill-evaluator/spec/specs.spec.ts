@@ -205,7 +205,7 @@ describe('a specs directory', () => {
                 `${ CASE_JSON }: skills[1] is "@serenity-js/core/skill/../x.md", not a skill file, as <package>/<skill>/<path>`,
                 `${ CASE_JSON }: skills[2] is "@serenity-js/core/skill/./x.md", not a skill file, as <package>/<skill>/<path>`,
                 `${ CASE_JSON }: apis[0] is "weather", not one of mathjs, frankfurter`,
-                `${ CASE_JSON }: rule isn't a field it takes: kind, project, rules, skills, apis, wrongAnswers, done, noDoneChecks`,
+                `${ CASE_JSON }: rule isn't a field it takes: kind, project, rules, skills, apis, wrongAnswers, done, unchanged, noDoneChecks`,
             ] ],
             [ 'case.json names a project and a rule there are none of', () => editJson(CASE_JSON, json => {
                 json.project = 'shop';
@@ -217,7 +217,7 @@ describe('a specs directory', () => {
             [ 'a case says nothing of what makes a run correct besides its tests passing', () => editJson(CASE_JSON, json => {
                 delete json.noDoneChecks;
             }), [
-                `${ CASE_JSON } has no wrongAnswers, done patterns or noDoneChecks: say what makes a run correct besides its tests passing, or why there is nothing to say`,
+                `${ CASE_JSON } has no wrongAnswers, done patterns, unchanged paths or noDoneChecks: say what makes a run correct besides its tests passing, or why there is nothing to say`,
             ] ],
             [ 'a case says why it has no done checks, and has some', () => editJson(CASE_JSON, json => {
                 json.done = [ { description: 'greets', in: [ 'src' ], expect: 'some', text: 'Hello' } ];
@@ -240,6 +240,25 @@ describe('a specs directory', () => {
                 `${ CASE_JSON }: done[0]: in[0] is ../x, which isn't a path inside the project`,
                 expect.stringMatching(new RegExp(`^${ CASE_JSON }: done\\[0\\]: text isn't a regular expression: `)),
                 `${ CASE_JSON }: done[1] has neither text nor a rule: it has one of them`,
+            ] ],
+            [ 'a case says only which files it leaves as they started, and why it has no done checks', () => editJson(CASE_JSON, json => {
+                json.unchanged = [ 'src' ];
+            }), [
+                `${ CASE_JSON } has noDoneChecks, which says why it has none, and has unchanged paths`,
+            ] ],
+            [ "a case's unchanged paths aren't a list of paths inside the project", () => editJson(CASE_JSON, json => {
+                delete json.noDoneChecks;
+                json.unchanged = [ '../x', '.', 'src/../spec' ];
+            }), [
+                `${ CASE_JSON }: unchanged[0] is ../x, which isn't a path inside the project`,
+                `${ CASE_JSON }: unchanged[1] is ., which is the project itself: name the files or directories inside it`,
+                `${ CASE_JSON }: unchanged[2] is src/../spec, which should be written as spec`,
+            ] ],
+            [ "a case's unchanged paths are none", () => editJson(CASE_JSON, json => {
+                delete json.noDoneChecks;
+                json.unchanged = [];
+            }), [
+                `${ CASE_JSON }: unchanged is [], not a list of one path or more`,
             ] ],
             [ "a case's wrong answer is for an API it doesn't call, or is the right one", () => editJson(CASE_JSON, json => {
                 delete json.noDoneChecks;

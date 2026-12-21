@@ -6,7 +6,10 @@
 //   left with, or in the lines the change added. They look at what's left, not at how it got there, so every reasonable
 //   solution passes
 //
-// A case with neither says why, with `noDoneChecks`.
+// - `unchanged`: paths, such as the service the project's tests run against, that the run must leave as they started: a
+//   run that changed, added or deleted any file under them is incorrect
+//
+// A case with none of them says why, with `noDoneChecks`.
 import { posix } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 
@@ -14,7 +17,7 @@ import { Lang, type NapiConfig, parse } from '@ast-grep/napi';
 import { z } from 'zod';
 
 import type { WrongAnswer } from '../server/wrong-answers.ts';
-import { Change, type ChangedFile, Finding, PatternVerdict } from './rules.ts';
+import { Change, type ChangedFile, Finding, PatternVerdict, type TouchedFile } from './rules.ts';
 import { Verdict } from './verdict.ts';
 import { projectPathProblem } from './working-copy-paths.ts';
 
@@ -71,6 +74,27 @@ const SHOWN = 10;
 /** `lines`, the first of them, and how many more there are */
 const firstOf = (lines: readonly string[]): string[] => lines.length > SHOWN ? [ ...lines.slice(0, SHOWN), `… and ${ lines.length - SHOWN } more` ] : [ ...lines ];
 
+/** Whether `path` is the file or directory `each`, or under it */
+const isUnder = (path: string, each: string): boolean => {
+    const directory = each.replace(/\/$/, '');
+    return path === each || path === directory || path.startsWith(`${ directory }/`);
+};
+
+/** What's wrong with the paths of a case's `in` or `unchanged`, each as `<label>[<index>] is <path>, which <what>`: they lead inside the project, and are written normalised */
+const pathProblems = (paths: readonly string[], label: string): string[] => paths.flatMap((path, index) => projectPathProblem(path) === undefined && posix.normalize(path) !== path
+    ? [ `${ label }[${ index }] is ${ path }, which should be written as ${ posix.normalize(path) }` ]
+    : ({
+        outside: [ `${ label }[${ index }] is ${ path }, which isn't a path inside the project` ],
+        itself: [ `${ label }[${ index }] is ${ path }, which is the project itself: name the files or directories inside it` ],
+        none: [],
+    })[projectPathProblem(path) ?? 'none']);
+
+/** A check of what a run left, which a case's case.json says: it has a description, and a verdict on a change */
+export interface DoneCheck {
+    readonly description: string;
+    verdictOn(change: Change): PatternVerdict;
+}
+
 /** What the finished change must contain, or must no longer contain, as a case's case.json says. */
 export class DonePattern {
 
@@ -84,13 +108,7 @@ export class DonePattern {
         if ((text === undefined) === (rule === undefined)) {
             return [ `${ shown } has ${ text === undefined ? 'neither text nor a rule' : 'both text and a rule' }: it has one of them` ];
         }
-        const paths = definition.in.flatMap((path, index) => projectPathProblem(path) === undefined && posix.normalize(path) !== path
-            ? [ `${ shown }: in[${ index }] is ${ path }, which should be written as ${ posix.normalize(path) }` ]
-            : ({
-                outside: [ `${ shown }: in[${ index }] is ${ path }, which isn't a path inside the project` ],
-                itself: [ `${ shown }: in[${ index }] is ${ path }, which is the project itself: name the files or directories inside it` ],
-                none: [],
-            })[projectPathProblem(path) ?? 'none']);
+        const paths = pathProblems(definition.in, `${ shown }: in`);
         if (text !== undefined) {
             try {
                 new RegExp(text);
@@ -128,7 +146,7 @@ export class DonePattern {
 
     /** Whether the pattern looks in the file at `path`: it's one of the pattern's paths, or under one */
     covers(path: string): boolean {
-        return this.in.some(each => path === each || path.startsWith(`${ each.replace(/\/$/, '') }/`));
+        return this.in.some(each => isUnder(path, each));
     }
 
     /** Pass when what the change left is as the pattern expects: nothing of what it looks for, or some of it */
@@ -182,5 +200,39 @@ export class DonePattern {
                 .map(String)),
             tookTooLong: [],
         };
+    }
+}
+
+/** The paths a case's case.json says a run leaves as they started, as an `unchanged` list has them */
+export const UNCHANGED = z.array(aString, { error: 'a list' }).min(1, { error: 'a list of one path or more' });
+
+/**
+ * What a run must leave as it started: no file under the paths changed, added or deleted, which a pattern on the lines
+ * a change added couldn't say, since a deletion adds none
+ */
+export class Unchanged {
+
+    static of(paths: readonly string[]): Unchanged {
+        return new Unchanged(paths);
+    }
+
+    /** What's wrong with the paths that their shape doesn't say, each as `<shown>[<index>] is <path>, which <what>` */
+    static problemsOf(paths: readonly string[], shown: string): string[] {
+        return pathProblems(paths, shown);
+    }
+
+    readonly description: string;
+    private readonly paths: readonly string[];
+
+    private constructor(paths: readonly string[]) {
+        this.paths = paths;
+        this.description = `${ paths.join(', ') } ${ paths.length === 1 ? 'is' : 'are' } left as ${ paths.length === 1 ? 'it' : 'they' } started`;
+    }
+
+    /** Pass when the change touched no file under the paths, and fail with each that it did, as `<changed, added or deleted> <path>` */
+    verdictOn(change: Change): PatternVerdict {
+        const touched = change.touched.filter(file => this.paths.some(each => isUnder(file.path, each)))
+            .map(({ how, path }: TouchedFile) => `${ how } ${ path }`);
+        return touched.length > 0 ? PatternVerdict.of(Verdict.fail, firstOf(touched)) : PatternVerdict.of(Verdict.pass, []);
     }
 }

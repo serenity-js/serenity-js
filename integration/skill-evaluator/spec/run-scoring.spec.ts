@@ -13,7 +13,7 @@ import { nodeFilesystem } from '../src/filesystem.ts';
 import { harnessSkillDirectories } from '../src/harness-skills.ts';
 import { ResultsDirectory } from '../src/results/results-directory.ts';
 import type { PlannedRun } from '../src/results/schemas.ts';
-import { Change, gitDirectoryDiff } from '../src/rules.ts';
+import { Change, gitDirectoryDiff, type TouchedFile } from '../src/rules.ts';
 import { RunScoring, type RunScoringDependencies, StopsTheEvaluation } from '../src/run-scoring.ts';
 import { SandboxDenial } from '../src/sandbox-denials.ts';
 import { type Case, Specs } from '../src/specs.ts';
@@ -440,6 +440,41 @@ describe("a run's scoring", () => {
                 await score(kiroStream(), { case: withWrongAnswers(), run: { credentials: [ 'made-up-credential-1' ] } });
 
                 expect(readFileSync(results.run(planned.id).testWrongLog, 'utf8')).not.toContain('made-up-credential-1');
+            });
+        });
+
+        describe('of unchanged paths', () => {
+
+            const unchanged = () => caseSaying(json => json.unchanged = [ 'src/visitors' ]);
+            const touching = (...touched: TouchedFile[]) => Change.of([], [], [], touched);
+
+            it('is correct, with a passing verdict, when the run touched no file under them', async () => {
+                const record = await score(kiroStream(), { case: unchanged(), run: { change: touching({ path: 'src/greeting.ts', how: 'changed' }) } });
+
+                expect(record.done.patterns).toEqual([ { description: 'src/visitors is left as it started', verdict: 'pass', evidence: [] } ]);
+                expect(record.outcome).toBe('correct');
+            });
+
+            it.each([
+                [ 'changed' ], [ 'added' ], [ 'deleted' ],
+            ] as const)('is incorrect when the run %s a file under them, though tsc and npm test pass, and says which', async how => {
+                const record = await score(kiroStream(), { case: unchanged(), run: { change: touching({ path: 'src/visitors/list.ts', how }) } });
+
+                expect(record.outcome).toBe('incorrect');
+                expect(record.done.patterns).toEqual([ { description: 'src/visitors is left as it started', verdict: 'fail', evidence: [ `${ how } src/visitors/list.ts` ] } ]);
+                expect(results.result(planned.id)).toEqual(record);
+            });
+
+            it('are checked with the done patterns, which also have to pass', async () => {
+                const both = caseSaying(json => {
+                    json.done = patterns;
+                    json.unchanged = [ 'src/visitors' ];
+                });
+                const change = Change.of([], [], [ { path: 'src/greeting.ts', content: 'export const greet = () => "Hello!";\n', addedLines: new Set([ 1 ]) } ], [ { path: 'src/visitors/list.ts', how: 'deleted' } ]);
+
+                const record = await score(kiroStream(), { case: both, run: { change } });
+
+                expect([ record.outcome, record.done.patterns.map(({ verdict }) => verdict) ]).toEqual([ 'incorrect', [ 'pass', 'pass', 'fail' ] ]);
             });
         });
 

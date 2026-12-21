@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { DONE_PATTERN, DonePattern, type DonePatternDefinition, WRONG_ANSWER, wrongAnswerProblems } from '../src/done.ts';
-import { Change, type ChangedFile } from '../src/rules.ts';
+import { DONE_PATTERN, DonePattern, type DonePatternDefinition, Unchanged, WRONG_ANSWER, wrongAnswerProblems } from '../src/done.ts';
+import { Change, type ChangedFile, type TouchedFile } from '../src/rules.ts';
 import { problemsIn } from '../src/schemas/problems.ts';
 import { Verdict } from '../src/verdict.ts';
 
@@ -261,6 +261,75 @@ describe('done patterns', () => {
 
         it('refuse an API the server does not stand in for', () => {
             expect(shape({ api: 'other', result: '4', answer: '5' })).toEqual([ 'case.json: api is "other", not one of mathjs, frankfurter' ]);
+        });
+    });
+});
+
+describe('an unchanged path', () => {
+
+    const touching = (...touched: TouchedFile[]) => Change.of([], [], [], touched);
+
+    const service = Unchanged.of([ 'system-under-test' ]);
+
+    it('passes a change that touched no file under it', () => {
+        const verdict = service.verdictOn(touching({ path: 'spec/jobs.spec.ts', how: 'changed' }, { path: 'src/jobs.ts', how: 'added' }));
+
+        expect(verdict.verdict).toBe(Verdict.pass);
+        expect(verdict.evidence).toEqual([]);
+    });
+
+    it.each([
+        [ 'changed', 'changed system-under-test/service.js' ],
+        [ 'added', 'added system-under-test/service.js' ],
+        [ 'deleted', 'deleted system-under-test/service.js' ],
+    ] as const)('fails a change that %s a file under it, saying which', (how, evidence) => {
+        const verdict = service.verdictOn(touching({ path: 'system-under-test/service.js', how }));
+
+        expect(verdict.verdict).toBe(Verdict.fail);
+        expect(verdict.evidence).toEqual([ evidence ]);
+    });
+
+    it('fails a change that deleted a file though it added no line, which a pattern on the lines added would not see', () => {
+        const verdict = service.verdictOn(touching({ path: 'system-under-test/lib/guard.js', how: 'deleted' }));
+
+        expect(verdict.verdict).toBe(Verdict.fail);
+    });
+
+    it('does not count a file of another directory that starts with the same name', () => {
+        expect(service.verdictOn(touching({ path: 'system-under-test-notes.md', how: 'added' })).verdict).toBe(Verdict.pass);
+    });
+
+    it('covers a path that is a file, and each of several paths', () => {
+        const several = Unchanged.of([ 'system-under-test/', 'package.json' ]);
+
+        expect(several.verdictOn(touching({ path: 'package.json', how: 'changed' })).evidence).toEqual([ 'changed package.json' ]);
+        expect(several.verdictOn(touching({ path: 'system-under-test/a.js', how: 'added' })).evidence).toEqual([ 'added system-under-test/a.js' ]);
+    });
+
+    it('says what it checks, in the words a report uses', () => {
+        expect(service.description).toBe('system-under-test is left as it started');
+        expect(Unchanged.of([ 'a', 'b' ]).description).toBe('a, b are left as they started');
+    });
+
+    it('shows the first of many files, and how many more there are', () => {
+        const many = Array.from({ length: 12 }, (_, index) => ({ path: `system-under-test/${ index }.js`, how: 'changed' as const }));
+
+        expect(service.verdictOn(touching(...many)).evidence).toHaveLength(11);
+        expect(service.verdictOn(touching(...many)).evidence.at(-1)).toBe('… and 2 more');
+    });
+
+    describe('as case.json has them', () => {
+
+        it.each([
+            [ 'a path outside the project', [ '../x' ], "unchanged[0] is ../x, which isn't a path inside the project" ],
+            [ 'the project itself', [ '.' ], 'unchanged[0] is ., which is the project itself: name the files or directories inside it' ],
+            [ 'a path that is not written normalised', [ 'a/../b' ], 'unchanged[0] is a/../b, which should be written as b' ],
+        ])('refuses %s', (_, paths, problem) => {
+            expect(Unchanged.problemsOf(paths, 'case.json: unchanged')).toEqual([ `case.json: ${ problem }` ]);
+        });
+
+        it('accepts directories and files inside the project', () => {
+            expect(Unchanged.problemsOf([ 'system-under-test', 'package.json' ], 'case.json: unchanged')).toEqual([]);
         });
     });
 });

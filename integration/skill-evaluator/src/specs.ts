@@ -12,7 +12,7 @@ import { z } from 'zod';
 
 import type { WrongAnswer } from '../server/wrong-answers.ts';
 import { type ApiServerUrls, fillInUrls } from './api-server.ts';
-import { DONE_PATTERN, DonePattern, type DonePatternDefinition, WRONG_ANSWER, wrongAnswerProblems } from './done.ts';
+import { DONE_PATTERN, type DoneCheck, DonePattern, type DonePatternDefinition, UNCHANGED, Unchanged, WRONG_ANSWER, wrongAnswerProblems } from './done.ts';
 import { gitEntryProblem } from './git.ts';
 import { type Api, APIS } from './outcome.ts';
 import { madeWrong, markersIn, referenceFilesOf } from './references.ts';
@@ -44,7 +44,9 @@ export interface CaseDefinition {
     wrongAnswers?: WrongAnswer[];
     /** What the finished change must contain, or must no longer contain: a run that doesn't pass these is incorrect */
     done?: DonePatternDefinition[];
-    /** Why the case has no `wrongAnswers` or `done`, when it has neither */
+    /** The files and directories of the project the run must leave as they started */
+    unchanged?: string[];
+    /** Why the case has no `wrongAnswers`, `done` or `unchanged`, when it has none */
     noDoneChecks?: string;
 }
 
@@ -89,6 +91,7 @@ const CASE = z.strictObject({
     apis: listOf(z.enum(APIS, { error: `one of ${ APIS.join(', ') }` })),
     wrongAnswers: listOf(WRONG_ANSWER).optional(),
     done: listOf(DONE_PATTERN).optional(),
+    unchanged: UNCHANGED.optional(),
     noDoneChecks: aString.optional(),
 }, { error: 'an object' });
 
@@ -135,16 +138,17 @@ export class Case {
      * right one; and each done pattern's paths, text and rule can be used
      */
     private static doneProblems(definition: CaseDefinition, file: string): string[] {
-        const { wrongAnswers = [], done = [], noDoneChecks } = definition;
-        const says = wrongAnswers.length > 0 || done.length > 0;
+        const { wrongAnswers = [], done = [], unchanged = [], noDoneChecks } = definition;
+        const says = wrongAnswers.length > 0 || done.length > 0 || unchanged.length > 0;
         return [
-            ...(! says && noDoneChecks === undefined ? [ `${ file } has no wrongAnswers, done patterns or noDoneChecks: say what makes a run correct besides its tests passing, or why there is nothing to say` ] : []),
-            ...(says && noDoneChecks !== undefined ? [ `${ file } has noDoneChecks, which says why it has none, and has ${ wrongAnswers.length > 0 ? 'wrongAnswers' : 'done patterns' }` ] : []),
+            ...(! says && noDoneChecks === undefined ? [ `${ file } has no wrongAnswers, done patterns, unchanged paths or noDoneChecks: say what makes a run correct besides its tests passing, or why there is nothing to say` ] : []),
+            ...(says && noDoneChecks !== undefined ? [ `${ file } has noDoneChecks, which says why it has none, and has ${ wrongAnswers.length > 0 ? 'wrongAnswers' : done.length > 0 ? 'done patterns' : 'unchanged paths' }` ] : []),
             ...wrongAnswers.flatMap((answer, index) => [
                 ...(definition.apis.includes(answer.api) ? [] : [ `${ file }: wrongAnswers[${ index }] is for the ${ answer.api } API, which the case's apis don't list` ]),
                 ...wrongAnswerProblems(answer, `${ file }: wrongAnswers[${ index }]`),
             ]),
             ...done.flatMap((pattern, index) => DonePattern.problemsOf(pattern, `${ file }: done[${ index }]`)),
+            ...Unchanged.problemsOf(unchanged, `${ file }: unchanged`),
         ];
     }
 
@@ -177,6 +181,8 @@ export class Case {
     readonly wrongAnswers: readonly WrongAnswer[];
     /** What the finished change must contain, or no longer contain; none for a case that says none, or whose done checks are wrong */
     readonly donePatterns: readonly DonePattern[];
+    /** Every check of what the run left: its done patterns, and that it left its unchanged paths as they started */
+    readonly doneChecks: readonly DoneCheck[];
 
     private constructor(name: string, shown: string, definition: CaseDefinition, prompt: string, expected: string, usable: boolean) {
         this.name = name;
@@ -186,6 +192,7 @@ export class Case {
         this.expected = expected;
         this.wrongAnswers = usable ? definition.wrongAnswers ?? [] : [];
         this.donePatterns = usable ? (definition.done ?? []).map(pattern => DonePattern.of(pattern)) : [];
+        this.doneChecks = [ ...this.donePatterns, ...usable && definition.unchanged ? [ Unchanged.of(definition.unchanged) ] : [] ];
     }
 
     /** The files and directories of the project the case's done patterns look in, each once */

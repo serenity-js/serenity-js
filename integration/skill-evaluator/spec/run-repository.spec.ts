@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -234,6 +234,60 @@ describe("a run's repository", () => {
 
             expect(change.files.map(({ path }) => path)).toEqual([]);
             expect(JSON.stringify(change)).not.toContain('gho_secret');
+        });
+
+        describe('and the files it touched, for the unchanged paths of a case', () => {
+
+            it('has the files the agent changed, added and deleted, each as how it was touched, whether or not it added a line', () => {
+                write('src/old.ts', 'export const old = 1;\n');
+                const start = repository().start(directory, []);
+                write('src/greeting.ts', 'export const greeting = "Hi";\n');
+                write('src/visitor.ts', 'export const visitor = "Ada";\n');
+                rmSync(join(directory, 'src', 'old.ts'));
+
+                const { touched } = repository().changeSince(directory, start, repository().diffSince(directory, start));
+
+                expect(touched).toEqual([
+                    { path: 'src/greeting.ts', how: 'changed' },
+                    { path: 'src/old.ts', how: 'deleted' },
+                    { path: 'src/visitor.ts', how: 'added' },
+                ]);
+            });
+
+            it('has the files whose lines the agent only removed', () => {
+                write('src/guard.ts', 'if (x) {}\nif (y) {}\n');
+                const start = repository().start(directory, []);
+                write('src/guard.ts', 'if (x) {}\n');
+
+                expect(repository().changeSince(directory, start, repository().diffSince(directory, start)).touched).toEqual([ { path: 'src/guard.ts', how: 'changed' } ]);
+            });
+
+            it('has the file whose mode the agent changed, and one it moved as a deletion and an addition', () => {
+                const start = repository().start(directory, []);
+                chmodSync(join(directory, 'package.json'), 0o755);
+                renameSync(join(directory, 'src', 'greeting.ts'), join(directory, 'src', 'main.ts'));
+
+                expect(repository().changeSince(directory, start, repository().diffSince(directory, start)).touched).toEqual([
+                    { path: 'package.json', how: 'changed' },
+                    { path: 'src/greeting.ts', how: 'deleted' },
+                    { path: 'src/main.ts', how: 'added' },
+                ]);
+            });
+
+            it('has the files with names a path listing would quote, as they are named', () => {
+                const start = repository().start(directory, []);
+                write('src/hello wörld.ts', 'x\n');
+
+                expect(repository().changeSince(directory, start, repository().diffSince(directory, start)).touched).toEqual([ { path: 'src/hello wörld.ts', how: 'added' } ]);
+            });
+
+            it('has none for a run that changed nothing, or only what the diff leaves out', () => {
+                write('node_modules/x/index.ts', 'export const x = 1;\n');
+                const start = repository().start(directory, exclusionsOf({}));
+                write('node_modules/x/index.ts', 'export const x = 2;\n');
+
+                expect(repository().changeSince(directory, start, repository().diffSince(directory, start)).touched).toEqual([]);
+            });
         });
 
         describe('and the files it leaves the project with, for the done patterns of a case', () => {

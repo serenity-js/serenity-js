@@ -476,6 +476,33 @@ describe("checking a specs directory's references", () => {
             expect((await checkOf(passingWhileRight([]))).ok).toBe(true);
         });
 
+        describe('and the paths it leaves as they started', () => {
+
+            const sayingUnchanged = (...paths: string[]) => {
+                const file = join(specsDirectory, 'cases', 'greet-a-visitor', 'case.json');
+                const json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+                delete json.noDoneChecks;
+                json.unchanged = paths;
+                writeFileSync(file, JSON.stringify(json));
+            };
+
+            it('passes a reference that leaves them as they were', async () => {
+                sayingUnchanged('src/visitors.ts');
+
+                const check = await checkOf(passingWhileRight([]));
+
+                expect(String(check)).toBe('greet-a-visitor: ok: passes, and fails with its expected value made wrong; passes its 1 done pattern');
+            });
+
+            it('fails a reference that changes, adds or deletes a file under them, saying which', async () => {
+                sayingUnchanged('src');
+
+                const check = await checkOf(passingWhileRight([]));
+
+                expect(String(check)).toBe('greet-a-visitor: FAILED: the reference fails a done pattern: src is left as it started (added src/greeting.ts)');
+            });
+        });
+
         it("doesn't check them for a reference that fails tsc or npm test, which says why", async () => {
             sayingDone({ ...greets, text: 'Goodbye' });
 

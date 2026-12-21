@@ -258,7 +258,7 @@ export class RunScoring {
      * and every pattern passes
      */
     private doneOf(found: Case, performed: PerformedRun, againstWrongAnswers: AgainstWrongAnswers): { wrongAnswers: RunRecord['done']['wrongAnswers'], patterns: RunRecord['done']['patterns'], passed: boolean } {
-        const patterns = found.donePatterns.map(pattern => {
+        const patterns = found.doneChecks.map(pattern => {
             const { verdict, evidence } = pattern.verdictOn(performed.change);
             return { description: pattern.description, verdict: verdict.name, evidence: [ ...evidence ] };
         });

@@ -7,10 +7,10 @@ skills teach, with a pattern that checks it in the agent's change. The evaluator
 
 - `cases/<case>/`: `prompt.md`, the request; `case.json`, with the `project` it starts from, the `rules` it
   exercises, the skill files an agent has to read for it, as `<package>/<skill>/<path>`, the APIs its scenarios
-  call, and what makes a run correct besides its tests passing, as its `wrongAnswers`, its `done` patterns, or
-  `noDoneChecks`, which says why it has neither; and `expected/`, its reference solution, which `check-references`
+  call, and what makes a run correct besides its tests passing, as its `wrongAnswers`, its `done` patterns, its
+  `unchanged` paths, or `noDoneChecks`, which says why it has none; and `expected/`, its reference solution, which `check-references`
   makes sure passes, fails once its `// wrong:` marker makes its expected value wrong, passes the case's `done` patterns,
-  and fails its `wrongAnswers`. `8-control` is a control: a change that needs no skill
+  leaves its `unchanged` paths as they started, and fails its `wrongAnswers`. `8-control` is a control: a change that needs no skill
 - `projects/<project>/`: the template a case starts from, at a pinned commit, and what's laid over it: a `fixture/`,
   the `replacements` that point its tests at the local API server, and the `directories` its tests write to
 - `rules/<rule>/`: a `README.md`, whose frontmatter names the skill section the rule comes from, and which is all a
@@ -42,7 +42,9 @@ A run is correct when its code compiles, passes the project's tests, and does wh
   ask for it is covered, and change nothing else the project's scenarios see
 - `done`: patterns for what the finished change must contain, or must no longer contain, such as case 7's scenario
   names having no "expression" left. They check the result, so every reasonable solution passes
-- `noDoneChecks`: why the case has neither, as cases 5 and 6 say
+- `unchanged`: the files and directories of the project the run must leave as they started, whatever it changes, adds
+  or deletes in them, such as the calculation jobs service of cases 5 and 9
+- `noDoneChecks`: why the case has none, as case 6 says
 
 The evaluator's [readme](../readme.md#done-checks) has the format.
 

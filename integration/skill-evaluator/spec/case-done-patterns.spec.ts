@@ -30,6 +30,25 @@ const leaving = (...after: ChangedFile[]) => Change.of([], [], after);
 
 describe('the done patterns of the cases', () => {
 
+    describe('the calculation jobs service', () => {
+
+        const definitionOf = (caseName: string) => JSON.parse(readFileSync(join(CASES, caseName, 'case.json'), 'utf8')) as { unchanged?: string[], done?: Array<{ in: string[] }>, noDoneChecks?: string };
+
+        it.each([
+            '5-step-that-does-not-wait',
+            '9-new-interface',
+        ])('is left as it started by a run of %s, whose service is in system-under-test/', caseName => {
+            const definition = definitionOf(caseName);
+
+            expect(definition.unchanged).toEqual([ 'system-under-test' ]);
+            expect(definition.noDoneChecks).toBeUndefined();
+        });
+
+        it("is no longer left alone by a pattern on the lines case 9's change added, which deleting code doesn't add to", () => {
+            expect(definitionOf('9-new-interface').done?.filter(pattern => pattern.in.includes('system-under-test'))).toEqual([]);
+        });
+    });
+
     it("case 8's pattern finishes quickly on a file of padding", () => {
         const readme = patternOf('8-control', 'the README says Node.js 22');
         const started = Date.now();

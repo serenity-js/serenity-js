@@ -13,7 +13,7 @@ import type { run as runCommand } from './child-processes.ts';
 import type { Filesystem } from './filesystem.ts';
 import { GIT_SETTINGS, gitEnvironment } from './git.ts';
 import { addedLinesOf } from './project.ts';
-import { Change, type SourceFile } from './rules.ts';
+import { Change, type HowTouched, type SourceFile, type TouchedFile } from './rules.ts';
 import { basicsOf } from './run-environment.ts';
 import { gitEntriesUnder } from './tree.ts';
 import { projectPathProblem } from './working-copy-paths.ts';
@@ -62,6 +62,9 @@ const SETTINGS = [
 
 /** The modes git gives a regular file, as against a link, 120000, or a repository's commit, 160000 */
 const REGULAR_FILES = new Set([ '100644', '100755' ]);
+
+/** How git's name-status says a file was touched; any other status, such as a change of type, is a change */
+const HOW_TOUCHED = new Map<string, HowTouched>([ [ 'A', 'added' ], [ 'D', 'deleted' ] ]);
 
 export class RunRepository {
 
@@ -144,7 +147,22 @@ export class RunRepository {
             changed,
             this.filesIn(directory, this.git(directory, 'ls-tree', '-r', '-z', start.commit)),
             after,
+            this.touchedSince(directory, start),
         );
+    }
+
+    /**
+     * The files of any kind the agent changed, added or deleted since the run started, by path, as `diffSince` has
+     * staged them: a file it moved is one it deleted and one it added, and one it only removed lines from, or changed
+     * the mode of, is changed. NUL-separated, so a path git would quote is as it is named.
+     */
+    private touchedSince(directory: string, start: RunStart): TouchedFile[] {
+        const fields = this.git(directory, 'diff', '--cached', '--name-status', '-z', '--no-renames', '--no-ext-diff', '--no-textconv', start.commit).split('\0');
+        const touched: TouchedFile[] = [];
+        for (let index = 0; index + 1 < fields.length; index += 2) {
+            touched.push({ path: fields[index + 1], how: HOW_TOUCHED.get(fields[index]) ?? 'changed' });
+        }
+        return touched.sort((one, other) => one.path < other.path ? -1 : one.path > other.path ? 1 : 0);
     }
 
     /**
