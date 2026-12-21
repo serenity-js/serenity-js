@@ -327,6 +327,88 @@ describe('ConsoleReporter', () => {
         }));
     });
 
+    describe('when a Cucumber step is reported as StepStarts and StepFinished (step-event variant)', () => {
+
+        it('prints the passing steps and the scenario summary when steps are reported as StepStarts and StepFinished (step-event variant)', () => emitter.emit(`
+            {"type":"TestRunStarts","event":"2019-11-13T23:50:41.568Z"}
+            {"type":"SceneStarts","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","timestamp":"2019-11-13T23:50:41.568Z","details":{"category":"Reporting","location":{"column":3,"line":9,"path":"features/reporting.feature"},"name":"The one that passes"}}}
+            {"type":"TestRunnerDetected","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","timestamp":"2019-11-13T23:50:41.569Z","name":"Cucumber","version":"7.0.0"}}
+            {"type":"SceneTagged","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","tag":{"name":"Reporting","type":"feature"},"timestamp":"2019-11-13T23:50:41.569Z","value":{"category":"Reporting","location":{"column":3,"line":9,"path":"features/reporting.feature"},"name":"The one that passes"}}}
+            {"type":"SceneTagged","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","tag":{"name":"wip","type":"tag"},"timestamp":"2019-11-13T23:50:41.569Z","value":{"category":"Reporting","location":{"column":3,"line":9,"path":"features/reporting.feature"},"name":"The one that passes"}}}
+            {"type":"StepStarts","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","activityId":"ck2xxtnsb0000wx6ubyfcqy3x","timestamp":"2019-11-13T23:50:41.579Z","details":{"name":"Given a step that passes","location":{"path":"src/example.ts"}}}}
+            {"type":"StepFinished","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","activityId":"ck2xxtnsb0000wx6ubyfcqy3x","outcome":{"code":64},"timestamp":"2019-11-13T23:50:41.583Z","details":{"name":"Given a step that passes","location":{"path":"src/example.ts"}}}}
+            {"type":"StepStarts","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","activityId":"ck2xxtnsh0002wx6ugv1yegbc","timestamp":"2019-11-13T23:50:41.585Z","details":{"name":"And another step that passes","location":{"path":"src/example.ts"}}}}
+            {"type":"StepFinished","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","activityId":"ck2xxtnsh0002wx6ugv1yegbc","outcome":{"code":64},"timestamp":"2019-11-13T23:50:41.586Z","details":{"name":"And another step that passes","location":{"path":"src/example.ts"}}}}
+            {"type":"SceneFinished","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","sceneId":"ckg2xi0mf0000xf5zb41kc67m","outcome":{"code":64},"timestamp":"2019-11-13T23:50:41.600Z","details":{"category":"Reporting","location":{"column":3,"line":9,"path":"features/reporting.feature"},"name":"The one that passes"}}}
+            {"type":"ArtifactGenerated","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","artifact":{"type":"TestReport","base64EncodedValue":"eyJuYW1lIjoiVGhlIG9uZSB0aGF0IHBhc3NlcyIsInRpdGxlIjoiVGhlIG9uZSB0aGF0IHBhc3NlcyIsImlkIjoicmVwb3J0aW5nO3RoZS1vbmUtdGhhdC1wYXNzZXMiLCJtYW51YWwiOmZhbHNlLCJ0ZXN0U3RlcHMiOlt7Im51bWJlciI6MSwiZGVzY3JpcHRpb24iOiJHaXZlbiBhIHN0ZXAgdGhhdCBwYXNzZXMiLCJzdGFydFRpbWUiOjE1NzM2ODkwNDE1NzksImNoaWxkcmVuIjpbXSwicmVwb3J0RGF0YSI6W10sInNjcmVlbnNob3RzIjpbXSwicmVzdWx0IjoiU1VDQ0VTUyIsImR1cmF0aW9uIjo0fSx7Im51bWJlciI6MiwiZGVzY3JpcHRpb24iOiJBbmQgYW5vdGhlciBzdGVwIHRoYXQgcGFzc2VzIiwic3RhcnRUaW1lIjoxNTczNjg5MDQxNTg1LCJjaGlsZHJlbiI6W10sInJlcG9ydERhdGEiOltdLCJzY3JlZW5zaG90cyI6W10sInJlc3VsdCI6IlNVQ0NFU1MiLCJkdXJhdGlvbiI6MX1dLCJ1c2VyU3RvcnkiOnsiaWQiOiJyZXBvcnRpbmciLCJzdG9yeU5hbWUiOiJSZXBvcnRpbmciLCJwYXRoIjoiZmVhdHVyZXMvcmVwb3J0aW5nLmZlYXR1cmUiLCJ0eXBlIjoiZmVhdHVyZSJ9LCJzdGFydFRpbWUiOjE1NzM2ODkwNDE1NjgsInRlc3RTb3VyY2UiOiJDdWN1bWJlciIsInRhZ3MiOlt7Im5hbWUiOiJSZXBvcnRpbmciLCJ0eXBlIjoiZmVhdHVyZSJ9LHsibmFtZSI6IndpcCIsInR5cGUiOiJ0YWcifV0sImZlYXR1cmVUYWciOnsibmFtZSI6IlJlcG9ydGluZyIsInR5cGUiOiJmZWF0dXJlIn0sImR1cmF0aW9uIjozMiwicmVzdWx0IjoiU1VDQ0VTUyJ9"},"name":"The one that passes","timestamp":"2019-11-13T23:50:41.604Z"}}
+            {"type":"TestRunFinished","event":{"outcome":{"code":64},"timestamp":"2019-11-13T23:50:41.602Z"}}
+            {"type":"ArtifactArchived","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","name":"The one that passes","type":"TestReport","path":"scenario-the-one-that-passes-0c74d8196f.json","artifactTimestamp":"2019-11-13T23:50:41.604Z","timestamp":"2019-11-13T23:50:41.611Z"}}
+        `).then(() => {
+            expect(stdout.buffer).to.equal(trimmed `
+                | --------------------------------------------------------------------------------
+                | features/reporting.feature:9
+                |
+                | Reporting: The one that passes
+                |
+                |   Given a step that passes
+                |   And another step that passes
+                |
+                | ✓ Execution successful (32ms)
+                | ================================================================================
+                | Execution Summary
+                |
+                | Reporting:  1 successful, 1 total (32ms)
+                |
+                | Total time: 32ms
+                | Real time: 34ms
+                | Scenarios:  1
+                | ================================================================================
+                |`);
+        }));
+
+        it('prints the error message next to the step that has failed, and a full stack trace at the bottom, when steps are reported as StepStarts and StepFinished (step-event variant)', () => emitter.emit(`
+            {"type":"TestRunStarts","event":"2019-11-13T23:59:38.642Z"}
+            {"type":"SceneStarts","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","timestamp":"2019-11-13T23:59:38.642Z","details":{"category":"Reporting","location":{"column":3,"line":14,"path":"features/reporting.feature"},"name":"The one that times out"}}}
+            {"type":"TestRunnerDetected","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","timestamp":"2019-11-13T23:59:38.642Z","name":"Cucumber","version":"7.0.0"}}
+            {"type":"SceneTagged","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","tag":{"name":"Reporting","type":"feature"},"timestamp":"2019-11-13T23:59:38.642Z","value":{"category":"Reporting","location":{"column":3,"line":14,"path":"features/reporting.feature"},"name":"The one that times out"}}}
+            {"type":"SceneTagged","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","tag":{"name":"wip","type":"tag"},"timestamp":"2019-11-13T23:59:38.642Z","value":{"category":"Reporting","location":{"column":3,"line":14,"path":"features/reporting.feature"},"name":"The one that times out"}}}
+            {"type":"StepStarts","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","activityId":"ck2xy566v0000dd6u19y2orgh","timestamp":"2019-11-13T23:59:38.648Z","details":{"name":"Given a step that times out","location":{"path":"src/example.ts"}}}}
+            {"type":"StepFinished","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","activityId":"ck2xy566v0000dd6u19y2orgh","outcome":{"code":2,"error":"{\\"name\\":\\"Error\\",\\"stack\\":\\"Error: function timed out, ensure the promise resolves within 100 milliseconds\\\\n    at Timeout._time.default.setTimeout [as _onTimeout] (/Users/jan/Projects/serenity-js/node_modules/cucumber/lib/user_code_runner.js:76:18)\\\\n    at ontimeout (timers.js:436:11)\\\\n    at tryOnTimeout (timers.js:300:5)\\\\n    at listOnTimeout (timers.js:263:5)\\\\n    at Timer.processTimers (timers.js:223:10)\\",\\"message\\":\\"function timed out, ensure the promise resolves within 100 milliseconds\\"}"},"timestamp":"2019-11-13T23:59:38.758Z","details":{"name":"Given a step that times out","location":{"path":"src/example.ts"}}}}
+            {"type":"SceneFinished","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","outcome":{"code":2,"error":"{\\"name\\":\\"Error\\",\\"stack\\":\\"Error: function timed out, ensure the promise resolves within 100 milliseconds\\\\n    at Timeout._time.default.setTimeout [as _onTimeout] (/Users/jan/Projects/serenity-js/node_modules/cucumber/lib/user_code_runner.js:76:18)\\\\n    at ontimeout (timers.js:436:11)\\\\n    at tryOnTimeout (timers.js:300:5)\\\\n    at listOnTimeout (timers.js:263:5)\\\\n    at Timer.processTimers (timers.js:223:10)\\",\\"message\\":\\"function timed out, ensure the promise resolves within 100 milliseconds\\"}"},"timestamp":"2019-11-13T23:59:38.774Z","details":{"category":"Reporting","location":{"column":3,"line":14,"path":"features/reporting.feature"},"name":"The one that times out"}}}
+            {"type":"ArtifactGenerated","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","artifact":{"type":"TestReport","base64EncodedValue":"eyJuYW1lIjoiVGhlIG9uZSB0aGF0IHRpbWVzIG91dCIsInRpdGxlIjoiVGhlIG9uZSB0aGF0IHRpbWVzIG91dCIsImlkIjoicmVwb3J0aW5nO3RoZS1vbmUtdGhhdC10aW1lcy1vdXQiLCJtYW51YWwiOmZhbHNlLCJ0ZXN0U3RlcHMiOlt7Im51bWJlciI6MSwiZGVzY3JpcHRpb24iOiJHaXZlbiBhIHN0ZXAgdGhhdCB0aW1lcyBvdXQiLCJzdGFydFRpbWUiOjE1NzM2ODk1Nzg2NDgsImNoaWxkcmVuIjpbXSwicmVwb3J0RGF0YSI6W10sInNjcmVlbnNob3RzIjpbXSwicmVzdWx0IjoiRVJST1IiLCJkdXJhdGlvbiI6MTEwLCJleGNlcHRpb24iOnsiZXJyb3JUeXBlIjoiRXJyb3IiLCJtZXNzYWdlIjoiZnVuY3Rpb24gdGltZWQgb3V0LCBlbnN1cmUgdGhlIHByb21pc2UgcmVzb2x2ZXMgd2l0aGluIDEwMCBtaWxsaXNlY29uZHMiLCJzdGFja1RyYWNlIjpbeyJkZWNsYXJpbmdDbGFzcyI6IiIsIm1ldGhvZE5hbWUiOiJUaW1lb3V0Ll90aW1lLmRlZmF1bHQuc2V0VGltZW91dCBbYXMgX29uVGltZW91dF0oKSIsImZpbGVOYW1lIjoiL1VzZXJzL2phbi9Qcm9qZWN0cy9zZXJlbml0eS1qcy9ub2RlX21vZHVsZXMvY3VjdW1iZXIvbGliL3VzZXJfY29kZV9ydW5uZXIuanMiLCJsaW5lTnVtYmVyIjo3Nn0seyJkZWNsYXJpbmdDbGFzcyI6IiIsIm1ldGhvZE5hbWUiOiJvbnRpbWVvdXQoKSIsImZpbGVOYW1lIjoidGltZXJzLmpzIiwibGluZU51bWJlciI6NDM2fSx7ImRlY2xhcmluZ0NsYXNzIjoiIiwibWV0aG9kTmFtZSI6InRyeU9uVGltZW91dCgpIiwiZmlsZU5hbWUiOiJ0aW1lcnMuanMiLCJsaW5lTnVtYmVyIjozMDB9LHsiZGVjbGFyaW5nQ2xhc3MiOiIiLCJtZXRob2ROYW1lIjoibGlzdE9uVGltZW91dCgpIiwiZmlsZU5hbWUiOiJ0aW1lcnMuanMiLCJsaW5lTnVtYmVyIjoyNjN9LHsiZGVjbGFyaW5nQ2xhc3MiOiIiLCJtZXRob2ROYW1lIjoiVGltZXIucHJvY2Vzc1RpbWVycygpIiwiZmlsZU5hbWUiOiJ0aW1lcnMuanMiLCJsaW5lTnVtYmVyIjoyMjN9XX19XSwidXNlclN0b3J5Ijp7ImlkIjoicmVwb3J0aW5nIiwic3RvcnlOYW1lIjoiUmVwb3J0aW5nIiwicGF0aCI6ImZlYXR1cmVzL3JlcG9ydGluZy5mZWF0dXJlIiwidHlwZSI6ImZlYXR1cmUifSwic3RhcnRUaW1lIjoxNTczNjg5NTc4NjQyLCJ0ZXN0U291cmNlIjoiQ3VjdW1iZXIiLCJ0YWdzIjpbeyJuYW1lIjoiUmVwb3J0aW5nIiwidHlwZSI6ImZlYXR1cmUifSx7Im5hbWUiOiJ3aXAiLCJ0eXBlIjoidGFnIn1dLCJmZWF0dXJlVGFnIjp7Im5hbWUiOiJSZXBvcnRpbmciLCJ0eXBlIjoiZmVhdHVyZSJ9LCJkdXJhdGlvbiI6MTMyLCJyZXN1bHQiOiJFUlJPUiIsInRlc3RGYWlsdXJlQ2F1c2UiOnsiZXJyb3JUeXBlIjoiRXJyb3IiLCJtZXNzYWdlIjoiZnVuY3Rpb24gdGltZWQgb3V0LCBlbnN1cmUgdGhlIHByb21pc2UgcmVzb2x2ZXMgd2l0aGluIDEwMCBtaWxsaXNlY29uZHMiLCJzdGFja1RyYWNlIjpbeyJkZWNsYXJpbmdDbGFzcyI6IiIsIm1ldGhvZE5hbWUiOiJUaW1lb3V0Ll90aW1lLmRlZmF1bHQuc2V0VGltZW91dCBbYXMgX29uVGltZW91dF0oKSIsImZpbGVOYW1lIjoiL1VzZXJzL2phbi9Qcm9qZWN0cy9zZXJlbml0eS1qcy9ub2RlX21vZHVsZXMvY3VjdW1iZXIvbGliL3VzZXJfY29kZV9ydW5uZXIuanMiLCJsaW5lTnVtYmVyIjo3Nn0seyJkZWNsYXJpbmdDbGFzcyI6IiIsIm1ldGhvZE5hbWUiOiJvbnRpbWVvdXQoKSIsImZpbGVOYW1lIjoidGltZXJzLmpzIiwibGluZU51bWJlciI6NDM2fSx7ImRlY2xhcmluZ0NsYXNzIjoiIiwibWV0aG9kTmFtZSI6InRyeU9uVGltZW91dCgpIiwiZmlsZU5hbWUiOiJ0aW1lcnMuanMiLCJsaW5lTnVtYmVyIjozMDB9LHsiZGVjbGFyaW5nQ2xhc3MiOiIiLCJtZXRob2ROYW1lIjoibGlzdE9uVGltZW91dCgpIiwiZmlsZU5hbWUiOiJ0aW1lcnMuanMiLCJsaW5lTnVtYmVyIjoyNjN9LHsiZGVjbGFyaW5nQ2xhc3MiOiIiLCJtZXRob2ROYW1lIjoiVGltZXIucHJvY2Vzc1RpbWVycygpIiwiZmlsZU5hbWUiOiJ0aW1lcnMuanMiLCJsaW5lTnVtYmVyIjoyMjN9XX19"},"name":"The one that times out","timestamp":"2019-11-13T23:59:38.778Z"}}
+            {"type":"TestRunFinished","event":{"outcome":{"code":64},"timestamp":"2019-11-13T23:59:38.777Z"}}
+            {"type":"ArtifactArchived","event":{"sceneId":"ckg2xi0mf0000xf5zb41kc67m","name":"The one that times out","type":"TestReport","path":"scenario-the-one-that-times-out-cd6e130961.json","artifactTimestamp":"2019-11-13T23:59:38.778Z","timestamp":"2019-11-13T23:59:38.783Z"}}
+        `).then(() => {
+            expect(stdout.buffer).to.equal(trimmed `
+                | --------------------------------------------------------------------------------
+                | features/reporting.feature:14
+                |
+                | Reporting: The one that times out
+                |
+                |   Given a step that times out
+                |     ✗ Error: function timed out, ensure the promise resolves within 100 milliseconds
+                |
+                | ✗ Execution failed with error (132ms)
+                |
+                |   Error: function timed out, ensure the promise resolves within 100 milliseconds
+                |       at Timeout._time.default.setTimeout [as _onTimeout] (/Users/jan/Projects/serenity-js/node_modules/cucumber/lib/user_code_runner.js:76:18)
+                |       at ontimeout (timers.js:436:11)
+                |       at tryOnTimeout (timers.js:300:5)
+                |       at listOnTimeout (timers.js:263:5)
+                |       at Timer.processTimers (timers.js:223:10)
+                | ================================================================================
+                | Execution Summary
+                |
+                | Reporting:  1 broken, 1 total (132ms)
+                |
+                | Total time: 132ms
+                | Real time: 135ms
+                | Scenarios:  1
+                | ================================================================================
+                |`);
+        }));
+    });
+
     describe('when the developer logs arbitrary data', () => {
 
         it(`prints it together with an appropriate name for each entry (if different from the content itself)`, () => emitter.emit(`

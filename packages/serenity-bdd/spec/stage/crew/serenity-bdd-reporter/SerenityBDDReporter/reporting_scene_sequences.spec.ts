@@ -2,9 +2,9 @@
 import type { EventRecorder} from '@integration/testing-tools';
 import { expect, PickEvent } from '@integration/testing-tools';
 import type { Stage } from '@serenity-js/core';
-import { ArtifactGenerated, SceneFinished, SceneParametersDetected, SceneSequenceDetected, SceneStarts, SceneTagged, SceneTemplateDetected, TestRunFinishes } from '@serenity-js/core/events';
+import { ArtifactGenerated, SceneFinished, SceneParametersDetected, SceneSequenceDetected, SceneStarts, SceneTagged, SceneTemplateDetected, StepFinished, StepStarts, TestRunFinishes } from '@serenity-js/core/events';
 import { FileSystemLocation, Path } from '@serenity-js/core/io';
-import { BrowserTag, Category, CorrelationId, Description, ExecutionFailedWithError, ExecutionSuccessful, Name, PlatformTag, ScenarioDetails, ScenarioParameters } from '@serenity-js/core/model';
+import { ActivityDetails, BrowserTag, Category, CorrelationId, Description, ExecutionFailedWithError, ExecutionSuccessful, Name, PlatformTag, ScenarioDetails, ScenarioParameters } from '@serenity-js/core/model';
 import { beforeEach, describe, it } from 'mocha';
 
 import { create } from '../create';
@@ -44,6 +44,36 @@ describe('SerenityBDDReporter', () => {
             new ScenarioDetails(name, category, new FileSystemLocation(path, 26)),
         ]
     ;
+
+    it('reports a test runner step that took place in a scene of the sequence', () => {
+        const runnerStep = new ActivityDetails(new Name('Given a card'), new FileSystemLocation(path, 8));
+        const stepId = new CorrelationId('step-0');
+
+        stage.announce(
+            new SceneSequenceDetected(sceneIds[0], sequence),
+                new SceneTemplateDetected(sceneIds[0], template),
+                new SceneParametersDetected(
+                    sceneIds[0],
+                    scenarios[0],
+                    new ScenarioParameters(new Name('Serenity/JS contributors'), new Description('Contributors'), { Developer: 'jan-molak' }),
+                ),
+                new SceneStarts(sceneIds[0], scenarios[0]),
+                    new StepStarts(sceneIds[0], stepId, runnerStep),
+                    new StepFinished(sceneIds[0], stepId, runnerStep, new ExecutionSuccessful()),
+                new SceneFinished(sceneIds[0], scenarios[0], new ExecutionSuccessful()),
+            new TestRunFinishes(),
+        );
+
+        PickEvent.from(recorder.events)
+            .last(ArtifactGenerated, event => {
+                const report = event.artifact.map(_ => _);
+
+                expect(report.testSteps).to.have.lengthOf(1);
+                expect(report.testSteps[0].children).to.have.lengthOf(1);
+                expect(report.testSteps[0].children[0].description).to.equal(runnerStep.name.value);
+                expect(report.testSteps[0].children[0].result).to.equal('SUCCESS');
+            });
+    });
 
     it('captures information about a sequence of scenes (2 scenes in a sequence)', () => {
         stage.announce(

@@ -9,6 +9,8 @@ import {
     ArtifactGenerated,
     SceneFinished,
     SceneStarts,
+    StepFinished,
+    StepStarts,
     TaskFinished,
     TaskStarts,
     TestRunFinishes,
@@ -38,6 +40,27 @@ describe('SerenityBDDReporter', () => {
     });
 
     describe('when reporting activities that took place during scenario execution', () => {
+
+        it('reports a test runner step like any other activity', () => {
+            const runnerStep = new ActivityDetails(new Name('Given a card'), fakeLocation);
+
+            stage.announce(
+                new SceneStarts(sceneId, defaultCardScenario),
+                    new StepStarts(sceneId, activityIds[0], runnerStep),
+                    new StepFinished(sceneId, activityIds[0], runnerStep, new ExecutionSuccessful()),
+                new SceneFinished(sceneId, defaultCardScenario, new ExecutionSuccessful()),
+                new TestRunFinishes(),
+            );
+
+            PickEvent.from(recorder.events)
+                .next(ArtifactGenerated, event => {
+                    const report = event.artifact.map(_ => _);
+
+                    expect(report.testSteps).to.have.lengthOf(1);
+                    expect(report.testSteps[0].description).to.equal(runnerStep.name.value);
+                    expect(report.testSteps[0].result).to.equal('SUCCESS');
+                });
+        });
 
         it('reports the outcome of a single activity', () => {
             const pickACard = new ActivityDetails(new Name('Pick the default credit card'), fakeLocation);
