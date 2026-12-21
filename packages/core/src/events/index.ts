@@ -25,6 +25,8 @@ export * from './SceneSequenceDetected.js';
 export * from './SceneStarts.js';
 export * from './SceneTagged.js';
 export * from './SceneTemplateDetected.js';
+export * from './StepFinished.js';
+export * from './StepStarts.js';
 export * from './TaskFinished.js';
 export * from './TaskStarts.js';
 export * from './TestRunFinished.js';
