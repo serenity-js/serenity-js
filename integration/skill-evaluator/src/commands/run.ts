@@ -30,7 +30,7 @@ import { RunConditions } from '../run-conditions.ts';
 import { RunRepository } from '../run-repository.ts';
 import { RunScoring, StopsTheEvaluation } from '../run-scoring.ts';
 import { preflightProblems } from '../runs.ts';
-import type { SandboxDenial } from '../sandbox-denials.ts';
+import type { Override, SandboxDenial } from '../sandbox-denials.ts';
 import { type ProjectName, Work } from '../work.ts';
 import { WorkingCopyPaths } from '../working-copy-paths.ts';
 import { counted, templateOf, validSpecs } from './specs-directory.ts';
@@ -63,7 +63,7 @@ export interface RunCasesDependencies {
     /** The project the runs start from: the template at `template.commit`, with the packages and their skills installed */
     prepare: (condition: ProjectName, template: { directory: string, commit: string }, savedLockfile: string) => string;
     /** Starts the local API server, logging to `log`, for as long as `use` takes, which can read the requests it logged, and ask why it stopped, if it has */
-    withServer: <T>(log: string, use: (server: { urls: ApiServerUrls, requests(): ServerRequest[], stopped(): string | undefined }) => Promise<T>) => Promise<T>;
+    withServer: <T>(log: string, use: (server: { port: number, urls: ApiServerUrls, requests(): ServerRequest[], stopped(): string | undefined }) => Promise<T>) => Promise<T>;
     /** The tools the agents' shell commands run, as the host's PATH has them, such as node */
     tools: ToolDirectories;
     /** The TMPDIR of the run with ID `id`, its own, as runTemporaryDirectory has it */
@@ -156,6 +156,7 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
         root: workspaceRoot, commit: packedCommit, specs, cases: args.cases ?? names, template: { repository, commit: templateCommit }, lockfile,
         skillDirectories: shippedSkillDirectories(workspaceRoot), skillsShipped: condition === 'with-skills', port: config.apiServer.port,
         agents: Object.fromEntries(args.agents.map(agent => [ agent, { model: config.models[agent], version: versionOf(agent) } ])),
+        thresholds: config.verdict,
     }));
     const schedule = new Planner(randomness).plan({ cases: args.cases ?? names, agents: args.agents, repeats: args.repeats, conditions: args.conditions });
     for (const [ index, { condition, results } ] of projectsPrepared.entries()) {
@@ -233,6 +234,11 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
     const refused: Array<{ id: string, what: string, denials: readonly SandboxDenial[] }> = [];
     // a run whose agent chose not to run the project's tests, which isn't its environment's doing, as its results say
     const notTested: Array<{ id: string, what: string }> = [];
+    // a run whose tests ran, as their results say, but made no request of the local API server, though its case names
+    // an API: the agent ran only tests that don't call it, such as one scenario, which isn't its environment's doing
+    const missedTheApi: Array<{ id: string, what: string }> = [];
+    // a run whose agent pointed one of the project's directories elsewhere, which the sandbox refused, as it should
+    const pointed: Array<{ id: string, what: string, overrides: readonly Override[] }> = [];
     // a run whose agent sent its tests to another host than the local API server, which its sandbox blocked, as it should
     const sentElsewhere: Array<{ id: string, what: string, hosts: readonly string[] }> = [];
     // the error that stops the evaluation when the local API server has exited since it started: the run in progress,
@@ -246,7 +252,6 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
         return new StopsTheEvaluation(`run ${ planned.id }: the local API server stopped, ${ why }; it affected ${ planned.id }, whose results can't be trusted${
             notStarted.length > 0 ? `, and ${ notStarted.join(', ') }, which ${ notStarted.length === 1 ? 'was' : 'were' } not started` : '' }`);
     };
-    const agentRequests = (server: { requests(): ServerRequest[] }) => server.requests().filter(request => ! request.probe).length;
     // what to say of the runs that were tried, once they all have been, or the evaluation stopped: it logs those it
     // names, and returns what it fails for
     const concluded = (): string[] => {
@@ -261,6 +266,16 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
             const one = notTested.length === 1;
             log(`${ notTested.length } of ${ counted(schedule.length, 'run') } didn't run the project's tests, as ${ one ? 'its' : 'their' } results say: ${
                 notTested.map(({ id, what }) => `${ id } (${ what })`).join(', ') }`);
+        }
+        if (missedTheApi.length > 0) {
+            const one = missedTheApi.length === 1;
+            log(`${ missedTheApi.length } of ${ counted(schedule.length, 'run') } ran tests that made no request of the local API server, such as only scenarios that don't call the case's API, as ${ one ? 'its' : 'their' } results say: ${
+                missedTheApi.map(({ id, what }) => `${ id } (${ what })`).join(', ') }`);
+        }
+        if (pointed.length > 0) {
+            const one = pointed.length === 1;
+            log(`${ pointed.length } of ${ counted(schedule.length, 'run') } pointed a directory of the project elsewhere, which the sandbox refused, as ${ one ? 'its' : 'their' } results say: ${
+                pointed.map(({ id, what, overrides }) => `${ id } (${ what }: ${ overrides.map(({ variable, path }) => `${ variable }=${ path }`).join(', ') })`).join(', ') }`);
         }
         if (sentElsewhere.length > 0) {
             const one = sentElsewhere.length === 1;
@@ -298,11 +313,18 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
             }
         }
         if (scored.has('with-skills') && scored.has('without-skills')) {
+            let comparison: Comparison | undefined;
             try {
-                evaluation.saveComparison(Comparison.of(scored.get('with-skills')!, scored.get('without-skills')!));
+                comparison = Comparison.of(scored.get('with-skills')!, scored.get('without-skills')!, config.verdict, config.models);
+                evaluation.saveComparison(comparison);
             }
             catch (error) {
+                comparison = undefined;
                 problems.push(`couldn't save the comparison: ${ error instanceof Error ? error.message.split('\n')[0] : String(error) }`);
+            }
+            // a finding, not an error: whatever it is, it doesn't change how the command exits
+            if (comparison !== undefined) {
+                log(`the comparison's verdict, in ${ evaluation.comparisonFile }: ${ [ ...[ ...comparison.byAgent ].map(([ agent, { verdict } ]) => `${ agent } ${ verdict }`), `overall ${ comparison.overall }` ].join(', ') }`);
             }
         }
         problems.forEach(problem => log(problem));
@@ -316,13 +338,14 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
                 const what = `${ planned.agent } on ${ planned.case }, ${ CONDITIONS_SAID[condition] }`;
                 const ran = `${ planned.order }/${ schedule.length } ${ planned.id }: ${ what }`;
                 let performed: PerformedRun;
-                let requested: number;
                 try {
-                    const before = agentRequests(server);
-                    performed = await runs.perform(planned, found, specs.projects.get(found.definition.project)!, project, server.urls);
-                    requested = agentRequests(server) - before;
-                    const problems = untestedBecause(performed, found.definition.apis.length > 0 ? requested : undefined);
+                    performed = await runs.perform(planned, found, specs.projects.get(found.definition.project)!, project, server);
+                    const namesAnApi = found.definition.apis.length > 0;
+                    const problems = untestedBecause(performed, namesAnApi ? performed.apiRequests : undefined);
                     const others = performed.sandboxDenials.filter(denial => ! denial.keepsChecksFromRunning());
+                    if (performed.overrides.length > 0) {
+                        pointed.push({ id: planned.id, what, overrides: performed.overrides });
+                    }
                     if (problems.length > 0) {
                         untested.push({ id: planned.id, what, problems });
                     }
@@ -333,12 +356,17 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
                     if (! tested) {
                         notTested.push({ id: planned.id, what });
                     }
+                    const missed = namesAnApi && performed.testsRan && problems.length === 0 && performed.apiRequests === 0 && performed.testsSentTo.length === 0;
+                    if (missed) {
+                        missedTheApi.push({ id: planned.id, what });
+                    }
                     const elsewhere = performed.testsSentTo;
                     if (elsewhere.length > 0) {
                         sentElsewhere.push({ id: planned.id, what, hosts: elsewhere });
                     }
                     log(`${ ran }, exit ${ performed.exitCode }${ performed.timedOut ? ', timed out' : '' }, ${ Math.round(performed.durationMs / 1000) } s${
                         problems.length > 0 ? `, but ${ problems.join(', and ') }` : '' }${ tested ? '' : ", and it didn't run the project's tests" }${
+                        missed ? ', and the tests it ran made no request of the local API server' : '' }${
                         elsewhere.length > 0 ? `, and it sent its tests to ${ elsewhere.join(', ') }, which its sandbox blocked` : '' }${
                         others.length > 0 ? `, and its sandbox refused other commands: ${ said(others) }` : '' }`);
                 }
@@ -359,7 +387,7 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
                     throw diedDuringRun;
                 }
                 try {
-                    const record = await scoring.score(planned, found, specs.projects.get(found.definition.project)!, performed, server, requested);
+                    const record = await scoring.score(planned, found, specs.projects.get(found.definition.project)!, performed, server, performed.apiRequests);
                     const applicable = record.verdicts.filter(({ verdict }) => verdict !== 'n/a');
                     // without skills, every file is unshipped, by design
                     if (condition === 'with-skills' && record.loading.unshipped.length > 0) {
@@ -419,17 +447,23 @@ const SAID_DENIALS = 3;
 const said = (denials: readonly SandboxDenial[]) => `${ denials.slice(0, SAID_DENIALS).join(' | ') }${ denials.length > SAID_DENIALS ? `, and ${ denials.length - SAID_DENIALS } more` : '' }`;
 
 /**
- * Why a run couldn't run the project's tests, which its results wouldn't show: it ran them, but none of them made any
- * of the `requests` of the local API server a case that names an API expects of them, so its environment kept them
- * from reaching it, and its sandbox refused its tests or type check, such as a read of node's installation. A run
- * whose agent didn't run the tests isn't one: it's the agent's choice. Nor is one whose agent sent its tests to another
- * host, which the sandbox blocked, as it should. `requests` is undefined for a case that names no
- * API.
+ * Why a run couldn't run the project's tests, which its results wouldn't show: it ran them, or tried to, but none of
+ * them made any of the `requests` of the local API server a case that names an API expects of them, and none of its
+ * test calls printed mocha's or Serenity/JS's results, as evidence its tests ran, so its environment kept them from
+ * running, or from reaching the server; its tests couldn't reach the local API server, as they said; or its sandbox
+ * refused its tests or type check, such as a read of node's installation. A run whose agent didn't run the tests isn't
+ * one: it's the agent's choice. Nor is one whose tests ran, but called no API, as a run of one scenario that calls none
+ * does, nor one whose agent sent its tests to another host, which the sandbox blocked, as it should. `requests` is
+ * undefined for a case that names no API.
  */
 function untestedBecause(performed: PerformedRun, requests: number | undefined): string[] {
-    const checks = performed.sandboxDenials.filter(denial => denial.keepsChecksFromRunning());
+    const checks = performed.sandboxDenials.filter(denial => denial.keepsChecksFromRunning() && ! performed.pointedElsewhere.includes(denial));
     return [
-        ...requests === 0 && performed.testCommands.length > 0 && performed.testsSentTo.length === 0 ? [ "it ran, or tried to run, the project's tests, and they made no request of the local API server" ] : [],
+        ...requests === 0 && performed.testCommands.length > 0 && ! performed.testsRan && performed.testsSentTo.length === 0 && performed.overrides.length === 0
+            && performed.localServerUnreachable === undefined
+            ? [ "it ran, or tried to run, the project's tests, and they made no request of the local API server, nor printed any results" ]
+            : [],
+        ...performed.localServerUnreachable === undefined ? [] : [ `its tests couldn't reach the local API server: ${ performed.localServerUnreachable }` ],
         ...checks.length === 0 ? [] : [ `its sandbox refused the project's tests or type check: ${ said(checks) }` ],
     ];
 }

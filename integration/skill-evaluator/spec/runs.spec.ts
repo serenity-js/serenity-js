@@ -221,7 +221,7 @@ describe('versionOf', () => {
 
 describe('preflightProblems', () => {
 
-    const config = { models: { kiro: 'claude-sonnet-5.5', copilot: '' }, apiServer: { port: 4170 }, runTimeoutMinutes: 1, testTimeoutMinutes: 1 };
+    const config = { models: { kiro: 'claude-sonnet-5.5', copilot: '' }, apiServer: { port: 4170 }, runTimeoutMinutes: 1, testTimeoutMinutes: 1, verdict: { minPairs: 10, minLoadingPercent: 80, conventionsAllowancePoints: 5 } };
 
     it("lets a Kiro-only run start without Copilot's pin, token or CLI, and checks only Kiro's", () => {
         expect(preflightProblems([ 'kiro' ], config, { KIRO_API_KEY: 'key' }, { home: '/nowhere', sandboxProblems: () => [] })).toEqual([]);
@@ -286,7 +286,7 @@ describe('modelProblem', () => {
         expect(modelProblem('claude-opus-5.5', [])).toEqual({ stop: undefined, unreported: true });
     });
 
-    it('takes any models the stream reports when the pin is "auto", for the robustness check', () => {
+    it('takes any models the stream reports when the pin is "auto", whose mix of models is part of the agent', () => {
         expect(modelProblem('auto', [ 'claude-sonnet-5.5' ])).toEqual({ stop: undefined, unreported: false });
         expect(modelProblem('auto', [ 'claude-sonnet-5.5', 'gpt-5.4' ])).toEqual({ stop: undefined, unreported: false });
         expect(modelProblem('auto', [])).toEqual({ stop: undefined, unreported: true });

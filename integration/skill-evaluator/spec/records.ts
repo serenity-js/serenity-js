@@ -14,7 +14,7 @@ interface Profile {
     skills?: boolean;
     /** runs after the correct ones whose npm test failed to reach the scenarios' APIs */
     networkFailures?: number;
-    /** runs after those whose agent errored or made no tool calls */
+    /** runs after those whose agent failed before doing any work: it made no tool calls, as when it couldn't authenticate */
     agentFailures?: number;
     /** runs after those whose diff changed nothing in the project */
     noChanges?: number;
@@ -42,7 +42,7 @@ export function runs(agent: Agent, { correct, conventions = 5, loaded, skills = 
             tsc: { exitCode: 0 }, test: { exitCode: outcome === 'correct' ? 0 : 1 }, testAttempts: 1, unreachable: [],
             trace: {
                 agentVersion: '1.0.0', models: index < modelUnreported ? [] : [ models?.[index % models.length] ?? 'claude-sonnet-5.5' ],
-                modelAnswered: true, modelUnreported: index < modelUnreported, autoMode: null, completedToolCalls: 3, shellCommands: [], skillReads: [], streamCutOff: false,
+                modelAnswered: true, modelUnreported: index < modelUnreported, autoMode: null, completedToolCalls: outcome === 'agent-failure' ? 0 : 3, attemptedToolCalls: outcome === 'agent-failure' ? 0 : 3, shellCommands: [], skillReads: [], streamCutOff: false,
             },
             // as the agents report them: Kiro credits, without tokens; Copilot tokens, without credits; neither a cost
             usage: { credits: agent === 'kiro' ? 0.75 : null, premiumRequests: agent === 'copilot' ? 1 : null, nanoAiu: null, costUsd: null, tokens: agent === 'copilot' ? tokens : null },

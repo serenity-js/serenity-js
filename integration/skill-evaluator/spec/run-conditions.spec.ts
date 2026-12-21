@@ -51,9 +51,10 @@ describe("what a results directory's runs evaluated", () => {
         skillsShipped: true,
         port: 4170,
         agents: { kiro: { model: 'claude-sonnet-5.5', version: 'kiro-cli 3.5.0' }, copilot: { model: 'auto', version: '1.0.114' } },
+        thresholds: { minPairs: 10, minLoadingPercent: 80, conventionsAllowancePoints: 5 },
     };
 
-    it("are the packages, as the monorepo's commit and the lockfile have them, the skills they ship, the specs, the template, the local API server and the agents", () => {
+    it("are the packages, as the monorepo's commit and the lockfile have them, the skills they ship, the specs, the template, the local API server, the agents and the verdict's thresholds", () => {
         const recorded = conditions().of(evaluated);
 
         expect(recorded).toEqual({
@@ -70,6 +71,7 @@ describe("what a results directory's runs evaluated", () => {
             lockfiles: { 'greeter-template': sha(lockfile) },
             apiServer: { port: 4170 },
             agents: { kiro: { model: 'claude-sonnet-5.5', version: 'kiro-cli 3.5.0' }, copilot: { model: 'auto', version: '1.0.114' } },
+            verdict: { minPairs: 10, minLoadingPercent: 80, conventionsAllowancePoints: 5 },
         });
         expect(Conditions.safeParse(recorded).success).toBe(true);
     });

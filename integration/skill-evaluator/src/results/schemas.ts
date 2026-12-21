@@ -69,7 +69,11 @@ export type SandboxDenials = z.infer<typeof SandboxDenials>;
 /** What a run's agent did in its shell that its results are told by, in runs/<id>/shell.json */
 export const ShellRecord = z.strictObject({
     testCommands: strings,                              // the shell calls that ran, or tried to run, the project's tests, none when the agent didn't
+    testsRan: aBoolean,                                 // one of them printed mocha's or Serenity/JS's results, as evidence its tests ran
+    apiRequests: aCount,                                // the requests the agent's commands made of the local API server
     testsSentTo: strings,                               // the hosts other than the local API server the tests were sent to, which the sandbox blocked
+    // the variables the agent's calls pointed elsewhere, at paths the sandbox refused, before their tests' commands
+    overrides: z.array(z.strictObject({ variable: aString, path: aString }, { error: 'an object' }), { error: 'a list' }),
     sandboxDenials: SandboxDenials,                     // what the agent's sandbox refused its shell commands
 }, { error: 'an object' });
 export type ShellRecord = z.infer<typeof ShellRecord>;
@@ -85,7 +89,7 @@ export const RunRecord = z.strictObject({
     trace: z.strictObject({
         agentVersion: aString, models: strings, modelAnswered: aBoolean, modelUnreported: aBoolean,
         autoMode: AutoMode.nullable(),                  // Copilot's choice, with a pin of "auto"
-        completedToolCalls: aCount, shellCommands: strings,
+        completedToolCalls: aCount, attemptedToolCalls: aCount, shellCommands: strings,
         skillReads: z.array(SkillRead, { error: 'a list' }),
         streamCutOff: aBoolean,                         // the stream's final line was cut off, and left out
     }, { error: 'an object' }).nullable(),
@@ -109,6 +113,17 @@ const integrities = z.record(aString, aString, { error: 'an object' });
 /** The packages the runs installed: the monorepo's commit they were packed at, and each installed tarball's npm integrity hash */
 export const PackagesRecord = z.strictObject({ commit, tarballs: integrities }, { error: 'an object' });
 
+/** What the comparison's verdict needs to pass, as config.json sets it, and conditions.json records it */
+export const VERDICT_THRESHOLDS = {
+    // the fewest pairs of runs, of the same case, agent and repeat in both conditions, a verdict is decided on
+    minPairs: z.number({ error: 'a whole number, 1 or more' }).refine(value => Number.isInteger(value) && value >= 1, { error: 'a whole number, 1 or more' }),
+    // the share of the runs with skills whose case needs a skill file the packages ship whose loading passes, in percent
+    minLoadingPercent: z.number({ error: 'a percentage, 0 to 100' }).refine(value => value >= 0 && value <= 100, { error: 'a percentage, 0 to 100' }),
+    // how many points less often the runs with skills may pass the pattern rules that apply than those without
+    conventionsAllowancePoints: z.number({ error: 'a number of points, 0 to 100' }).refine(value => value >= 0 && value <= 100, { error: 'a number of points, 0 to 100' }),
+};
+export type VerdictThresholds = z.infer<z.ZodObject<typeof VERDICT_THRESHOLDS>>;
+
 /** What the runs of a results directory evaluated */
 export const Conditions = z.strictObject({
     packages: PackagesRecord,
@@ -127,5 +142,6 @@ export const Conditions = z.strictObject({
     lockfiles: z.record(name, sha256, { error: 'an object' }),           // template → its saved lockfile's hash
     apiServer: z.strictObject({ port }, { error: 'an object' }),
     agents: z.partialRecord(agentId, z.strictObject({ model: aString, version: aString }, { error: 'an object' }), { error: 'an object' }),
+    verdict: z.strictObject(VERDICT_THRESHOLDS, { error: 'an object' }),    // what the comparison's verdict was decided by, as config.json set it
 }, { error: 'an object' });
 export type Conditions = z.infer<typeof Conditions>;

@@ -9,11 +9,12 @@
 // its tool call succeeded: a tool.execution_complete with `success: true`, and exit code 0 for a shell command, in
 // Copilot's stream; a tool call whose last status is completed in Kiro's. The Kiro fixtures are recorded streams,
 // trimmed. Copilot's recorded streams are copilot-cli.auto-mode.jsonl, a run with tool calls under Copilot 1.0.114,
-// and copilot-cli.model-not-available.jsonl, a session that failed before it started. copilot-cli.synthetic.jsonl is written
+// copilot-cli.tests-call-no-api.jsonl, one whose test calls' output is kept, and copilot-cli.model-not-available.jsonl,
+// a session that failed before it started. copilot-cli.synthetic.jsonl is written
 // by hand, in the recorded events' shapes, and keeps what 1.0.114 doesn't send but its documentation does:
 // assistant.usage events, with their tokens. 1.0.114 names the model in model.call_start and
 // session.auto_mode_resolved instead, and reports no tokens.
-import { isSpawnFailure, pathsIn, SandboxDenial } from './sandbox-denials.ts';
+import { COPILOT_NETWORK_BLOCK, isSpawnFailure, pathsIn, runsTheTests, SandboxDenial } from './sandbox-denials.ts';
 import { ShellCommand } from './shell-command.ts';
 import { escaped, type SkillDirectories } from './skill-directories.ts';
 
@@ -64,6 +65,8 @@ export interface Trace {
     autoMode: AutoMode | undefined;
     /** How many tool calls completed, or succeeded */
     completedToolCalls: number;
+    /** How many tool calls the agent made, whatever came of them: work that failed is work the agent did */
+    attemptedToolCalls: number;
     /** The shell commands of the calls that completed, in order */
     shellCommands: string[];
     /** What the agent said at the end, after its last tool call, such as its report and suggestions, or '' */
@@ -246,6 +249,7 @@ export function parseKiroStream(stream: string, skills: SkillDirectories): Trace
         totalNanoAiu: undefined,
         autoMode: undefined,
         completedToolCalls: completed.length,
+        attemptedToolCalls: calls.size,
         shellCommands: completed
             .filter(call => call.kind === 'execute')
             .map(call => text(((call.rawInput ?? {}) as Record<string, unknown>).command))
@@ -414,9 +418,10 @@ export function kiroSandboxDenials(stream: string, workingCopy: readonly string[
 /**
  * What Copilot's sandbox refused its shell commands, in the order of the commands: what their results and errors say,
  * as for Kiro, and for each command whose telemetry's shell_error_category is "sandbox_denied", but whose output says
- * nothing of the kind, what it said last, leaving out the notes Copilot adds in angle brackets, or else the command
- * itself. A command whose every line that says an operation wasn't permitted names only paths in the working copy
- * isn't one
+ * nothing of the kind, the last line it printed that says an operation wasn't permitted, or else the command itself,
+ * never what it printed last. A command whose every line that says an operation wasn't permitted names only paths in
+ * the working copy isn't one, nor one of the tests whose network access the sandbox blocked, as Copilot's note says,
+ * which sent them elsewhere, while any other such command is named by the note
  */
 export function copilotSandboxDenials(stream: string, workingCopy: readonly string[]): SandboxDenial[] {
     const events = parsedLines(stream);
@@ -431,17 +436,24 @@ export function copilotSandboxDenials(stream: string, workingCopy: readonly stri
             const command = commands.get(text(data(event).toolCallId))!;
             const found = denialsIn(outputOf(event), workingCopy).map(line => SandboxDenial.of(command, line));
             const properties = ((data(event).toolTelemetry ?? {}) as Record<string, unknown>).properties as Record<string, unknown> | undefined;
+            const printed = cleanedLines(outputOf(event));
             if (found.length > 0 || properties?.shell_error_category !== 'sandbox_denied') {
                 return found;
             }
-            // refusals that are all in the working copy are the run's own business; otherwise, what the command said
-            // last, but Copilot's notes
-            const said = cleanedLines(outputOf(event)).filter(line => ! /^<.*>$/.test(line));
-            const refusals = said.filter(line => /operation not permitted/i.test(line));
-            if (refusals.length > 0 && refusals.every(line => isDenialInside(line, workingCopy))) {
+            // a call of the tests whose network access the sandbox blocked sent them elsewhere, as hostsBlockedBy says;
+            // any other is named by Copilot's note, since it names no host
+            const note = printed.find(line => COPILOT_NETWORK_BLOCK.test(line));
+            if (note !== undefined) {
+                return runsTheTests(command) ? [] : [ SandboxDenial.of(command, note) ];
+            }
+            // refusals that are all in the working copy are the run's own business; otherwise, the last of the others,
+            // or else the command, but never what it printed last, which may be anything, such as a report's rule
+            const refusals = printed.filter(line => ! /^<.*>$/.test(line) && /operation not permitted/i.test(line));
+            const outside = refusals.filter(line => ! isDenialInside(line, workingCopy));
+            if (refusals.length > 0 && outside.length === 0) {
                 return [];
             }
-            return [ SandboxDenial.of(command, said.at(-1) ?? cleaned(`Copilot's sandbox denied ${ command }`)) ];
+            return [ SandboxDenial.of(command, outside.at(-1) ?? cleaned(`Copilot's sandbox denied ${ command }`)) ];
         });
     return distinct(denials);
 }
@@ -540,6 +552,7 @@ export function parseCopilotStream(stream: string, { timedOut = false, skills }:
         premiumRequests: typeof ((result?.usage ?? {}) as Record<string, unknown>).premiumRequests === 'number'
             ? ((result!.usage as Record<string, unknown>).premiumRequests as number) : undefined,
         completedToolCalls: calls.filter(call => call.succeeded).length,
+        attemptedToolCalls: calls.length,
         shellCommands: calls
             .filter(call => call.succeeded && COPILOT_TOOLS.shell.includes(call.name) && typeof call.input.command === 'string')
             .map(call => call.input.command as string),

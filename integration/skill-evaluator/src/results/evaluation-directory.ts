@@ -28,9 +28,14 @@ export class EvaluationDirectory {
         return join(this.directory, 'server.jsonl');
     }
 
+    /** comparison.md, which comparison.json is saved next to */
+    get comparisonFile(): string {
+        return join(this.directory, 'comparison.md');
+    }
+
     /** comparison.json and comparison.md */
     saveComparison(comparison: Comparison): void {
         writeJsonTo(this.filesystem, join(this.directory, 'comparison.json'), comparison);
-        this.filesystem.writeFile(join(this.directory, 'comparison.md'), comparison.toMarkdown());
+        this.filesystem.writeFile(this.comparisonFile, comparison.toMarkdown());
     }
 }

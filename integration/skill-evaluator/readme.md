@@ -64,8 +64,13 @@ pnpm run eval run specs
   default, a directory in the system's temporary directory, outside any repository; for `run`, one of its own, named
   by when it started, so that another command doesn't replace what its runs start from
 
-`config.json` pins each agent's model, sets the port of the local API server, `apiServer.port`, and the runs' and the
-checks' timeouts.
+`config.json` pins each agent's model, sets the port of the local API server, `apiServer.port`, the runs' and the
+checks' timeouts, and the thresholds of the comparison's verdict, in `verdict`: `minPairs`, 10, `minLoadingPercent`, 80,
+and `conventionsAllowancePoints`, 5. Copilot's pin is `auto`, since the licence the evaluation runs under only has
+Copilot Fusion, which has no model of its own: it chooses a model for each run, from those your plan has, so its runs
+may answer with several. For an agent on `auto`, that mix is part of the agent: no model it answers with stops the
+evaluation, and the comparison reports how many runs answered with each, in each condition, rather than taking a
+different mix for drift.
 
 ## Specs directories
 
@@ -196,23 +201,31 @@ yours from `~/.npmrc`.
 
 Each run gets a copy of the project, with its links and modes as they are, with its case's project laid over it, as
 `check-references` lays it, in `<work>/runs/<id>/`, and homes of its own, in `<work>/homes/<id>/`, with a `TMPDIR` of its own,
-`skill-evaluator-<id>` in the system's temporary directory, whose path is short enough for a socket's, which macOS limits
-to 104 bytes, and which is removed once the agent is done. Its `TMPPREFIX` is `<TMPDIR>/zsh`: zsh names the files of its
-here-documents and `=(…)` process substitutions with the prefix `TMPPREFIX`, `/tmp/zsh` unless it's set, so they're
-`<TMPDIR>/zsh…`, in a directory that's there. bash, sh, dash and ksh don't need either for a here-document, and tcsh
-writes its in `TMPDIR`. The copy is committed twice: in a repository of its own, in it, as a user's project has, which
-the agent may use as it likes, and in the harness's, outside it, in `<work>/repositories/`. An agent's sandbox may let
-it write there, as Copilot's defaults may, and as Kiro's did while each run's `TMPDIR` was the system's, which holds the
-default `<work>`, so the harness refuses the run's diff when the agent left a repository of its own in the working
-copy, which would hide its files, and refuses to start a run whose working copy has a `.git` already. The agent starts there with the case's prompt, the model `config.json` pins, and the
-environment the checks get too: the project's `directories`, each in the working copy. When it's done, or its time is
-up, the run saves the agent's stream and log, and `diff.patch`: what changed since the harness's commit, what the agent
-committed itself included, and none of what the harness installed or the project's code and tests write, with a file
-the agent moved as one it deleted and one it added, as the rules' examples are diffed. The harness's git reads none of
-the agent's `.git`, `.gitignore` or `.gitattributes`. What the pattern rules score is read from the harness's
-repository then, before any of the checks runs the agent's code. When the agent exits, whatever it left in its
-process group is stopped. A run that can't be run, such as an agent that won't start, doesn't stop the others; `run`
-names the runs that couldn't be run once it has tried them all.
+`skill-evaluator-<id>` in the system's temporary directory, whose path is short enough for a socket's, which macOS
+limits to 104 bytes, and which is removed once the agent is done. macOS's `mktemp` makes its files in the user's
+temporary directory, as `confstr`'s `_CS_DARWIN_USER_TEMP_DIR` names it, whatever `TMPDIR` says, which the agents'
+sandboxes refuse, as they should, since it holds the default `<work>` and every run's `TMPDIR`; so the run has a
+`mktemp` of its own, in `<work>/homes/<id>/bin`, next to its `HOME`, first on the agent's `PATH`, which both agents'
+settings let its shell commands read, but not write, so nothing they do can replace a command the agent's CLI runs by
+its name. It runs the system's with `-p "$TMPDIR"` when it's given no template and no `-p`, reading `--directory`,
+`--quiet` and `--dry-run` as `-d`, `-q` and `-u`, and as it is otherwise, so a relative template is still made in the
+working directory. Given `-t` with a template too, the `-t` file goes where the system's `mktemp` puts it. Its
+`TMPPREFIX` is `<TMPDIR>/zsh`: zsh names the files of its here-documents and `=(…)` process substitutions with the
+prefix `TMPPREFIX`, `/tmp/zsh` unless it's set, so they're `<TMPDIR>/zsh…`, in a directory that's there. bash, sh, dash
+and ksh don't need either for a here-document, and tcsh writes its in `TMPDIR`. The copy is committed twice: in a
+repository of its own, in it, as a user's project has, which the agent may use as it likes, and in the harness's,
+outside it, in `<work>/repositories/`. An agent's sandbox may let it write there, as Copilot's defaults may, and as
+Kiro's did while each run's `TMPDIR` was the system's, which holds the default `<work>`, so the harness refuses the
+run's diff when the agent left a repository of its own in the working copy, which would hide its files, and refuses to start a run whose working copy has a `.git` already. The agent
+starts there with the case's prompt, the model `config.json` pins, and the environment the checks get too: the project's
+`directories`, each in the working copy. When it's done, or its time is up, the run saves the agent's stream and log,
+and `diff.patch`: what changed since the harness's commit, what the agent committed itself included, and none of what
+the harness installed or the project's code and tests write, with a file the agent moved as one it deleted and one it
+added, as the rules' examples are diffed. The harness's git reads none of the agent's `.git`, `.gitignore` or
+`.gitattributes`. What the pattern rules score is read from the harness's repository then, before any of the checks runs
+the agent's code. When the agent exits, whatever it left in its process group is stopped. A run that can't be run, such
+as an agent that won't start, doesn't stop the others; `run` names the runs that couldn't be run once it has tried them
+all.
 
 The agents' shell commands need the tools the project's scripts run, such as `node` for `npm test` and `tsc`, which are
 often in your home directory, as nvm installs them. `run` finds `node`, `npm` and `npx` on your `PATH`, and takes the
@@ -226,43 +239,70 @@ sandbox lets them read the directories on your `PATH`, by default, but not where
 `bin/npm` to `lib/node_modules/npm`, so the run's Copilot settings name the same directories, as
 `sandbox.userPolicy.filesystem.readonlyPaths`. The tool directories never include `/`, nor your home directory itself,
 or a directory it's in, as `HOME` names it or as your account has it, nor a directory that resolves to one of them
-through links. Each agent gets only the directories of your `PATH` its sandbox lets it read: the system's,
-`/usr/local/bin`, `/usr/local/sbin`, `/System/Cryptexes/App/usr/bin`, `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, and
-the tools', as they resolve, where your `PATH` reaches them through a link, as fnm's does. Node.js gives up looking a
-command up, with `spawn EPERM`, at an entry the sandbox refuses, such as sdkman's
+through links. Each agent gets its run's own commands, then only the directories of your `PATH` its sandbox lets it
+read: the system's, `/usr/local/bin`, `/usr/local/sbin`, `/System/Cryptexes/App/usr/bin`, `/usr/bin`, `/bin`,
+`/usr/sbin` and `/sbin`, and the tools', as they resolve, where your `PATH` reaches them through a link, as fnm's does.
+Node.js gives up looking a command up, with `spawn EPERM`, at an entry the sandbox refuses, such as sdkman's
 `~/.sdkman/candidates/java/current/bin`, whose `current` is a link, and zsh says a command it can't find is `operation
 not permitted`, rather than `command not found`, when one is closed, as `/pkg/env/global/bin`, which macOS's
 `/etc/paths.d` may name, is. The agents themselves are started from where your `PATH` has them.
 
 A run that couldn't run the project's tests is still saved, but `run` names it once it has tried them all, and fails, as
 it does for a run that couldn't be run: a run whose case names an API, which ran, or tried to run, the project's tests,
-but whose tests made no request of the local API server, most likely because they couldn't reach it, though an edit that
-keeps them from compiling, or a run of only some of them, would too, and a run whose agent's sandbox refused the
-project's tests or type check, in a shell call that runs them: a package manager's `test` script, or another whose name
-says it tests or type checks, such as `test:unit` or `typecheck`, or `tsc` or `mocha`, as themselves, or run by `npx`,
-`cross-env`, `node`, a shell's `-c` or a package manager. A refusal in such a call is taken for the tests', unless
-another command in the call names the path that was refused, such as a mock server the agent wrote to `/tmp` before
-running the tests, and none of the tests' commands mentions it, or a directory it's in, in their words or the variables
-they're given. A command names a path wherever the path starts a word, as in a redirection, in code it's given to run,
-or in an option's value, and a command that makes what it names, such as `mkdir` or `cp`, names what's in it too. A
-command that only says where, or with what, the others work, such as `cd` or `export`, names nothing, and a refusal in
-the directory the call last moves to before the tests run is the tests'. A refusal in a call whose command the stream
-doesn't give is taken for the tests' too. Any other refusal, such as of a mock server the agent wrote to `/tmp`, is
-named once they've all been tried, and doesn't fail `run`. Every refusal is saved, with its command, in the run's
-`shell.json`, for its scoring. A refusal is a line of a shell command's output that says so, or a command the agent's
-stream marks as refused: a process that couldn't be started for want of permission, as Node.js says it, such as `Error:
-spawn EPERM`, a line that says an operation wasn't permitted, whatever the order of the reason and what was refused,
-such as `npm error Cannot read package config …: operation not permitted`, `zsh:1: operation not permitted:
-/tmp/mock.js` and `zsh:1: can't create temp file for here document: operation not permitted`, with a path or without,
-but not one whose paths are all in the working copy, nor zsh's `nice(5) failed: operation not permitted`, which it says
-of a background job it starts all the same, nor a `kill`, `renice` or `ulimit` of what the sandbox doesn't let a command
-change, such as the harness's own server. A refusal that says no path was refused, as the shell, node, npm, git and
-python say one, is the tests' only when it stops the shell call it's in, as a here-document's or a process
-substitution's does, or a process that couldn't be started; any other, such as of a relative path, or a test's title
-that names a route, is only named, and a command Copilot's telemetry says its sandbox denied, as its
-`shell_error_category` of `sandbox_denied`, which `run` names by the last line the command printed, whatever it says, or
-else by the command, unless every line it printed that says an operation wasn't permitted names only paths in the
-working copy.
+but whose tests made no request of the local API server, and printed no results, most likely because they couldn't
+start; a run whose tests said they couldn't reach the local API server, though they printed results, as the sandbox's
+block of it, `Blocked by Kiro sandbox network policy: 127.0.0.1`, or a connection to its port that failed,
+`Error: connect EPERM 127.0.0.1:4170`, as node says it, `connect <code> <host>:<port>`, or node-fetch,
+`request to … failed, reason: connect <code>`, with `ECONNREFUSED`, `EPERM`, `EACCES`, `ETIMEDOUT`, `EHOSTUNREACH` or
+`ENETUNREACH`, though not a line that only names an error and the server, such as a test's title; and a run whose
+agent's sandbox refused the project's tests or type check, in a shell call that runs them: a package manager's `test`
+script, or another whose name says it tests or type checks, such as `test:unit` or `typecheck`, or `tsc` or `mocha`, as
+themselves, or run by `npx`, `cross-env`, `node`, a shell's `-c` or a package manager. A refusal in such a call is taken
+for the tests', unless another command in the call names the path that was refused, such as a mock server the agent
+wrote to `/tmp` before running the tests, and none of the tests' commands mentions it, or a directory it's in, in their
+words or the variables they're given. A command names a path wherever the path starts a word, as in a redirection, in
+code it's given to run, or in an option's value, and a command that makes what it names, such as `mkdir` or `cp`, names
+what's in it too. A command that only says where, or with what, the others work, such as `cd` or `export`, names
+nothing, and a refusal in the directory the call last moves to before the tests run is the tests'. A refusal in a call
+whose command the stream doesn't give is taken for the tests' too. Any other refusal, such as of a mock server the agent
+wrote to `/tmp`, is named once they've all been tried, and doesn't fail `run`. Every refusal is saved, with its command,
+in the run's `shell.json`, for its scoring. A refusal is a line of a shell command's output that says so, or a command
+the agent's stream marks as refused: a process that couldn't be started for want of permission, as Node.js says it, such
+as `Error: spawn EPERM`, a line that says an operation wasn't permitted, whatever the order of the reason and what was
+refused, such as `npm error Cannot read package config …: operation not permitted`,
+`zsh:1: operation not permitted: /tmp/mock.js` and
+`zsh:1: can't create temp file for here document: operation not permitted`, with a path or without, but not one whose
+paths are all in the working copy, nor zsh's `nice(5) failed: operation not permitted`, which it says of a background
+job it starts all the same, nor a `kill`, `renice` or `ulimit` of what the sandbox doesn't let a command change, such as
+the harness's own server. A refusal that says no path was refused, as the shell, node, npm, git and python say one, is
+the tests' only when it stops the shell call it's in, as a here-document's or a process substitution's does, or a
+process that couldn't be started; any other, such as of a relative path, or a test's title that names a route, is only
+named, and a command Copilot's telemetry says its sandbox denied, as its `shell_error_category` of `sandbox_denied`,
+which `run` names by the last line it printed that says an operation wasn't permitted, or else by the command, never by
+what it printed last, unless every line it printed that says an operation wasn't permitted names only paths in the
+working copy. One whose network access Copilot's note says the sandbox blocked is named by the note, unless it runs the
+tests, which it sent elsewhere, as below.
+
+The results of tests that ran are what mocha and Serenity/JS print of them, in the output of a shell call that runs the
+tests: mocha's counts, such as `2 passing (44ms)` or `1 failing`, its mark of a test that passed, `✔`, Serenity/JS's
+outcome of a scenario or an activity, such as `✓ Execution successful (554ms)`, and the line of its execution summary
+for a category, such as `Calculation jobs: 1 failed, 1 total (27ms)`. Mocha's `0 passing`, after a `--grep` that matched
+nothing, counts too: the runner ran, though no test did, as the agent chose. A run whose tests printed results, but made
+no request of the local API server, though its case names an API, ran tests that don't call it, such as
+`npm test -- --grep "Calculation jobs"`, for a scenario that calls none, which is the agent's choice, not its
+environment's doing. `run` names it once it has tried them all, and doesn't fail, and the run's `shell.json` says the
+tests ran, as `testsRan`, and how many requests the agent's commands made of the local API server, as `apiRequests`.
+
+A run whose sandbox refused a path its tests' own command pointed one of the project's directories at, with an
+assignment before the command, or after `env` or `cross-env`, such as `JOBS_DIR=/tmp/x-jobs npm test`, whose
+`mkdir '/tmp/x-jobs'` the sandbox refused, isn't its environment's doing either: the agent chose where its tests write.
+`run` names it once it has tried them all, and doesn't fail, even when those tests printed nothing and made no request,
+and the run's `shell.json` saves the variables it pointed elsewhere, at the paths that were refused, as `overrides`,
+which explain the refusals of the tests saved with them. A refusal of a path the project's own directories name, as the
+run's environment gives them, still keeps the tests from running, as does one of a path the tests' assignments don't
+point at, one an assignment of another variable, or of the root, or of a directory the project's own is in, points at,
+and one an `export` points at, which is the shell's, not the tests'. So does one an assignment points at that the
+harness doesn't read, such as after `env -u`, or before a shell that runs the tests with `-c`.
 
 A run whose agent didn't run the project's tests, as the commands its shell calls ran say, such as one that only type
 checked and linted, isn't its environment's doing: it's the agent's choice, which its results are scored by. `run` names
@@ -272,10 +312,21 @@ but not those that only type check.
 
 A run whose agent sent its tests to another host than the local API server, which the sandbox blocked, as it should,
 isn't its environment's doing either, such as one that ran mocha with `BASE_API_URL=http://api.mathjs.org/v4/`, rather
-than the project's test script, whose tests then say `Blocked by Kiro sandbox network policy: api.mathjs.org`. `run`
-names it once it has tried them all, and doesn't fail, and the run's `shell.json` saves the hosts, as `testsSentTo`,
-as its `result.json` does, as `environment.testsSentTo`. Only Kiro's wording of the block is known; how Copilot's
-sandbox says it hasn't been seen.
+than the project's test script, whose tests then say `Blocked by Kiro sandbox network policy: api.mathjs.org`. Copilot's
+sandbox says it in a note at the end of the call's output,
+`<sandbox is active and blocked this command's network access. …>`, and its telemetry marks the call `sandbox_denied`,
+but the note names no host, so the hosts are those the URLs in the call's commands that run the tests, and in the
+`export`s before them, but its comments, and in the lines of its output that say a request failed name, but a shell
+variable's, such as `$HOST`, but the local API server's when they name another, which the sandbox lets the tests reach,
+as when npm echoes the test script; or else, for a call that runs the project's test script, `npm test` or
+`npm run test` and their like, but `bun test`, which is bun's own runner, which the project's replacements point at the
+local API server, the local API server's, but not for mocha run any other way, such as `pnpm exec mocha`; or else those
+the project's replacements of the local API server's URL name, which the tests reach when they're run without it, as
+when mocha runs without the test script's `BASE_API_URL` and the project's configuration falls back to
+`http://api.mathjs.org/v4/`, or else `an unnamed host`. `run` names it once it has tried them all, and doesn't fail, and
+the run's `shell.json` saves the hosts, as `testsSentTo`, as its `result.json` does, as `environment.testsSentTo`. A
+block of the local API server's hosts, `127.0.0.1` or `localhost`, as Kiro names them, or as the hosts of a Copilot
+block are told above, is its environment's doing, and fails `run`, as a failed connection to it does.
 
 Once a run's agent is done, `run` scores it, and saves its `result.json`. It reads the agent's stream first. A stream
 whose final line was cut off, as an agent stopped while it wrote leaves it, without the newline every whole event ends
@@ -284,14 +335,14 @@ adapter can't read, such as one with a line that isn't JSON before its last, or 
 agent exited with an error, or the timeout stopped it, with no `trace` in its `result.json`, and an `agentFailure` that
 says why the stream couldn't be read, in a line, and that the agent's log is in `agent.log`, next to it. After an agent
 that exited with 0, it makes the run one that couldn't be scored, which `run` names once it has tried them all, and
-fails, as it does for a run that couldn't be run. A stream that names another model than the one `config.json` pins
-stops the evaluation: the rest of the runs aren't started, and `run` says how many weren't, and what went wrong with
-those it tried. The results directory keeps what the runs before it left, and a new evaluation needs another `--out`.
-Then `run` empties the project's `directories` in the working copy, so nothing the agent's own test runs left there can
-make a scenario pass, and runs `npx tsc --noEmit` and `npm test` there, sandboxed and without credentials, as
-`check-references` runs them, with their output in `tsc.log` and `test.log`. When `npm test` fails, the harness probes
-the APIs the case names, on the local API server, and when one doesn't answer, the evaluation stops, as it does for
-another model, since every later run's tests would fail with it.
+fails, as it does for a run that couldn't be run. A stream that names another model than the one `config.json` pins,
+unless the pin is `auto`, stops the evaluation: the rest of the runs aren't started, and `run` says how many weren't,
+and what went wrong with those it tried. The results directory keeps what the runs before it left, and a new evaluation
+needs another `--out`. Then `run` empties the project's `directories` in the working copy, so nothing the agent's own
+test runs left there can make a scenario pass, and runs `npx tsc --noEmit` and `npm test` there, sandboxed and without
+credentials, as `check-references` runs them, with their output in `tsc.log` and `test.log`. When `npm test` fails, the
+harness probes the APIs the case names, on the local API server, and when one doesn't answer, the evaluation stops, as
+it does for another model, since every later run's tests would fail with it.
 
 A run is `correct` when both pass, and `incorrect` otherwise, but for a `no-change`, and an `agent-failure`, a run whose agent exited with
 an error before its time was up, or made no tool calls, or left a stream that couldn't be read after an error or a
@@ -315,27 +366,53 @@ left is no file of the run's, and nothing it points to is read. A judge rule, on
 made one of the project's `directories` a link out of the working copy couldn't be scored: the harness neither empties
 nor checks what the link leads to. `run` refuses to start where the harness can't sandbox its checks, as on Linux, or inside another sandbox.
 
-The results go in `--out`, by default in `integration/skill-evaluator/target/<date and time>/`, which git ignores, a [results
-directory](#the-results-format) for each condition, `with-skills/` and `without-skills/`, with the local API server's
-log of every run next to them, in `server.jsonl`. Each holds `plan.json`, its condition's runs, with their places in the
-schedule of both, the saved lockfile, and each run's `stream.jsonl`, `agent.log`, `diff.patch`, `shell.json`,
-`result.json`, `reply.md`, `tsc.log` and `test.log`. Before the first run starts, it saves each condition's
-`conditions.json`, what its runs evaluate: the commit the monorepo was at as the packages were packed, and not where it
-is, so the results name nobody; and each package's integrity hash, as the saved lockfile installed it, which tells the
-build apart even when the monorepo has changes it hasn't committed; whether
-the packages shipped their skills, and a hash of the skills they ship, the same in both; the specs' commit, if they're
-in a repository, and a hash of each case's request, its prompt, `case.json`, reference solution and project, and of the
-rules; the template's commit, in full; the saved lockfile's hash; the local API server's port; and each agent's pinned
-model and version. Once the runs have all been tried, or the evaluation stopped or failed, it saves each condition's
-`summary.json` and `summary.md`, the statistics of the runs it scored, agent by agent: among them, how many sent their
-tests to another host than the local API server, and how many of a case that needs no skill file read one, neither of
-which counts against a run. With both conditions, it saves their comparison too, in `comparison.json` and
-`comparison.md`: over the case, agent and repeat combinations that ran in both, each agent's correct runs and
+The results go in `--out`, by default in `integration/skill-evaluator/target/<date and time>/`, which git ignores, a
+[results directory](#the-results-format) for each condition, `with-skills/` and `without-skills/`, with the local API
+server's log of every run next to them, in `server.jsonl`. Each holds `plan.json`, its condition's runs, with their
+places in the schedule of both, the saved lockfile, and each run's `stream.jsonl`, `agent.log`, `diff.patch`,
+`shell.json`, `result.json`, `reply.md`, `tsc.log` and `test.log`. Before the first run starts, it saves each
+condition's `conditions.json`, what its runs evaluate: the commit the monorepo was at as the packages were packed, and
+not where it is, so the results name nobody; and each package's integrity hash, as the saved lockfile installed it,
+which tells the build apart even when the monorepo has changes it hasn't committed; whether the packages shipped their
+skills, and a hash of the skills they ship, the same in both; the specs' commit, if they're in a repository, and a hash
+of each case's request, its prompt, `case.json`, reference solution and project, and of the rules; the template's
+commit, in full; the saved lockfile's hash; the local API server's port; each agent's pinned model and version; and the
+thresholds of the comparison's verdict. Once the runs have all been tried, or the evaluation stopped or failed, it saves
+each condition's `summary.json` and `summary.md`, the statistics of the runs it scored, agent by agent: among them, how
+many sent their tests to another host than the local API server, and how many of a case that needs no skill file read
+one, neither of which counts against a run. With both conditions, it saves their comparison too, in `comparison.json`
+and `comparison.md`: over the case, agent and repeat combinations that ran in both, each agent's correct runs and
 conventions with skills and without, the difference in points, n/a where a condition has no run to count, and whether it
-loaded the right skills. The comparison flags an agent whose models or version differ between the conditions, in the
-runs compared, as their records have them, since the difference would then be the model's as much as the skills'. It
-lists the runs whose pair in the other condition didn't run, as when the evaluation stopped between the two, apart,
-uncounted.
+loaded the right skills. The comparison flags an agent whose version differs between the conditions, in the runs
+compared, as their records have them, and a pinned agent whose models do, since the difference would then be theirs as
+much as the skills'. For an agent on `auto`, it reports how many runs answered with each model, in each condition, as
+`autoModels`, and in `comparison.md`'s verdict: a run that used several is counted for each, and one that reported none,
+or whose stream couldn't be read, as `(not reported)`. It lists the runs whose pair in the other condition didn't run,
+as when the evaluation stopped between the two, apart, uncounted. So are the runs that couldn't run, those whose agent
+failed before doing any work, as when it couldn't authenticate: it made no tool call, or it left a stream that
+couldn't be read after exiting with an error that the timeout didn't cause. A pair of which either run couldn't run isn't a
+paired run, since the one that did run has nothing to be compared with, and the comparison lists both apart. An agent
+whose runs all failed that way has no pair, and is too small to decide.
+
+The comparison ends with a verdict on each agent, and one overall, over every agent's paired runs together, their counts
+added up: `pass`, `fail` or `too small to decide`. It's too small to decide with fewer than `minPairs` pairs of runs, of
+the same case, agent and repeat in both conditions, and, where it would pass, when fewer than `minPairs` runs with
+skills were scored on loading, or an agent's version differs between the conditions, in the runs compared, or a pinned
+agent's models do, since the difference may then be theirs, overall when any agent's do; `comparison.json` and
+`comparison.md` say why, as each verdict's `undecided`. A verdict that fails a criterion fails, whatever else is
+undecided. Otherwise it passes when, over the paired runs:
+
+- **Loading** passes in at least `minLoadingPercent`% of the runs with skills it was scored on: those whose case needs a
+  skill file the packages ship, but for agent failures and runs whose stream couldn't be read. With fewer than
+  `minPairs` such runs, as when the packages ship none of the files the cases need, there's too little to say whether
+  the skills load, and the verdict is too small to decide, not failed
+- **No fewer runs are correct** with skills than without, by count, so a network failure counts as a run that isn't
+- **The pattern rules pass**, as a share of the times they apply, no more than `conventionsAllowancePoints` points less
+  often with skills than without. Where none applied without skills, there's nothing to compare with, and this passes;
+  where none applied with skills, but some did without, it fails
+
+It fails otherwise, naming each criterion that failed, and by how much. `run` says the verdict once the runs are done,
+but it's a finding, not an error: `run`'s exit code doesn't depend on it.
 
 ## The local API server
 
@@ -368,8 +445,9 @@ didn't start.
 event loop, and it logs every request to the case's `server.jsonl`. Every server listens on the same port,
 `apiServer.port` in `config.json`, 4170 by default, so the URLs a reference names are the same for every case. When
 something else listens on that port, the check refuses to start, before it prepares anything, and says which port it
-is. A project points its test script at the server with a replacement in its `project.json`, of
-`BASE_API_URL=http://api.mathjs.org/v4/` by `BASE_API_URL={{mathjs}}`.
+is. A project points its test script, and the commands in its README, which an agent runs a single spec by, at the server
+with a replacement of each file in its `project.json`, of `BASE_API_URL=http://api.mathjs.org/v4/` by
+`BASE_API_URL={{mathjs}}`.
 
 To check the server's answers against the public APIs, run this from your own terminal, where they're reachable:
 
@@ -414,13 +492,14 @@ with each problem named by its path and the file. The summary reports each agent
 ## The event streams
 
 The parsers read each agent's stream of events, in `src/streams.ts`, for what the agent did: its tool calls, the skill
-files it read, the models it used and what it reports it used. `spec/fixtures/` holds recorded streams, trimmed:
-message chunks, the deltas of Copilot's tool calls, its encrypted reasoning and Kiro's session updates other than
-its usage dropped, and tool outputs and file contents replaced with `[trimmed]`. In `copilot-cli.auto-mode.jsonl`,
-Copilot's encrypted ID of each model call, which it writes as `apiCallId`, and
-again as the next call's `previousResponseId` and in a usage checkpoint's `model_call_id`, is redacted as
-`[redacted: generic-api-key]`: nothing reads them, and gitleaks takes them for keys. `copilot-cli.synthetic.jsonl` is
-written by hand, in the shapes of the recorded events.
+files it read, the models it used and what it reports it used. `spec/fixtures/` holds recorded streams, trimmed: message
+chunks, the deltas of Copilot's tool calls, its encrypted reasoning and Kiro's session updates other than its usage
+dropped, and tool outputs and file contents replaced with `[trimmed]`. In `copilot-cli.auto-mode.jsonl`, Copilot's
+encrypted ID of each model call, which it writes as `apiCallId`, and again as the next call's `previousResponseId` and
+in a usage checkpoint's `model_call_id`, is redacted as `[redacted: generic-api-key]`: nothing reads them, and gitleaks
+takes them for keys. `copilot-cli.tests-call-no-api.jsonl` keeps the output of its test calls, whose results its specs
+read, and has its IDs redacted the same way. `copilot-cli.synthetic.jsonl` is written by hand, in the shapes of the
+recorded events.
 
 A skill file counts as read whichever way the agent reads it: with a file-reading tool (Kiro's `read_file`, Copilot's
 `view`), with a shell command that prints its contents (`cat`, `head`, `tail`, `less`, `more`, `bat` or `sed -n`), or,

@@ -27,7 +27,7 @@ export const copilot: AgentAdapter<'copilot'> = {
     homeVariable: 'COPILOT_HOME',
     // keeps Copilot from updating itself, or running a newer cached version, in the middle of an evaluation
     environment: { COPILOT_AUTO_UPDATE: 'false' },
-    prepareHome: (home, tools, writable) => {
+    prepareHome: (home, readable, writable) => {
         mkdirSync(home, { recursive: true });
         writeFileSync(join(home, 'settings.json'), `${ JSON.stringify({
             sandbox: {
@@ -37,10 +37,11 @@ export const copilot: AgentAdapter<'copilot'> = {
                 userPolicy: {
                     // the local network for the local API server, which listens on 127.0.0.1
                     network: { allowOutbound: true, allowLocalNetwork: true, allowedHosts: COPILOT_ALLOWED_HOSTS },
-                    // the tools the shell commands run. Copilot's sandbox lets them read the directories on PATH, but
-                    // not where a link in one leads, such as npm's bin/npm to lib/node_modules/npm
+                    // the tools the shell commands run, and the run's own commands, such as its mktemp. Copilot's
+                    // sandbox lets them read the directories on PATH, but not where a link in one leads, such as npm's
+                    // bin/npm to lib/node_modules/npm
                     filesystem: {
-                        ...tools.directories.length === 0 ? {} : { readonlyPaths: tools.directories },
+                        ...readable.length === 0 ? {} : { readonlyPaths: readable },
                         // the run's own HOME, TMPDIR and npm's cache
                         readwritePaths: writable,
                     },

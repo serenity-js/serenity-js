@@ -14,7 +14,7 @@ const record: RunRecord = {
     id: planned.id, agent: planned.agent, case: planned.case, repeat: planned.repeat,
     outcome: 'correct', agentFailure: null, agentExitCode: 0, timedOut: false, durationMs: 1,
     tsc: { exitCode: 0 }, test: { exitCode: 0 }, testAttempts: 1, unreachable: [],
-    trace: { agentVersion: 'kiro-cli 3.5.0', models: [ 'claude-sonnet-5.5' ], modelAnswered: true, modelUnreported: false, autoMode: null, completedToolCalls: 1, shellCommands: [], skillReads: [ { file: 'serenity-js-screenplay/SKILL.md', via: 'skill-tool' } ], streamCutOff: false },
+    trace: { agentVersion: 'kiro-cli 3.5.0', models: [ 'claude-sonnet-5.5' ], modelAnswered: true, modelUnreported: false, autoMode: null, completedToolCalls: 1, attemptedToolCalls: 1, shellCommands: [], skillReads: [ { file: 'serenity-js-screenplay/SKILL.md', via: 'skill-tool' } ], streamCutOff: false },
     usage: { credits: 0.5, premiumRequests: null, nanoAiu: null, costUsd: null, tokens: null },
     loading: { verdict: 'pass', why: 'read every skill file the case needs', needed: [ 'serenity-js-screenplay/SKILL.md' ], read: [ 'serenity-js-screenplay/SKILL.md' ], missing: [], unshipped: [] },
     verdicts: [ { rule: 'actor-names', verdict: 'pass', evidence: [] } ],
@@ -31,22 +31,28 @@ describe('ResultsDirectory', () => {
         const files = filesystem();
         const results = new ResultsDirectory('/out/b', files);
         const denial = { command: 'cat > /tmp/mock.js', line: 'zsh:1: operation not permitted: /tmp/mock.js', keepsChecksFromRunning: false };
-        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [ 'npm test' ], testsSentTo: [ 'api.mathjs.org' ], sandboxDenials: [ denial ] }));
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [ 'npm test' ], testsRan: true, apiRequests: 0, testsSentTo: [ 'api.mathjs.org' ], overrides: [ { variable: 'JOBS_DIR', path: '/tmp/x-jobs' } ], sandboxDenials: [ denial ] }));
 
-        expect(results.shell('aaaa0001')).toEqual({ testCommands: [ 'npm test' ], testsSentTo: [ 'api.mathjs.org' ], sandboxDenials: [ denial ] });
+        expect(results.shell('aaaa0001')).toEqual({ testCommands: [ 'npm test' ], testsRan: true, apiRequests: 0, testsSentTo: [ 'api.mathjs.org' ], overrides: [ { variable: 'JOBS_DIR', path: '/tmp/x-jobs' } ], sandboxDenials: [ denial ] });
         expect(results.shell('aaaa0002')).toBeUndefined();
 
-        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsSentTo: [], sandboxDenials: [ { ...denial, keepsChecksFromRunning: 'no' } ] }));
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: false, apiRequests: 0, testsSentTo: [], overrides: [], sandboxDenials: [ { ...denial, keepsChecksFromRunning: 'no' } ] }));
         expect(() => results.shell('aaaa0001')).toThrow(/sandboxDenials\[0\]\.keepsChecksFromRunning/);
 
-        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsSentTo: [], sandboxDenials: [ 'zsh:1: operation not permitted: /tmp/mock.js' ] }));
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: false, apiRequests: 0, testsSentTo: [], overrides: [], sandboxDenials: [ 'zsh:1: operation not permitted: /tmp/mock.js' ] }));
         expect(() => results.shell('aaaa0001')).toThrow('sandboxDenials[0] is "zsh:1: operation not permitted: /tmp/mock.js", not an object');
 
         files.writeFile(results.run('aaaa0001').shell, json({ sandboxDenials: [] }));
         expect(() => results.shell('aaaa0001')).toThrow(/testCommands/);
 
-        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], sandboxDenials: [] }));
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: false, apiRequests: 0, overrides: [], sandboxDenials: [] }));
         expect(() => results.shell('aaaa0001')).toThrow(/testsSentTo/);
+
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: false, apiRequests: 0, testsSentTo: [], overrides: [ { variable: 'JOBS_DIR' } ], sandboxDenials: [] }));
+        expect(() => results.shell('aaaa0001')).toThrow(/overrides\[0\]\.path/);
+
+        files.writeFile(results.run('aaaa0001').shell, json({ testCommands: [], testsRan: 'yes', apiRequests: -1, testsSentTo: [], overrides: [], sandboxDenials: [] }));
+        expect(() => results.shell('aaaa0001')).toThrow(/testsRan[\s\S]*apiRequests/);
     });
 
     it('has no plan or conditions before they are saved', () => {

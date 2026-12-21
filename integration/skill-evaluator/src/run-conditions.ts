@@ -6,7 +6,7 @@ import { join, relative, sep } from 'node:path';
 
 import type { Agent } from './agents/index.ts';
 import type { Filesystem } from './filesystem.ts';
-import { Conditions } from './results/schemas.ts';
+import { Conditions, type VerdictThresholds } from './results/schemas.ts';
 import { validated } from './schemas/problems.ts';
 import type { Specs } from './specs.ts';
 
@@ -36,6 +36,8 @@ export interface Evaluated {
     skillsShipped: boolean;
     port: number;
     agents: Partial<Record<Agent, { model: string, version: string }>>;
+    /** The thresholds the comparison's verdict is decided by */
+    thresholds: VerdictThresholds;
 }
 
 export class RunConditions {
@@ -68,6 +70,7 @@ export class RunConditions {
             lockfiles: { [evaluated.lockfile.template]: hashOf(evaluated.lockfile.path) },
             apiServer: { port: evaluated.port },
             agents: evaluated.agents,
+            verdict: evaluated.thresholds,
         }, 'conditions.json');
     }
 
