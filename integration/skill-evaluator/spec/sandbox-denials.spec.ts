@@ -281,7 +281,6 @@ describe('the hosts a sandbox blocked a test call from reaching', () => {
     });
 
     it.each([
-        [ 'a URL another command of the call names', 'curl -s https://example.org/x; npx mocha', [ '1 failing', copilot ] ],
         [ 'a shell variable in a URL', 'BASE_API_URL=http://$HOST:3000/v4/ npx mocha', [ copilot ] ],
         [ "a shell variable's braces in a URL", 'BASE_API_URL=http://${API_HOST}:3000/v4/ npx mocha', [ copilot ] ],
         [ 'a test whose title says connect, and a URL its output names', 'npx mocha', [ '1) connects to the server', 'see http://docs.example.net/connect', copilot ] ],
@@ -302,6 +301,25 @@ describe('the hosts a sandbox blocked a test call from reaching', () => {
 
     it('are named by a URL the call exports before it runs the tests', () => {
         expect(hostsBlockedBy({ command: 'export BASE_API_URL=http://127.0.0.1:4170/v4/ && npx mocha', output: [ copilot ] }, fallbacks).map(({ host }) => host)).toEqual([ '127.0.0.1' ]);
+    });
+
+    it.each([
+        [ 'npm install left-pad && npm test' ],
+        [ 'curl -s https://example.org/x; npm test' ],
+        [ 'git pull && npm test' ],
+        [ 'npm install && npx mocha' ],
+        [ 'curl -s https://example.org/x; npx mocha' ],
+    ])("are an unnamed host, not the test script's or the project's fallback, when another command of the call could have been the one blocked: %s", command => {
+        expect(hostsBlockedBy({ command, output: [ copilot ] }, fallbacks).map(({ host }) => host)).toEqual([ 'an unnamed host' ]);
+    });
+
+    it.each([
+        [ 'cd app && npm test 2>&1 | tail -30', [ '127.0.0.1' ] ],
+        [ 'export CI=1 && npx tsc --noEmit && npm test', [ '127.0.0.1' ] ],
+        [ 'bash -c "npm test"', [ '127.0.0.1' ] ],
+        [ 'echo start; npx mocha', [ 'api.mathjs.org' ] ],
+    ])("are still the test script's or the project's fallback when the other commands of the call reach no network: %s", (command, hosts) => {
+        expect(hostsBlockedBy({ command, output: [ copilot ] }, fallbacks).map(({ host }) => host)).toEqual(hosts);
     });
 
     it("aren't named by a comment in the command", () => {

@@ -386,6 +386,19 @@ const runsTheTestScript = (command: Command) => {
         || ([ 'run', 'run-script' ].includes(first?.word ?? '') && second?.word === 'test');
 };
 
+/** The commands that reach no network, so that a block of the call can't be theirs: the shell's own, and ones that only read or print */
+const OFFLINE_COMMANDS = new Set([
+    'cd', 'export', 'unset', 'set', 'echo', 'printf', 'true', 'false', 'test', '[', 'pwd', 'sleep', 'ls', 'cat', 'head', 'tail', 'tee', 'grep', 'wc', 'sort',
+    'mktemp', 'mkdir', 'rm', 'cp', 'mv', 'touch', 'basename', 'dirname', 'date',
+]);
+
+/**
+ * Whether a command of a call that also runs the tests could have had its network access blocked instead: not the tests
+ * themselves, nor the type check, a shell that only runs a script, whose commands are the call's own, nor a command
+ * that reaches no network
+ */
+const couldHaveBeenBlocked = (command: Command) => ! runs(command, TESTS) && ! runsChecks(command) && scriptOf(command) === undefined && ! OFFLINE_COMMANDS.has(command.name);
+
 /** The hosts `texts` name, but the local API server's when they name another, which the sandbox lets the tests reach */
 const blockableHostsIn = (texts: readonly string[]) => {
     const hosts = hostsOfUrlsIn(texts);
@@ -396,7 +409,8 @@ const blockableHostsIn = (texts: readonly string[]) => {
  * The hosts the agent's sandbox blocked a shell call from reaching, each with the line of its output that says so: as
  * Kiro's network policy names them, and, for a call Copilot's sandbox blocked, whose note names none, the hosts of the
  * URLs the call's command names, or else its output, or else `fallbacks`, the texts of the project's replacements,
- * whose URLs the project's tests reach when the local API server's isn't given them, or else UNNAMED_HOST
+ * whose URLs the project's tests reach when the local API server's isn't given them, or else UNNAMED_HOST, which is
+ * also what a call is blocked from when a command other than its tests, such as npm install, could have been the one
  */
 export function hostsBlockedBy(call: { command: string, output: readonly string[] }, fallbacks: readonly string[]): Array<{ host: string, line: string }> {
     const named = call.output.flatMap(line => blockedHostsIn([ line ]).map(host => ({ host, line })));
@@ -416,7 +430,10 @@ export function hostsBlockedBy(call: { command: string, output: readonly string[
     const requested = blockableHostsIn([ ...[ ...exported, ...tests ].flatMap(command => command.words), ...call.output.filter(saysARequestFailed) ]);
     const script = tests.some(runsTheTestScript);
     const fallback = blockableHostsIn(fallbacks);
-    const hosts = requested.length > 0 ? requested : script ? [ ALLOWED_HOSTS[0] ] : fallback.length > 0 ? fallback : [ UNNAMED_HOST ];
+    // Copilot's note doesn't say which command of the call it blocked, so when a command other than the tests could have
+    // been the one, such as npm install before npm test, the host the tests would have reached is only a guess
+    const ambiguous = commands.some(couldHaveBeenBlocked);
+    const hosts = requested.length > 0 ? requested : ambiguous ? [ UNNAMED_HOST ] : script ? [ ALLOWED_HOSTS[0] ] : fallback.length > 0 ? fallback : [ UNNAMED_HOST ];
     return [ ...named, ...hosts.map(host => ({ host, line: note })) ];
 }
 
