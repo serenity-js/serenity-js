@@ -1,7 +1,7 @@
 import type { Actor, Stage } from '@serenity-js/core';
 import { LogicError } from '@serenity-js/core';
-import type { ActivityFinished, ActivityStarts, DomainEvent, StepFinished } from '@serenity-js/core/events';
-import { ActivityRelatedArtifactGenerated, AsyncOperationAborted, AsyncOperationAttempted, AsyncOperationCompleted, AsyncOperationFailed } from '@serenity-js/core/events';
+import type { ActivityFinished, ActivityStarts, DomainEvent } from '@serenity-js/core/events';
+import { ActivityRelatedArtifactGenerated, AsyncOperationAborted, AsyncOperationAttempted, AsyncOperationCompleted, AsyncOperationFailed, StepFinished } from '@serenity-js/core/events';
 import { CorrelationId, Description, Name, Photo } from '@serenity-js/core/model';
 
 import { BrowseTheWeb } from '../../../../screenplay/index.js';
@@ -106,14 +106,14 @@ export abstract class PhotoTakingStrategy {
     }
 
     private actorWhoPerformed(event: ActivityStarts | ActivityFinished | StepFinished, stage: Stage): Actor | undefined {
-        if ('actorName' in event) {
-            return stage.existingActorCalled(event.actorName.value);
+        // A step is not performed by a single actor, so photograph the actor in the spotlight, if any
+        if (event instanceof StepFinished) {
+            return stage.theShowHasStarted()
+                ? stage.theActorInTheSpotlight()
+                : undefined;
         }
 
-        // A step is not performed by a single actor, so photograph the actor in the spotlight, if any
-        return stage.theShowHasStarted()
-            ? stage.theActorInTheSpotlight()
-            : undefined;
+        return stage.existingActorCalled(event.actorName.value);
     }
 
     protected abstract shouldTakeAPhotoOf(event: DomainEvent): boolean;
