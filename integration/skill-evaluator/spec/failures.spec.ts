@@ -66,7 +66,7 @@ describe('findingsOf', () => {
         expect(findingsOf(left({ test: { exitCode: 1, log: 'Error: connect ECONNREFUSED 127.0.0.1:9999\n', requests: 0 } }))).toEqual([]);
     });
 
-    it("doesn't take a line the harness's npm test printed for a failed connection when the local API server answered it, since only the code the agent wrote could have printed it", () => {
+    it("doesn't take a line the harness's npm test printed for a failed connection when the local API server answered it, since the agent's code could have printed it", () => {
         const log = 'Error: connect EPERM 127.0.0.1:4170\n';
 
         expect(findingsOf(left({ test: { exitCode: 1, log, requests: 2 } }))).toEqual([]);
@@ -114,6 +114,12 @@ describe('findingsOf', () => {
         const [ finding ] = findingsOf(left({ exitCode: 1, agentLog: 'Request failed (401): Bad credentials, Authorization: Bearer abc.def-123 for github_pat_11AAAA22bbbb and ghp_abcdef0123456789\n' }));
 
         expect(finding.evidence).toBe('Request failed (401): Bad credentials, Authorization: Bearer [redacted] for [redacted] and [redacted]');
+    });
+
+    it('redacts the tokens that follow a word character, basic credentials and those in a URL, and keeps the evidence to one line', () => {
+        const [ finding ] = findingsOf(left({ exitCode: 1, agentLog: 'Bad credentials: MY_TOKEN_ghp_abc123 Authorization: Basic dXNlcjpwYXNz https://user:s3cret@github.com/x\tafter  tab\n' }));
+
+        expect(finding.evidence).toBe('Bad credentials: MY_TOKEN_[redacted] Authorization: Basic [redacted] https://[redacted]@github.com/x after tab');
     });
 
     it('names only the first line of a command, and keeps what it names to a line of a log', () => {

@@ -36,12 +36,18 @@ const MAX_COMMAND = 120;
 /** How long the evidence a finding keeps can be, whichever file it's from, which the agent's code may have written to */
 const MAX_EVIDENCE = 300;
 
-/** What looks like a token, which a line that quotes a rejected credential may carry along: a bearer token, or one of GitHub's */
-const TOKENS = /\bBearer\s+[\w.~+/=-]+|\b(?:gh[pousr]_|github_pat_)\w+/gi;
+/**
+ * What looks like a token, which a line that quotes a rejected credential may carry along: a bearer or basic one, one of
+ * GitHub's, however it's named in the line, or the user and password of a URL
+ */
+const TOKENS = /\b(?:Bearer|Basic)\s+[\w.~+/=-]+|(?:gh[pousr]_|github_pat_)\w+|(?<=:\/\/)[^/\s:@]+:[^/\s@]+(?=@)/gi;
 
-/** A line as a finding keeps it: without what looks like a token, and cut short */
-function said(line: string): string {
-    const redacted = line.replaceAll(TOKENS, match => (/^bearer/i.test(match) ? 'Bearer [redacted]' : '[redacted]'));
+/**
+ * A line as a finding keeps it, whichever file it's from: on one line, without what looks like a token, and cut short.
+ * Redacting comes first, so that a token can't survive by straddling the cut
+ */
+export function said(line: string): string {
+    const redacted = line.replaceAll(TOKENS, match => (/^(?:bearer|basic)\s/i.test(match) ? `${ match.split(/\s/)[0] } [redacted]` : '[redacted]')).replaceAll(/\s+/g, ' ').trim();
     return [ ...redacted ].length > MAX_EVIDENCE ? `${ [ ...redacted ].slice(0, MAX_EVIDENCE).join('') }…` : redacted;
 }
 
@@ -89,7 +95,8 @@ export interface FailureEvidence {
 export function findingsOf(run: FailureEvidence): Finding[] {
     const rejected = exitedWithError(run) === undefined ? undefined : credentialRejectedIn(run.agentLog);
     // the tests are the agent's code, which could print any line: one that says the server couldn't be reached is
-    // believed only when the server got no request from them
+    // believed only when the server got no request from them, which cuts the cheapest forgery, but doesn't prove the
+    // line is the tests' honest report
     const harnessLine = run.test.exitCode === 0 || run.test.requests > 0 ? undefined : localServerUnreachableIn(run.test.log.split('\n').map(line => line.trim()).filter(line => line !== ''), run.port);
     const stopsTests = (denial: SandboxDenial) => denial.keepsChecksFromRunning() && ! run.pointedElsewhere.includes(denial);
     const denied = (cause: Cause, denials: readonly SandboxDenial[]): Finding[] =>

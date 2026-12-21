@@ -7,7 +7,7 @@ import type { PerformedRun } from './agent-runs.ts';
 import { adapterOf, type Agent } from './agents/index.ts';
 import type { ApiServerUrls, ServerRequest } from './api-server.ts';
 import type { CaseProjects, CheckCommand, CheckResult } from './case-references.ts';
-import { type FailureEvidence, failureOf, findingsOf } from './failures.ts';
+import { type FailureEvidence, failureOf, findingsOf, said } from './failures.ts';
 import type { Filesystem } from './filesystem.ts';
 import { scoreReads } from './loading.ts';
 import { exitedWithError, outcomeOf, probesFor } from './outcome.ts';
@@ -27,9 +27,6 @@ import type { WorkingCopy } from './working-copy-paths.ts';
 export class StopsTheEvaluation extends Error {
     override readonly name = 'StopsTheEvaluation';
 }
-
-/** How much of why a stream couldn't be read a run's agent failure keeps: about a line of a log */
-const MAX_REASON = 300;
 
 export interface RunScoringDependencies {
     /** Finds the project's directories in a working copy, to empty before the checks */
@@ -167,7 +164,7 @@ export class RunScoring {
             const stopped = performed.timedOut ? 'the timeout stopped the agent, and it' : `${ exited }, and`;
             // the adapters' errors may quote the stream, as Copilot's session errors do, which the agent wrote
             const line = (error instanceof Error ? error.message : String(error)).split('\n')[0];
-            const why = stream === undefined ? 'the agent left no stream' : line.length > MAX_REASON ? `${ [ ...line ].slice(0, MAX_REASON).join('') }…` : line;
+            const why = stream === undefined ? 'the agent left no stream' : said(line);
             return { trace: null, unreadable: `${ stopped } left a stream that couldn't be read: ${ why }` };
         }
     }
