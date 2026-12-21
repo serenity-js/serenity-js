@@ -1,12 +1,13 @@
 import { EventRecorder, expect } from '@integration/testing-tools';
 import { Actor, Cast, Clock, Duration, ErrorFactory } from '@serenity-js/core';
+import type { DomainEvent } from '@serenity-js/core/events';
 import { ActivityRelatedArtifactGenerated, InteractionFinished, StepFinished } from '@serenity-js/core/events';
 import type { Photo } from '@serenity-js/core/model';
 import { ActivityDetails, CorrelationId, ExecutionSuccessful, Name } from '@serenity-js/core/model';
 import { Stage, StageManager } from '@serenity-js/core/stage';
 import { describe, it } from 'mocha';
 
-import { BrowseTheWeb, Photographer, TakePhotosOfInteractions } from '../../../../src';
+import { BrowseTheWeb, Photographer, PhotoTakingStrategy, TakePhotosOfInteractions } from '../../../../src';
 
 class StubbedBrowseTheWeb extends BrowseTheWeb {
     constructor(screenshot: string) {
@@ -14,6 +15,16 @@ class StubbedBrowseTheWeb extends BrowseTheWeb {
             currentPage: async () => ({ takeScreenshot: async () => screenshot }),
             browserCapabilities: async () => ({ platformName: 'stub', browserName: 'browser', browserVersion: '1' }),
         } as any);
+    }
+}
+
+class PhotographsEveryStepFinished extends PhotoTakingStrategy {
+    protected shouldTakeAPhotoOf(event: DomainEvent): boolean {
+        return event instanceof StepFinished;
+    }
+
+    protected photoNameFor(event: DomainEvent): string {
+        return 'step';
     }
 }
 
@@ -96,7 +107,7 @@ describe('PhotoTakingStrategy', () => {
         expect(decoded(photos()[0])).to.equal('alice-screenshot');
     });
 
-    it('takes no photo and does not throw when a StepFinished arrives before any actor was spotlighted', async () => {
+    it('characterisation: TakePhotosOfInteractions ignores a StepFinished, so no photo is taken before any actor was spotlighted', async () => {
         await strategy().considerTakingPhoto(stepFinished(), stage);
 
         expect(photos()).to.have.lengthOf(0);
@@ -113,6 +124,49 @@ describe('PhotoTakingStrategy', () => {
         photographer.notifyOf(event);
 
         expect(received).to.deep.equal([ event ]);
+    });
+
+    describe('when the strategy takes photos of a StepFinished', () => {
+
+        let stepStrategy: PhotographsEveryStepFinished;
+
+        beforeEach(() => {
+            stepStrategy = new PhotographsEveryStepFinished();
+        });
+
+        it('photographs the actor in the spotlight once the show has started', async () => {
+            stage.actor('Alice');
+            stage.actor('Bob');   // Bob is now in the spotlight
+
+            expect(stage.theShowHasStarted()).to.equal(true);
+
+            await stepStrategy.considerTakingPhoto(stepFinished(), stage);
+
+            expect(photos()).to.have.lengthOf(1);
+            expect(decoded(photos()[0])).to.equal('bob-screenshot');
+        });
+
+        it('takes no photo and does not throw when the show has not started', async () => {
+            expect(stage.theShowHasStarted()).to.equal(false);
+
+            await stepStrategy.considerTakingPhoto(stepFinished(), stage);
+
+            expect(photos()).to.have.lengthOf(0);
+        });
+
+        it('is not consulted by the Photographer before the show has started', () => {
+            const received: unknown[] = [];
+            (photographer as any).photoTakingStrategy = {
+                considerTakingPhoto: (event: unknown) => { received.push(event); return Promise.resolve(); },
+            };
+
+            expect(stage.theShowHasStarted()).to.equal(false);
+
+            photographer.notifyOf(stepFinished());
+
+            expect(received).to.deep.equal([]);
+            expect(photos()).to.have.lengthOf(0);
+        });
     });
 
     function stepFinished(): StepFinished {
