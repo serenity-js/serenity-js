@@ -12,6 +12,10 @@ import {
     SceneStarts,
     SceneTagged,
     SceneTemplateDetected,
+    StepFinished,
+    StepStarts,
+    TaskFinished,
+    TaskStarts,
 } from '@serenity-js/core/events';
 import { FileSystemLocation, Path, Version } from '@serenity-js/core/io';
 import {
@@ -637,6 +641,55 @@ test.describe('SceneDataCollector', () => {
             expect(runData.scenes[0].cast[1].name).toBe('Bob');
             expect(runData.scenes[0].cast[1].abilities[0].name).toBe('CallAnApi');
             expect(runData.scenes[0].cast[1].abilities[0].details).toContain('https://api.example.com');
+        });
+    });
+
+    test.describe('steps and tasks', () => {
+
+        const details = new ScenarioDetails(
+            new Name('should record steps'),
+            new Category('Steps'),
+            new FileSystemLocation(Path.from('spec/steps.spec.ts'), 5, 1),
+        );
+        const activityDetails = new ActivityDetails(new Name('Given Alice logs in'), new FileSystemLocation(Path.from('spec/steps.spec.ts'), 6, 1));
+        const t0 = new Timestamp(new Date('2024-01-01T00:00:00.000Z'));
+        const t1 = new Timestamp(new Date('2024-01-01T00:00:00.050Z'));
+        const t2 = new Timestamp(new Date('2024-01-01T00:00:00.100Z'));
+
+        test('records a StepStarts/StepFinished pair as an activity of type Task', () => {
+            const collector = new SceneDataCollector();
+            const queues = new DomainEventQueues();
+            const sceneId = CorrelationId.create();
+            const activityId = CorrelationId.create();
+
+            queues.enqueue(new SceneStarts(sceneId, details, t0));
+            queues.enqueue(new StepStarts(sceneId, activityId, activityDetails, t1));
+            queues.enqueue(new StepFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), t2));
+            queues.enqueue(new SceneFinished(sceneId, details, new ExecutionSuccessful(), t2));
+
+            const runData = collector.collect({ queues, testRunStartedAt: '2024-01-01T00:00:00.000Z', testRunnerName: 'Cucumber', testRunnerVersion: '10.0.0', artifactPaths: new Map(), systemContext });
+
+            expect(runData.scenes[0].activities).toHaveLength(1);
+            expect(runData.scenes[0].activities[0].type).toBe('Task');
+            expect(runData.scenes[0].activities[0].name).toBe('Given Alice logs in');
+            expect(runData.scenes[0].activities[0].duration).toBe(50);
+        });
+
+        test('characterisation: records a TaskStarts/TaskFinished pair as an activity of type Task', () => {
+            const collector = new SceneDataCollector();
+            const queues = new DomainEventQueues();
+            const sceneId = CorrelationId.create();
+            const activityId = CorrelationId.create();
+
+            queues.enqueue(new SceneStarts(sceneId, details, t0));
+            queues.enqueue(new TaskStarts(sceneId, activityId, activityDetails, t1));
+            queues.enqueue(new TaskFinished(sceneId, activityId, activityDetails, new ExecutionSuccessful(), t2));
+            queues.enqueue(new SceneFinished(sceneId, details, new ExecutionSuccessful(), t2));
+
+            const runData = collector.collect({ queues, testRunStartedAt: '2024-01-01T00:00:00.000Z', testRunnerName: 'Cucumber', testRunnerVersion: '10.0.0', artifactPaths: new Map(), systemContext });
+
+            expect(runData.scenes[0].activities).toHaveLength(1);
+            expect(runData.scenes[0].activities[0].type).toBe('Task');
         });
     });
 
