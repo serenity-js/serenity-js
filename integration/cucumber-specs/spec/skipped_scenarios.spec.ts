@@ -2,7 +2,7 @@
 import 'mocha';
 
 import { expect, ifExitCodeIsOtherThan, logOutput, PickEvent, when } from '@integration/testing-tools';
-import { ActivityFinished, ActivityStarts, SceneFinished, SceneFinishes, SceneStarts, SceneTagged, TestRunnerDetected } from '@serenity-js/core/events';
+import { SceneFinished, SceneFinishes, SceneStarts, SceneTagged, StepFinished, StepStarts, TestRunnerDetected } from '@serenity-js/core/events';
 import { CorrelationId, ExecutionSkipped, FeatureTag, Name } from '@serenity-js/core/model';
 
 import { cucumber, cucumberVersion } from '../src';
@@ -25,10 +25,10 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, () => {
                         })
                         .next(TestRunnerDetected, event => expect(event.name).to.equal(new Name('Cucumber')))
                         .next(SceneTagged, event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises skipped scenarios')))
-                        .next(ActivityStarts, event => expect(event.details.name).to.equal(new Name(`Before`)))
-                        .next(ActivityFinished, event => expect(event.outcome).to.equal(new ExecutionSkipped()))
-                        .next(ActivityStarts, event => expect(event.details.name).to.equal(new Name(`Given step number one that passes`)))
-                        .next(ActivityFinished, event => expect(event.outcome).to.equal(new ExecutionSkipped()))
+                        .next(StepStarts, event => expect(event.details.name).to.equal(new Name(`Before`)))
+                        .next(StepFinished, event => expect(event.outcome).to.equal(new ExecutionSkipped()))
+                        .next(StepStarts, event => expect(event.details.name).to.equal(new Name(`Given step number one that passes`)))
+                        .next(StepFinished, event => expect(event.outcome).to.equal(new ExecutionSkipped()))
                         .next(SceneFinishes, event => {
                             expect(event.sceneId).to.equal(currentSceneId);
                         })

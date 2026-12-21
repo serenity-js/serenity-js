@@ -1,7 +1,7 @@
 
 import { EventRecorder, expect, PickEvent } from '@integration/testing-tools';
 import { ImplementationPendingError, Serenity } from '@serenity-js/core';
-import { SceneFinished, SceneStarts, SceneTagged, TaskFinished, TaskStarts, TestRunnerDetected } from '@serenity-js/core/events';
+import { SceneFinished, SceneStarts, SceneTagged, StepFinished, StepStarts, TestRunnerDetected } from '@serenity-js/core/events';
 import { FileSystemLocation, ModuleLoader, Path, Version } from '@serenity-js/core/io';
 import { Category, ExecutionFailedWithError, ExecutionSkipped, ExecutionSuccessful, FeatureTag, ImplementationPending, Name, ScenarioDetails } from '@serenity-js/core/model';
 import { EventEmitter } from 'events';
@@ -84,13 +84,13 @@ describe('CucumberEventProtocolAdapter', () => {
                 .next(SceneStarts,          e => expect(e.details).to.equal(expectedScenarioDetails))
                 .next(TestRunnerDetected,   e => expect(e.name).to.equal(new Name('Cucumber')))
                 .next(SceneTagged,          e => expect(e.tag).to.equal(new FeatureTag('Event Protocol')))
-                .next(TaskStarts,           e => expect(e.details.name).to.equal(new Name('Given I have a tasty cucumber in my belly')))
-                .next(TaskFinished,         e => {
+                .next(StepStarts,           e => expect(e.details.name).to.equal(new Name('Given I have a tasty cucumber in my belly')))
+                .next(StepFinished,         e => {
                     expect(e.details.name).to.equal(new Name('Given I have a tasty cucumber in my belly'));
                     expect(e.outcome).to.equal(new ExecutionSuccessful());
                 })
-                .next(TaskStarts,           e => expect(e.details.name).to.equal(new Name(`Then I'm very happy`)))
-                .next(TaskFinished,         e => {
+                .next(StepStarts,           e => expect(e.details.name).to.equal(new Name(`Then I'm very happy`)))
+                .next(StepFinished,         e => {
                     expect(e.details.name).to.equal(new Name(`Then I'm very happy`));
                     expect(e.outcome).to.equal(new ExecutionSuccessful());
                 })
@@ -124,13 +124,13 @@ describe('CucumberEventProtocolAdapter', () => {
                 .next(SceneStarts, e => expect(e.details).to.equal(expectedScenarioDetails))
                 .next(TestRunnerDetected, e => expect(e.name).to.equal(new Name('Cucumber')))
                 .next(SceneTagged, e => expect(e.tag).to.equal(new FeatureTag('Event Protocol')))
-                .next(TaskStarts, e => expect(e.details.name).to.equal(new Name('Given I have an undefined step')))
-                .next(TaskFinished, e => {
+                .next(StepStarts, e => expect(e.details.name).to.equal(new Name('Given I have an undefined step')))
+                .next(StepFinished, e => {
                     expect(e.details.name).to.equal(new Name('Given I have an undefined step'));
                     expect(e.outcome).to.be.instanceOf(ImplementationPending);
                 })
-                .next(TaskStarts, e => expect(e.details.name).to.equal(new Name(`Then I should implement it`)))
-                .next(TaskFinished, e => {
+                .next(StepStarts, e => expect(e.details.name).to.equal(new Name(`Then I should implement it`)))
+                .next(StepFinished, e => {
                     expect(e.details.name).to.equal(new Name('Then I should implement it'));
                     expect(e.outcome).to.be.instanceOf(ImplementationPending);
                 })
@@ -164,13 +164,13 @@ describe('CucumberEventProtocolAdapter', () => {
                 .next(SceneStarts, e => expect(e.details).to.equal(expectedScenarioDetails))
                 .next(TestRunnerDetected, e => expect(e.name).to.equal(new Name('Cucumber')))
                 .next(SceneTagged, e => expect(e.tag).to.equal(new FeatureTag('Event Protocol')))
-                .next(TaskStarts, e => expect(e.details.name).to.equal(new Name('Given I have a pending step')))
-                .next(TaskFinished, e => {
+                .next(StepStarts, e => expect(e.details.name).to.equal(new Name('Given I have a pending step')))
+                .next(StepFinished, e => {
                     expect(e.details.name).to.equal(new Name('Given I have a pending step'));
                     expect(e.outcome).to.be.instanceOf(ImplementationPending);
                 })
-                .next(TaskStarts, e => expect(e.details.name).to.equal(new Name(`Then I should implement it`)))
-                .next(TaskFinished, e => {
+                .next(StepStarts, e => expect(e.details.name).to.equal(new Name(`Then I should implement it`)))
+                .next(StepFinished, e => {
                     expect(e.details.name).to.equal(new Name('Then I should implement it'));
                     expect(e.outcome).to.be.instanceOf(ExecutionSkipped);
                 })
@@ -209,14 +209,14 @@ describe('CucumberEventProtocolAdapter', () => {
                 .next(SceneStarts, e => expect(e.details).to.equal(expectedScenarioDetails))
                 .next(TestRunnerDetected, e => expect(e.name).to.equal(new Name('Cucumber')))
                 .next(SceneTagged, e => expect(e.tag).to.equal(new FeatureTag('Event Protocol')))
-                .next(TaskStarts, e => expect(e.details.name).to.equal(new Name('Given I have an ambiguous step definition')))
-                .next(TaskFinished, e => {
+                .next(StepStarts, e => expect(e.details.name).to.equal(new Name('Given I have an ambiguous step definition')))
+                .next(StepFinished, e => {
                     expect(e.details.name).to.equal(new Name('Given I have an ambiguous step definition'));
                     expect(e.outcome).to.be.instanceOf(ExecutionFailedWithError);
                     expect((e.outcome as ExecutionFailedWithError).error).to.be.instanceOf(AmbiguousStepDefinitionError);
                 })
-                .next(TaskStarts, e => expect(e.details.name).to.equal(new Name(`Then I should correct it`)))
-                .next(TaskFinished, e => {
+                .next(StepStarts, e => expect(e.details.name).to.equal(new Name(`Then I should correct it`)))
+                .next(StepFinished, e => {
                     expect(e.details.name).to.equal(new Name('Then I should correct it'));
                     expect(e.outcome).to.be.instanceOf(ExecutionSkipped);
                 })
@@ -257,8 +257,8 @@ describe('CucumberEventProtocolAdapter', () => {
                 .next(SceneStarts, e => expect(e.details).to.equal(expectedScenarioDetails))
                 .next(TestRunnerDetected, e => expect(e.name).to.equal(new Name('Cucumber')))
                 .next(SceneTagged, e => expect(e.tag).to.equal(new FeatureTag('Event Protocol')))
-                .next(TaskStarts, e => expect(e.details.name).to.equal(new Name('Given I have a step that throws an error')))
-                .next(TaskFinished, e => {
+                .next(StepStarts, e => expect(e.details.name).to.equal(new Name('Given I have a step that throws an error')))
+                .next(StepFinished, e => {
                     expect(e.details.name).to.equal(new Name('Given I have a step that throws an error'));
                     expect(e.outcome).to.be.instanceOf(ExecutionFailedWithError);
                     expect((e.outcome as ExecutionFailedWithError).error).to.be.instanceOf(Error);
@@ -301,22 +301,22 @@ describe('CucumberEventProtocolAdapter', () => {
                 .next(SceneStarts, e => expect(e.details).to.equal(expectedScenarioDetails(10)))
                 .next(TestRunnerDetected, e => expect(e.name).to.equal(new Name('Cucumber')))
                 .next(SceneTagged, e => expect(e.tag).to.equal(new FeatureTag('Event Protocol')))
-                .next(TaskStarts, e => expect(e.details.name).to.equal(new Name('Given I like programming')))
-                .next(TaskFinished, e => expect(e.details.name).to.equal(new Name('Given I like programming')))
+                .next(StepStarts, e => expect(e.details.name).to.equal(new Name('Given I like programming')))
+                .next(StepFinished, e => expect(e.details.name).to.equal(new Name('Given I like programming')))
                 .next(SceneFinished, e => expect(e.details).to.equal(expectedScenarioDetails(10)))
 
                 .next(SceneStarts, e => expect(e.details).to.equal(expectedScenarioDetails(11)))
                 .next(TestRunnerDetected, e => expect(e.name).to.equal(new Name('Cucumber')))
                 .next(SceneTagged, e => expect(e.tag).to.equal(new FeatureTag('Event Protocol')))
-                .next(TaskStarts, e => expect(e.details.name).to.equal(new Name('Given I like to play guitar')))
-                .next(TaskFinished, e => expect(e.details.name).to.equal(new Name('Given I like to play guitar')))
+                .next(StepStarts, e => expect(e.details.name).to.equal(new Name('Given I like to play guitar')))
+                .next(StepFinished, e => expect(e.details.name).to.equal(new Name('Given I like to play guitar')))
                 .next(SceneFinished, e => expect(e.details).to.equal(expectedScenarioDetails(11)))
 
                 .next(SceneStarts, e => expect(e.details).to.equal(expectedScenarioDetails(12)))
                 .next(TestRunnerDetected, e => expect(e.name).to.equal(new Name('Cucumber')))
                 .next(SceneTagged, e => expect(e.tag).to.equal(new FeatureTag('Event Protocol')))
-                .next(TaskStarts, e => expect(e.details.name).to.equal(new Name('Given I like martial arts')))
-                .next(TaskFinished, e => expect(e.details.name).to.equal(new Name('Given I like martial arts')))
+                .next(StepStarts, e => expect(e.details.name).to.equal(new Name('Given I like martial arts')))
+                .next(StepFinished, e => expect(e.details.name).to.equal(new Name('Given I like martial arts')))
                 .next(SceneFinished, e => expect(e.details).to.equal(expectedScenarioDetails(12)))
             ;
         });
