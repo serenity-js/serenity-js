@@ -32,6 +32,25 @@ npm install --save-dev @serenity-js/core
 
 See the [Serenity/JS Installation Guide](https://serenity-js.org/handbook/installation/).
 
+## AI coding agents
+
+`@serenity-js/core` ships with agent skills that teach AI coding agents Serenity/JS best practices.
+
+To link them with pnpm 12.11 or later, create your agent's skills directory, for example `.claude/skills`, and approve the module:
+
+```bash
+mkdir -p .claude/skills
+pnpm approve @serenity-js/core
+```
+
+With any other package manager, use the skills CLI:
+
+```bash
+npx skills sync -y
+```
+
+See [AI coding agents](https://serenity-js.org/handbook/integration/ai-agents/) for the available skills, the skills directory each agent reads, troubleshooting, and how to report a problem with a skill.
+
 ## Quick Start
 
 ```ts
