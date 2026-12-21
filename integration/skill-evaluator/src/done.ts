@@ -60,7 +60,7 @@ export const DONE_PATTERN = z.strictObject({
 export type DonePatternDefinition = z.infer<typeof DONE_PATTERN>;
 
 /**
- * How long a text pattern may take on one file. The files are an agent's, and a pattern that backtracks heavily could take
+ * How long a text pattern may take on one file, all its lines. The files are an agent's, and a pattern that backtracks heavily could take
  * minutes on a line of one, which would stop the evaluation, so a pattern that takes longer fails
  */
 const TEXT_TIMEOUT_MS = 1000;
@@ -156,11 +156,19 @@ export class DonePattern {
             const results = files.map(file => {
                 const lines = file.content.split(/\r?\n/);
                 try {
-                    // in a context of its own, which stops it after the timeout, as a regular expression that backtracks would never end
-                    const matching = runInContext('const re = new RegExp(source, flags); lines.flatMap((line, index) => re.test(line) ? [ index ] : [])', createContext({ lines, source, flags }), { timeout: TEXT_TIMEOUT_MS }) as number[];
-                    return { found: [ ...matching ].filter(index => counts(file, [ index + 1 ])).map(index => `${ file.path }:${ index + 1 }: ${ lines[index].trim() }`), tookTooLong: [] };
+                    // the content goes in as a string, which holds no host object, and the lines are made inside; a context
+                    // stops a pattern that backtracks after the timeout, which it isn't a boundary against code: the script is fixed
+                    const matching = runInContext(
+                        'const re = new RegExp(source, flags); content.split(/\\r?\\n/).flatMap((line, index) => re.test(line) ? [ index ] : [])',
+                        createContext({ content: file.content, source, flags }),
+                        { timeout: TEXT_TIMEOUT_MS },
+                    ) as number[];
+                    return { found: matching.filter(index => counts(file, [ index + 1 ])).map(index => `${ file.path }:${ index + 1 }: ${ lines[index].trim() }`), tookTooLong: [] };
                 }
-                catch {
+                catch (error) {
+                    if ((error as NodeJS.ErrnoException).code !== 'ERR_SCRIPT_EXECUTION_TIMEOUT') {
+                        throw error;
+                    }
                     return { found: [], tookTooLong: [ `${ file.path }: the pattern took more than ${ TEXT_TIMEOUT_MS } ms on it` ] };
                 }
             });
