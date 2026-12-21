@@ -60,10 +60,10 @@ describe('the comparison of the conditions, with skills and without', () => {
     });
 
     it('gives no difference where a condition has no run to count, rather than take its 0/0 for 0%', () => {
-        const comparison = compare(runs('kiro', { correct: 0, networkFailures: 4, of: 4 }), runs('kiro', { correct: 3, of: 4, skills: false }));
+        const comparison = compare(runs('kiro', { correct: 0, setupFailures: 4, of: 4 }), runs('kiro', { correct: 3, of: 4, skills: false }));
 
-        expect(comparison.byAgent.get('kiro')!.correct).toEqual({ withSkills: { count: 0, of: 0 }, withoutSkills: { count: 3, of: 4 }, points: null });
-        expect(comparison.toMarkdown()).toContain('| kiro | 0/0 (0%) | 3/4 (75%) | n/a |');
+        expect(comparison.byAgent.get('kiro')!.correct).toEqual({ withSkills: { count: 0, of: 0 }, withoutSkills: { count: 0, of: 0 }, points: null });
+        expect(comparison.toMarkdown()).toContain('| kiro | 0/0 (0%) | 0/0 (0%) | n/a |');
     });
 
     it('compares only the agents that ran in both conditions, and names those that ran in one', () => {
@@ -171,7 +171,7 @@ describe("the comparison's verdict", () => {
 
         /** `records` whose agent failed before doing any work, as when it can't authenticate: it exited with an error, and made no tool call */
         const unauthenticated = (records: RunRecord[]) => records.map(record => ({
-            ...record, outcome: 'agent-failure' as const, agentFailure: 'the agent made no tool calls', agentExitCode: 1,
+            ...record, outcome: 'agent-failure' as const, failure: 'the agent exited without attempting a tool call', agentExitCode: 1,
             trace: record.trace && { ...record.trace, models: [], modelUnreported: true, completedToolCalls: 0, attemptedToolCalls: 0 },
         }));
 
@@ -206,8 +206,26 @@ describe("the comparison's verdict", () => {
             expect(comparison.toMarkdown()).toContain('- kiro-0: kiro on case-0, repeat 1, without skills');
         });
 
+        it.each([ 'setup-failure', 'sandbox-failure' ] as const)("doesn't count a %s, or its pair in the other condition, as a paired run, and lists both, so the verdict counts them out", outcome => {
+            const [ first, ...others ] = runs('kiro', { correct: 12, of: 12 });
+            const stopped = { ...first, outcome, failure: `a ${ outcome }` };
+            const comparison = verdictOf([ stopped, ...others ], runs('kiro', { correct: 12, of: 12, skills: false }));
+
+            expect(comparison.byAgent.get('kiro')!.pairs).toBe(11);
+            expect(comparison.byAgent.get('kiro')!.correct).toEqual({ withSkills: { count: 11, of: 11 }, withoutSkills: { count: 11, of: 11 }, points: 0 });
+            expect(comparison.couldntRun.map(({ id, condition }) => `${ id } ${ condition }`)).toEqual([ 'kiro-0 with-skills', 'kiro-0 without-skills' ]);
+        });
+
+        it('says a verdict is too small to decide when the set-up or the sandbox stopped so many runs that fewer pairs than it needs are left', () => {
+            const stopped = (records: RunRecord[]) => records.map((record, index) => (index < 3 ? { ...record, outcome: 'setup-failure' as const, failure: 'a setup-failure' } : record));
+            const comparison = verdictOf(stopped(runs('kiro', { correct: 12, of: 12 })), runs('kiro', { correct: 12, of: 12, skills: false }));
+
+            expect(comparison.byAgent.get('kiro')!.verdict).toMatchObject({ verdict: 'too small to decide', pairs: 9, undecided: [ '9 pairs of runs, fewer than the 10 it needs' ] });
+            expect(comparison.overall).toMatchObject({ verdict: 'too small to decide', pairs: 9 });
+        });
+
         it('still counts a run whose agent failed after doing some work, which its tests and its checks say something of', () => {
-            const failedLater = runs('kiro', { correct: 12, of: 12 }).map(record => ({ ...record, outcome: 'agent-failure' as const, agentFailure: 'the agent exited with 1', agentExitCode: 1 }));
+            const failedLater = runs('kiro', { correct: 12, of: 12 }).map(record => ({ ...record, outcome: 'agent-failure' as const, failure: 'the agent crashed: it exited with 1', agentExitCode: 1 }));
             const comparison = verdictOf(failedLater, runs('kiro', { correct: 12, of: 12, skills: false }));
 
             expect(comparison.byAgent.get('kiro')!.pairs).toBe(12);
@@ -216,7 +234,7 @@ describe("the comparison's verdict", () => {
 
         it('still counts a run whose every tool call failed, since the agent tried to work, as one that edited files and ran failing tests in its first shell call did', () => {
             const failedCalls = runs('kiro', { correct: 12, of: 12 }).map(record => ({
-                ...record, outcome: 'agent-failure' as const, agentFailure: 'the agent made no tool calls', agentExitCode: 1,
+                ...record, outcome: 'agent-failure' as const, failure: 'the agent exited without attempting a tool call', agentExitCode: 1,
                 trace: record.trace && { ...record.trace, completedToolCalls: 0, attemptedToolCalls: 1 },
             }));
             const comparison = verdictOf(failedCalls, runs('kiro', { correct: 12, of: 12, skills: false }));
@@ -226,14 +244,14 @@ describe("the comparison's verdict", () => {
         });
 
         it("counts a run whose stream couldn't be read, after an error, as one that couldn't run", () => {
-            const unreadable = runs('kiro', { correct: 12, of: 12 }).map(record => ({ ...record, outcome: 'agent-failure' as const, agentFailure: 'its stream is not JSON', agentExitCode: 1, trace: null }));
+            const unreadable = runs('kiro', { correct: 12, of: 12 }).map(record => ({ ...record, outcome: 'agent-failure' as const, failure: 'its stream is not JSON', agentExitCode: 1, trace: null }));
             const comparison = verdictOf(unreadable, runs('kiro', { correct: 12, of: 12, skills: false }));
 
             expect(comparison.byAgent.get('kiro')!.pairs).toBe(0);
         });
 
         it("counts a run whose stream couldn't be read as one that couldn't run only when its agent exited with an error, and the timeout didn't stop it, since one that ran for a while did some work", () => {
-            const unreadable = (changes: Partial<RunRecord>) => runs('kiro', { correct: 12, of: 12 }).map(record => ({ ...record, outcome: 'agent-failure' as const, agentFailure: 'its stream is not JSON', trace: null, ...changes }));
+            const unreadable = (changes: Partial<RunRecord>) => runs('kiro', { correct: 12, of: 12 }).map(record => ({ ...record, outcome: 'agent-failure' as const, failure: 'its stream is not JSON', trace: null, ...changes }));
             const withoutSkills = runs('kiro', { correct: 12, of: 12, skills: false });
 
             expect(verdictOf(unreadable({ agentExitCode: 1, timedOut: true }), withoutSkills).byAgent.get('kiro')!.pairs).toBe(12);

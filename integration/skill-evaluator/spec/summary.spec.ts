@@ -15,35 +15,50 @@ describe('Summary', () => {
         expect(statsOf(kiro, 'kiro').loading).toEqual({ count: 12, of: 24 });
     });
 
-    it("leaves runs whose npm test couldn't reach the scenarios' APIs out of the correctness rate, and counts them", () => {
-        const withFailures = statsOf(Summary.of(runs('kiro', { correct: 18, networkFailures: 4 })), 'kiro');
+    it("leaves runs the evaluator's set-up stopped out of the correctness rate, and counts them", () => {
+        const withFailures = statsOf(Summary.of(runs('kiro', { correct: 18, setupFailures: 4 })), 'kiro');
 
         expect(withFailures.correct).toEqual({ count: 18, of: 20 });
-        expect(withFailures.networkFailures).toBe(4);
-        expect(withFailures.conventions.of).toBe(240);
+        expect(withFailures.setupFailures).toBe(4);
+        expect(withFailures.conventions.of).toBe(200);
     });
 
-    it('leaves runs whose agent errored or made no tool calls out of the correctness rate too, and counts them apart from the network failures', () => {
-        const summary = Summary.of(runs('copilot', { correct: 12, networkFailures: 2, agentFailures: 4 }));
+    it("leaves runs whose agent's sandbox refused its tests out of the correctness rate, and counts them apart", () => {
+        const stats = statsOf(Summary.of(runs('kiro', { correct: 18, sandboxFailures: 3 })), 'kiro');
 
-        expect(statsOf(summary, 'copilot')).toMatchObject({ correct: { count: 12, of: 18 }, networkFailures: 2, agentFailures: 4 });
-        // the network failures' code still counts; an agent failure's doesn't, since the agent didn't do the work
-        expect(statsOf(summary, 'copilot').conventions.of).toBe(200);
-        expect(statsOf(summary, 'copilot').loading).toEqual({ count: 20, of: 20 });
-        expect(statsOf(summary, 'copilot').byModel['claude-sonnet-5.5']?.correct).toEqual({ count: 12, of: 18 });
-        expect(summary.toMarkdown()).toMatch(/^\| copilot \| 24 \| 12\/18 \(67%\) \| 2 \| 4 \|/m);
+        expect(stats).toMatchObject({ correct: { count: 18, of: 21 }, sandboxFailures: 3, setupFailures: 0 });
+        expect(stats.conventions.of).toBe(210);
+        expect(stats.loading).toEqual({ count: 21, of: 21 });
+    });
+
+    it('leaves runs whose agent crashed or attempted no tool call out of the correctness rate too, and counts them apart from the setup and sandbox failures', () => {
+        const summary = Summary.of(runs('copilot', { correct: 12, setupFailures: 2, sandboxFailures: 1, agentFailures: 4 }));
+
+        expect(statsOf(summary, 'copilot')).toMatchObject({ correct: { count: 12, of: 17 }, setupFailures: 2, sandboxFailures: 1, agentFailures: 4 });
+        // a run that couldn't run didn't show what the agent does, so its code and the skills it loaded don't count
+        expect(statsOf(summary, 'copilot').conventions.of).toBe(170);
+        expect(statsOf(summary, 'copilot').loading).toEqual({ count: 17, of: 17 });
+        expect(statsOf(summary, 'copilot').byModel['claude-sonnet-5.5']?.correct).toEqual({ count: 12, of: 17 });
+        expect(summary.toMarkdown()).toMatch(/^\| copilot \| 24 \| 12\/17 \(71%\) \| 2 \| 1 \| 4 \|/m);
     });
 
     it('counts a run whose agent changed nothing as not correct, in the correctness rate, and counts them apart', () => {
-        const summary = Summary.of(runs('kiro', { correct: 10, networkFailures: 2, agentFailures: 1, noChanges: 3, of: 16 }));
+        const summary = Summary.of(runs('kiro', { correct: 10, setupFailures: 2, agentFailures: 1, noChanges: 3, of: 16 }));
 
-        expect(statsOf(summary, 'kiro')).toMatchObject({ correct: { count: 10, of: 13 }, networkFailures: 2, agentFailures: 1, noChanges: 3 });
+        expect(statsOf(summary, 'kiro')).toMatchObject({ correct: { count: 10, of: 13 }, setupFailures: 2, sandboxFailures: 0, agentFailures: 1, noChanges: 3 });
         expect(statsOf(summary, 'kiro').byModel['claude-sonnet-5.5']?.correct).toEqual({ count: 10, of: 13 });
-        expect(summary.toMarkdown()).toMatch(/^\| kiro \| 16 \| 10\/13 \(77%\) \| 2 \| 1 \| 3 \|/m);
+        expect(summary.toMarkdown()).toMatch(/^\| kiro \| 16 \| 10\/13 \(77%\) \| 2 \| 0 \| 1 \| 3 \|/m);
+    });
+
+    it('says in its markdown what each failure means, and that the setup and sandbox failures are listed in the comparison', () => {
+        const markdown = Summary.of(runs('kiro', { correct: 2, of: 2 })).toMarkdown();
+
+        expect(markdown).toContain('| Agent | Runs | Correct | Setup failures | Sandbox failures | Agent failures | No change |');
+        expect(markdown).toContain('Failures to look into');
     });
 
     it('counts the failed runs in the mean time', () => {
-        const all = runs('kiro', { correct: 2, networkFailures: 1, agentFailures: 1, of: 4 }).map((record, index) => ({ ...record, durationMs: (index + 1) * 1000 }));
+        const all = runs('kiro', { correct: 2, setupFailures: 1, agentFailures: 1, of: 4 }).map((record, index) => ({ ...record, durationMs: (index + 1) * 1000 }));
 
         expect(statsOf(Summary.of(all), 'kiro').meanDurationMs).toBe(2500);
     });

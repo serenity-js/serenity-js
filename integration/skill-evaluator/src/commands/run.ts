@@ -23,6 +23,7 @@ import { Planner, type Randomness } from '../plan.ts';
 import { checkTemplateCommit, type Packed, packPackages, prepareProject, shippedSkillDirectories } from '../project.ts';
 import { Comparison } from '../results/comparison.ts';
 import { EvaluationDirectory } from '../results/evaluation-directory.ts';
+import { failuresToLookIntoSaid } from '../results/failures-to-look-into.ts';
 import { ResultsDirectory } from '../results/results-directory.ts';
 import type { PlannedRun, RunRecord } from '../results/schemas.ts';
 import { Summary } from '../results/summary.ts';
@@ -325,6 +326,10 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
             // a finding, not an error: whatever it is, it doesn't change how the command exits
             if (comparison !== undefined) {
                 log(`the comparison's verdict, in ${ evaluation.comparisonFile }: ${ [ ...[ ...comparison.byAgent ].map(([ agent, { verdict } ]) => `${ agent } ${ verdict }`), `overall ${ comparison.overall }` ].join(', ') }`);
+                const lookInto = failuresToLookIntoSaid(comparison.failuresToLookInto);
+                if (lookInto !== undefined) {
+                    log(`the comparison's "Failures to look into" section, in ${ evaluation.comparisonFile }, has entries, by cause: ${ lookInto }`);
+                }
             }
         }
         problems.forEach(problem => log(problem));

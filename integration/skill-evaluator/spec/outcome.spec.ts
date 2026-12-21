@@ -15,68 +15,76 @@ describe('outcomeOf', () => {
 
     const passed = { exitCode: 0, log: '' };
     const failed = (log: string) => ({ exitCode: 1, log });
+    const noToolCall = { outcome: 'agent-failure' as const, why: 'the agent exited without attempting a tool call' };
 
     it('is correct when tsc --noEmit and npm test both pass', () => {
-        expect(outcomeOf({ tsc: passed, test: passed, networkFailure: false })).toBe('correct');
+        expect(outcomeOf({ tsc: passed, test: passed })).toBe('correct');
     });
 
     it('is never correct when the agent changed nothing in the project, whatever tsc and npm test say of what it started as', () => {
-        expect(outcomeOf({ tsc: passed, test: passed, networkFailure: false, changed: false })).toBe('no-change');
-        expect(outcomeOf({ tsc: { exitCode: 2, log: 'error TS2322' }, test: failed('x'), networkFailure: false, changed: false })).toBe('no-change');
-        expect(outcomeOf({ tsc: passed, test: passed, networkFailure: false, changed: true })).toBe('correct');
-    });
-
-    it('is an agent failure, not no change, when the agent errored or made no tool calls, whose project is unchanged too', () => {
-        expect(outcomeOf({ tsc: passed, test: passed, networkFailure: false, changed: false, agentFailure: 'the agent made no tool calls' })).toBe('agent-failure');
+        expect(outcomeOf({ tsc: passed, test: passed, changed: false })).toBe('no-change');
+        expect(outcomeOf({ tsc: { exitCode: 2, log: 'error TS2322' }, test: failed('x'), changed: false })).toBe('no-change');
+        expect(outcomeOf({ tsc: passed, test: passed, changed: true })).toBe('correct');
     });
 
     it('is incorrect when either fails for a reason of its own', () => {
-        expect(outcomeOf({ tsc: { exitCode: 2, log: 'error TS2322' }, test: passed, networkFailure: false })).toBe('incorrect');
-        expect(outcomeOf({ tsc: passed, test: failed('AssertionError: Expected the rate to be greater than 0'), networkFailure: false })).toBe('incorrect');
+        expect(outcomeOf({ tsc: { exitCode: 2, log: 'error TS2322' }, test: passed })).toBe('incorrect');
+        expect(outcomeOf({ tsc: passed, test: failed('AssertionError: Expected the rate to be greater than 0') })).toBe('incorrect');
     });
 
-    it('is a network failure when npm test failed while the APIs were unreachable', () => {
-        expect(outcomeOf({ tsc: passed, test: failed('Error: getaddrinfo ENOTFOUND api.mathjs.org'), networkFailure: true })).toBe('network-failure');
+    it("is incorrect when npm test fails on a host the agent got wrong, as the local API server is the harness's to keep up", () => {
+        expect(outcomeOf({ tsc: passed, test: failed('Error: getaddrinfo ENOTFOUND api.frankfurter.app') })).toBe('incorrect');
     });
 
-    it('is incorrect when npm test fails while the APIs are reachable, as with a host the agent got wrong', () => {
-        expect(outcomeOf({ tsc: passed, test: failed('Error: getaddrinfo ENOTFOUND api.frankfurter.app'), networkFailure: false })).toBe('incorrect');
+    it.each([
+        [ 'setup-failure', "the agent's service rejected its credential: Bad credentials; see agent.log" ],
+        [ 'sandbox-failure', "the sandbox refused the agent's tests or type check: operation not permitted; see shell.json" ],
+        [ 'agent-failure', 'the agent crashed: it exited with 1' ],
+    ] as const)("is the failure's outcome, a %s, whatever tsc and npm test say of the untouched project, and whether or not it changed anything", (outcome, why) => {
+        expect(outcomeOf({ tsc: passed, test: passed, failure: { outcome, why } })).toBe(outcome);
+        expect(outcomeOf({ tsc: passed, test: passed, changed: false, failure: { outcome, why } })).toBe(outcome);
+        expect(outcomeOf({ tsc: { exitCode: 2, log: '' }, test: failed('x'), failure: { outcome, why } })).toBe(outcome);
     });
 
-    it("is an agent failure when the agent errored or made no tool calls, however the untouched template's tsc and npm test do", () => {
-        expect(outcomeOf({ tsc: passed, test: passed, networkFailure: false, agentFailure: 'the agent made no tool calls' })).toBe('agent-failure');
-        expect(outcomeOf({ tsc: { exitCode: 2, log: '' }, test: failed('x'), networkFailure: true, agentFailure: 'the agent exited with 1' })).toBe('agent-failure');
-    });
-
-    it('is incorrect when tsc fails, whatever happens to npm test', () => {
-        expect(outcomeOf({ tsc: { exitCode: 2, log: 'error TS2322' }, test: failed('Error: getaddrinfo ENOTFOUND api.mathjs.org'), networkFailure: true })).toBe('incorrect');
+    it('is an agent failure, not no change, when the agent attempted no tool call, whose project is unchanged too', () => {
+        expect(outcomeOf({ tsc: passed, test: passed, changed: false, failure: noToolCall })).toBe('agent-failure');
     });
 });
 
 describe('agentFailureOf', () => {
 
-    it('is none when the agent exited with 0 after completing tool calls', () => {
-        expect(agentFailureOf({ exitCode: 0, timedOut: false, completedToolCalls: 4 })).toBeUndefined();
+    it('is none when the agent exited with 0 after attempting tool calls', () => {
+        expect(agentFailureOf({ exitCode: 0, timedOut: false, attemptedToolCalls: 4 })).toBeUndefined();
     });
 
-    it('is none when the agent was stopped by the timeout after completing tool calls, which the run scores as far as it goes', () => {
-        expect(agentFailureOf({ exitCode: 1, timedOut: true, completedToolCalls: 4 })).toBeUndefined();
+    it('is none when the agent was stopped by the timeout after attempting tool calls, which the run scores as far as it goes', () => {
+        expect(agentFailureOf({ exitCode: 1, timedOut: true, attemptedToolCalls: 4 })).toBeUndefined();
     });
 
-    it('says the agent exited with an error, naming the exit code', () => {
-        expect(agentFailureOf({ exitCode: 1, timedOut: false, completedToolCalls: 4 })).toMatch(/exited with 1/);
+    it('says the agent crashed, naming the exit code, and that nothing in the run says another cause stopped it', () => {
+        expect(agentFailureOf({ exitCode: 1, timedOut: false, attemptedToolCalls: 4 }))
+            .toBe("the agent crashed: it exited with 1, with no sign that its credential, the evaluator's set-up or its sandbox stopped it");
     });
 
-    it('says the agent made no tool calls, as when it refused to start, even when it exited with 0 or ran out of time', () => {
-        expect(agentFailureOf({ exitCode: 0, timedOut: false, completedToolCalls: 0 })).toMatch(/no tool calls/);
-        expect(agentFailureOf({ exitCode: 1, timedOut: true, completedToolCalls: 0 })).toMatch(/no tool calls/);
+    it('says the agent exited without attempting a tool call, as when it refused to start, even when it exited with 0', () => {
+        expect(agentFailureOf({ exitCode: 0, timedOut: false, attemptedToolCalls: 0 }))
+            .toBe("the agent exited without attempting a tool call, with no sign that its credential, the evaluator's set-up or its sandbox stopped it");
+    });
+
+    it('says the timeout stopped the agent before it attempted a tool call', () => {
+        expect(agentFailureOf({ exitCode: 143, timedOut: true, attemptedToolCalls: 0 }))
+            .toMatch(/^the timeout stopped the agent before it attempted a tool call, with no sign/);
+    });
+
+    it("isn't a failure when the agent attempted tool calls, though every one of them failed, as a command that exited with an error does", () => {
+        expect(agentFailureOf({ exitCode: 0, timedOut: false, attemptedToolCalls: 1 })).toBeUndefined();
     });
 });
 
 describe('exitedWithError', () => {
 
     it('says the agent exited with its exit code, unless that was the timeout stopping it, or the exit code was 0', () => {
-        expect(exitedWithError({ exitCode: 1, timedOut: false })).toBe('the agent exited with 1');
+        expect(exitedWithError({ exitCode: 1, timedOut: false })).toBe('the agent crashed: it exited with 1');
         expect(exitedWithError({ exitCode: 143, timedOut: true })).toBeUndefined();
         expect(exitedWithError({ exitCode: 0, timedOut: false })).toBeUndefined();
     });
