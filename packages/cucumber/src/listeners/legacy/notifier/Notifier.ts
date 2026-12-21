@@ -11,8 +11,8 @@ import {
     SceneStarts,
     SceneTagged,
     SceneTemplateDetected,
-    TaskFinished,
-    TaskStarts,
+    StepFinished,
+    StepStarts,
     TestRunFinished,
     TestRunFinishes,
     TestRunnerDetected,
@@ -91,7 +91,7 @@ export class Notifier {
         this.currentStepActivityId = this.serenity.assignNewActivityId(activityDetails);
 
         this.emit(
-            new TaskStarts(
+            new StepStarts(
                 this.currentSceneId,
                 this.currentStepActivityId,
                 activityDetails,
@@ -102,7 +102,7 @@ export class Notifier {
 
     stepFinished(step: Step, outcome: Outcome): void {
         this.emit(
-            new TaskFinished(
+            new StepFinished(
                 this.currentSceneId,
                 this.currentStepActivityId,
                 new ActivityDetails(
