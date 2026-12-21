@@ -1,7 +1,9 @@
-import { Ensure, equals, includes } from '@serenity-js/assertions';
+import { Ensure, equals, includes, isPresent } from '@serenity-js/assertions';
 import { describe, it } from '@serenity-js/playwright-test';
+import { By, PageElement } from '@serenity-js/web';
 
 import { minimalData } from '../../../spec/app/data-factories.js';
+import { PhotoStrip } from '../../../src/serenity/scenarios/PhotoStrip.serenity.js';
 import { ScenarioDetailView } from '../../../src/serenity/scenarios/ScenarioDetailView.serenity.js';
 
 describe('ScenarioDetailView interaction object', () => {
@@ -332,5 +334,176 @@ describe('ScenarioDetailView — per-run retry tabs', () => {
                 Ensure.that(view.errorBlock().message(), includes('run 1 failed')),
             );
         });
+    });
+});
+
+/**
+ * Builds fixture data for a scenario that ran in some of three test runs:
+ * - Run #41: the scenario did not exist yet
+ * - Run #42: passed, recorded `video-42.webm`
+ * - Run #43: passed, recorded `video-43.webm`, which is also the scenario's latest video
+ *
+ * The scenario's execution history has fewer entries than the report's history,
+ * matching how the aggregator omits runs the scenario wasn't part of.
+ */
+function scenarioWithVideoHistory({ run42RecordedVideo = true }: { run42RecordedVideo?: boolean } = {}) {
+    const run42Entry = {
+        outcome: 'SUCCESS', run: '#42',
+        timestamp: '2024-06-14T10:00:00.000Z',
+        duration: 200,
+        activities: [{ name: 'step from run 42', outcome: 'SUCCESS', duration: 200, children: [] }],
+        ...(run42RecordedVideo ? { video: 'test-runs/42/video-42.webm' } : {}),
+    };
+
+    const run43Entry = {
+        outcome: 'SUCCESS', run: '#43',
+        timestamp: '2024-06-15T14:30:00.000Z',
+        duration: 150,
+        activities: [{ name: 'step from run 43', outcome: 'SUCCESS', duration: 150, children: [] }],
+        video: 'test-runs/43/video-43.webm',
+    };
+
+    return minimalData({
+        scenarios: [
+            {
+                name: 'recorded test', category: 'Suite', outcome: 'SUCCESS', duration: 150,
+                startedAt: '2024-06-15T14:30:00.000Z',
+                source: { path: 'spec/recorded.spec.ts', line: 4 },
+                tags: [],
+                activities: run43Entry.activities,
+                executionHistory: [run42Entry, run43Entry],
+                video: run43Entry.video,
+            },
+        ],
+        history: [
+            passedRunSummary('2024-06-13T09:00:00.000Z', '#41', 100),
+            passedRunSummary('2024-06-14T10:00:00.000Z', '#42', 200),
+            passedRunSummary('2024-06-15T14:30:00.000Z', '#43', 150),
+        ],
+    });
+}
+
+function passedRunSummary(timestamp: string, label: string, duration: number) {
+    return {
+        timestamp, label,
+        outcomes: { passed: 1, failed: 0, pending: 0, skipped: 0, compromised: 0, error: 0 },
+        duration, slowest: duration, fastest: duration, average: duration,
+    };
+}
+
+const RECORDED_SCENARIO_ID = 'spec/recorded.spec.ts:4';
+const RUN_42_TIMESTAMP = '2024-06-14T10:00:00.000Z';
+
+describe('ScenarioDetailView — historical run video', () => {
+
+    it('plays the video of the latest run by default', async ({ story, actor }) => {
+        const data = scenarioWithVideoHistory();
+        const view = story('components/scenarios/ScenarioDetailView/Default', { ...data, scenarioId: RECORDED_SCENARIO_ID }).as(ScenarioDetailView);
+
+        await actor.attemptsTo(
+            Ensure.that(view.videoSource(), equals('test-runs/43/video-43.webm')),
+        );
+    });
+
+    it('plays the video of the selected historical run', async ({ story, actor }) => {
+        const data = scenarioWithVideoHistory();
+        const view = story('components/scenarios/ScenarioDetailView/Default', { ...data, scenarioId: `${RECORDED_SCENARIO_ID}?run=${RUN_42_TIMESTAMP}` }).as(ScenarioDetailView);
+
+        await actor.attemptsTo(
+            Ensure.that(view.videoSource(), equals('test-runs/42/video-42.webm')),
+        );
+    });
+
+    it('shows the activities of the selected run when the scenario is missing from earlier runs', async ({ story, actor }) => {
+        const data = scenarioWithVideoHistory();
+        const view = story('components/scenarios/ScenarioDetailView/Default', { ...data, scenarioId: `${RECORDED_SCENARIO_ID}?run=${RUN_42_TIMESTAMP}` }).as(ScenarioDetailView);
+
+        await actor.attemptsTo(
+            Ensure.that(view.activityTreeText(), includes('step from run 42')),
+        );
+    });
+
+    it('hides the video player when the selected historical run has no recording', async ({ story, actor }) => {
+        const data = scenarioWithVideoHistory({ run42RecordedVideo: false });
+        const view = story('components/scenarios/ScenarioDetailView/Default', { ...data, scenarioId: `${RECORDED_SCENARIO_ID}?run=${RUN_42_TIMESTAMP}` }).as(ScenarioDetailView);
+
+        await actor.attemptsTo(
+            Ensure.that(view.hasVideo(), equals(false)),
+        );
+    });
+
+    describe('when switching runs in a mounted view', () => {
+
+        // Execution history items, ordered oldest first. Run #41 has no entry, as the scenario didn't exist yet.
+        const RUN_42 = 0;
+        const RUN_43 = 1;
+
+        it('plays the video of each run selected', async ({ story, actor }) => {
+            const data = scenarioWithVideoHistory();
+            const view = story('components/scenarios/ScenarioDetailView/WithRouting', { ...data, scenarioId: RECORDED_SCENARIO_ID }).as(ScenarioDetailView);
+
+            await actor.attemptsTo(
+                Ensure.that(view.videoSource(), equals('test-runs/43/video-43.webm')),
+
+                view.executionHistory().clickRun(RUN_42),
+                Ensure.that(view.videoSource(), equals('test-runs/42/video-42.webm')),
+
+                view.executionHistory().clickRun(RUN_43),
+                Ensure.that(view.videoSource(), equals('test-runs/43/video-43.webm')),
+            );
+        });
+
+        it('removes the video player when the selected run has no recording, and restores it for a run that has one', async ({ story, actor }) => {
+            const data = scenarioWithVideoHistory({ run42RecordedVideo: false });
+            const view = story('components/scenarios/ScenarioDetailView/WithRouting', { ...data, scenarioId: RECORDED_SCENARIO_ID }).as(ScenarioDetailView);
+
+            await actor.attemptsTo(
+                Ensure.that(view.hasVideo(), equals(true)),
+
+                view.executionHistory().clickRun(RUN_42),
+                Ensure.that(view.hasVideo(), equals(false)),
+
+                view.executionHistory().clickRun(RUN_43),
+                Ensure.that(view.videoSource(), equals('test-runs/43/video-43.webm')),
+            );
+        });
+    });
+});
+
+describe('ScenarioDetailView — screenshots of an earlier run', () => {
+
+    // The story mounts when its view is first used, so the test checks the view is present before using this page-level object
+    const photoStrip = new PhotoStrip(PageElement.located(By.css('[data-testid="photo-strip"]')).describedAs('photo strip'));
+
+    it('measures screenshot times from when the scenario started in that run', async ({ story, actor }) => {
+        const screenshotAt = (startedAt: string) => [{
+            name: 'she logs in', outcome: 'SUCCESS', duration: 100,
+            startedAt, children: [], artifacts: [{ path: 'test-runs/run/login.png', type: 'screenshot' }],
+        }];
+
+        const data = minimalData({
+            scenarios: [{
+                name: 'logging in', category: 'Suite', outcome: 'SUCCESS', duration: 1000,
+                startedAt: '2024-06-15T14:30:00.000Z',
+                source: { path: 'spec/login.spec.ts', line: 3 },
+                tags: [],
+                activities: screenshotAt('2024-06-15T14:30:00.300Z'),
+                executionHistory: [
+                    { outcome: 'SUCCESS', run: '#42', timestamp: RUN_42_TIMESTAMP, startedAt: '2024-06-14T10:00:05.000Z', duration: 1000, activities: screenshotAt('2024-06-14T10:00:05.700Z') },
+                    { outcome: 'SUCCESS', run: '#43', timestamp: '2024-06-15T14:30:00.000Z', startedAt: '2024-06-15T14:30:00.000Z', duration: 1000, activities: screenshotAt('2024-06-15T14:30:00.300Z') },
+                ],
+            }],
+            history: [
+                passedRunSummary(RUN_42_TIMESTAMP, '#42', 1000),
+                passedRunSummary('2024-06-15T14:30:00.000Z', '#43', 1000),
+            ],
+        });
+
+        const view = story('components/scenarios/ScenarioDetailView/Default', { ...data, scenarioId: `spec/login.spec.ts:3?run=${ RUN_42_TIMESTAMP }` }).as(ScenarioDetailView);
+
+        await actor.attemptsTo(
+            Ensure.that(view, isPresent()),
+            Ensure.that(photoStrip.timeOffsets(), equals([ '+700ms' ])),
+        );
     });
 });

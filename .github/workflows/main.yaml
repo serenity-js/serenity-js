@@ -23,7 +23,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -39,7 +39,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -57,14 +57,14 @@ jobs:
   # Test
   #
 
-  test-linux-node-lts-active:
-    name: 'Test: Linux, LTS'
+  test-linux-node-26-lts-active:
+    name: 'Test: Linux, Node 26 (Active LTS)'
     needs:
       - lint
       - compile
     runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
     permissions:
       checks: write
       contents: read
@@ -87,14 +87,37 @@ jobs:
         with:
           files: packages/*/target/coverage/lcov.info
 
-  test-linux-node-lts-maintenance:
-    name: 'Test: Linux, LTS-1'
+  test-linux-node-24-lts-maintenance:
+    name: 'Test: Linux, Node 24 (Maintenance LTS)'
     needs:
       - lint
       - compile
     runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Node
+        uses: ./.github/actions/setup-node-container
+        with:
+          browsers: 'protractor'
+          node-version: 24.24.0
+      - name: Download compiled libs
+        uses: ./.github/actions/download-compressed-artifact
+        with:
+          artifact-name: 'compiled-libs'
+      - name: Test
+        run: make test-no-coverage
+
+  test-linux-node-22-lts-maintenance:
+    name: 'Test: Linux, Node 22 (Maintenance LTS)'
+    needs:
+      - lint
+      - compile
+    runs-on: ubuntu-26.04
+    container:
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -110,8 +133,8 @@ jobs:
       - name: Test
         run: make test-no-coverage
 
-  test-windows-node-lts-active:
-    name: 'Test: Windows, LTS'
+  test-windows-node-26-lts-active:
+    name: 'Test: Windows, Node 26 (Active LTS)'
     needs:
       - lint
       - compile
@@ -139,7 +162,7 @@ jobs:
       - compile
     runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
     permissions:
       checks: write
       contents: read
@@ -158,8 +181,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Node
         uses: ./.github/actions/setup-node-container
-      - name: Set up Java
-        uses: ./.github/actions/setup-java
       - name: Download compiled libs
         uses: ./.github/actions/download-compressed-artifact
         with:
@@ -176,12 +197,6 @@ jobs:
           path: integration/*/target/html-report/test-runs/
           retention-days: 3
           if-no-files-found: ignore
-      - name: Upload test reports
-        if: failure()
-        uses: ./.github/actions/upload-compressed-artifact
-        with:
-          artifact-name: 'test-integration-reports-${{ matrix.module }}'
-          artifact-path: 'package.json "integration/*/target/site/serenity"'
       - name: Qlty
         uses: ./.github/actions/qlty
         with:
@@ -194,7 +209,7 @@ jobs:
       - compile
     runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
     permissions:
       checks: write
       contents: read
@@ -212,8 +227,6 @@ jobs:
         uses: ./.github/actions/setup-node-container
         with:
           browsers: 'protractor'
-      - name: Set up Java
-        uses: ./.github/actions/setup-java
       - name: Download compiled libs
         uses: ./.github/actions/download-compressed-artifact
         with:
@@ -230,12 +243,6 @@ jobs:
           path: integration/*/target/html-report/test-runs/
           retention-days: 3
           if-no-files-found: ignore
-      - name: Upload test reports
-        if: failure()
-        uses: ./.github/actions/upload-compressed-artifact
-        with:
-          artifact-name: 'test-integration-reports-${{ matrix.module }}'
-          artifact-path: 'package.json "integration/*/target/site/serenity"'
       - name: Qlty
         uses: ./.github/actions/qlty
         with:
@@ -248,7 +255,7 @@ jobs:
       - compile
     runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
     permissions:
       checks: write
       contents: read
@@ -269,8 +276,6 @@ jobs:
         uses: ./.github/actions/setup-node-container
         with:
           browsers: 'webdriverio'
-      - name: Set up Java
-        uses: ./.github/actions/setup-java
       - name: Download compiled libs
         uses: ./.github/actions/download-compressed-artifact
         with:
@@ -287,12 +292,6 @@ jobs:
           path: integration/*/target/html-report/test-runs/
           retention-days: 3
           if-no-files-found: ignore
-      - name: Upload test reports
-        if: failure()
-        uses: ./.github/actions/upload-compressed-artifact
-        with:
-          artifact-name: 'test-integration-reports-${{ matrix.module }}'
-          artifact-path: 'package.json "integration/*/target"'
       - name: Qlty
         uses: ./.github/actions/qlty
         with:
@@ -305,7 +304,7 @@ jobs:
       - compile
     runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
     permissions:
       checks: write
       contents: read
@@ -357,6 +356,101 @@ jobs:
         with:
           files: integration/*/target/coverage/lcov.info
 
+  test-integration-skill-evaluator:
+    name: 'Integration: skill-evaluator, ${{ matrix.os }}'
+    needs:
+      - lint
+      - compile
+    # On both systems, outside the Playwright container, whose root user can read a directory no one may, as one of
+    # the specs needs it not to. The specs under "sandboxed > under sandbox-exec" need macOS's sandbox-exec, so only
+    # macOS runs them, and Linux runs every other spec
+    strategy:
+      matrix:
+        os:
+          - ubuntu-26.04
+          - macos-latest
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24.x'
+          cache: 'pnpm'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Download compiled libs
+        uses: ./.github/actions/download-compressed-artifact
+        with:
+          artifact-name: 'compiled-libs'
+      - name: Test
+        run: make INTEGRATION_SCOPE=skill-evaluator integration-test
+      # From vitest's JSON report, not its console output: on macOS, no spec may be skipped, so the sandbox-exec specs
+      # can't silently stop running there; on Linux, only those may be
+      - name: Check which specs were skipped
+        if: ${{ !cancelled() }}
+        working-directory: integration/skill-evaluator
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            pnpm run check-skipped
+          else
+            pnpm run check-skipped --may-skip 'sandboxed > under sandbox-exec'
+          fi
+
+  test-integration-serenity-bdd:
+    name: 'Integration: Serenity BDD'
+    needs:
+      - lint
+      - compile
+    runs-on: ubuntu-26.04
+    container:
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
+    permissions:
+      checks: write
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Node
+        uses: ./.github/actions/setup-node-container
+      # The module runs the Serenity BDD CLI, which needs Java; 25 is the latest long-term support release
+      - name: Set up Java
+        uses: ./.github/actions/setup-java
+        with:
+          java-version: '25'
+      - name: Download compiled libs
+        uses: ./.github/actions/download-compressed-artifact
+        with:
+          artifact-name: 'compiled-libs'
+      - name: Test
+        run: |
+          mkdir target && \
+          make INTEGRATION_SCOPE=serenity-bdd integration-test
+      - name: Upload html-report data
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: 'html-report-data-serenity-bdd-attempt-${{ github.run_attempt }}'
+          path: integration/*/target/html-report/test-runs/
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Upload test reports
+        if: failure()
+        uses: ./.github/actions/upload-compressed-artifact
+        with:
+          artifact-name: 'test-integration-reports-serenity-bdd'
+          artifact-path: 'package.json "integration/serenity-bdd/target/site"'
+      - name: Qlty
+        uses: ./.github/actions/qlty
+        with:
+          files: integration/*/target/coverage/lcov.info
+
   #
   # Reporting
   #
@@ -364,10 +458,11 @@ jobs:
   coverage:
     name: 'Coverage'
     needs:
-      - test-linux-node-lts-active
+      - test-linux-node-26-lts-active
       - test-integration
       - test-integration-playwright
       - test-integration-protractor
+      - test-integration-serenity-bdd
       - test-integration-webdriverio
     runs-on: ubuntu-26.04
     permissions:
@@ -396,10 +491,11 @@ jobs:
       - test-integration
       - test-integration-playwright
       - test-integration-protractor
+      - test-integration-serenity-bdd
       - test-integration-webdriverio
     runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -450,14 +546,16 @@ jobs:
       id-token: write
     runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
     needs:
-      - test-linux-node-lts-active
-      - test-linux-node-lts-maintenance
-      - test-windows-node-lts-active
+      - test-linux-node-26-lts-active
+      - test-linux-node-24-lts-maintenance
+      - test-linux-node-22-lts-maintenance
+      - test-windows-node-26-lts-active
       - test-integration
       - test-integration-playwright
       - test-integration-protractor
+      - test-integration-serenity-bdd
       - test-integration-webdriverio
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -503,7 +601,7 @@ jobs:
       id-token: write
     runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/serenity-js/playwright:v1.66.0-resolute
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
     steps:
       - name: Validate tag
         shell: bash

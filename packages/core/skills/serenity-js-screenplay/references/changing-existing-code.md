@@ -1,0 +1,278 @@
+# Changing existing code
+
+Most changes add to tests that already exist. This file covers reusing what the project has, following its
+structure, and refactoring it. [tasks.md](tasks.md), [interactions-and-abilities.md](interactions-and-abilities.md)
+and [questions.md](questions.md) cover writing each building block.
+
+## Reuse what the project already has
+
+Kent Beck describes two hats you can wear while you change code: adding behaviour, and refactoring. Wear one at a
+time:
+
+- **When you add behaviour, write new code to this skill's conventions, and reuse the existing code you can reach.**
+  Your tasks, questions and interactions follow the skill; the ones the project already has are yours to call.
+- **Change existing code only when the request asks for it, and then without changing what it does.** Refactoring
+  keeps the behaviour the same, so the scenarios that passed before still pass, and report the same activities.
+
+Before you write a task, a question, an interaction or a request builder, look for one in the project that does what
+you need, and reuse it:
+
+- **When it's poorly named, wrap it** in a well-named task, or rename a question with `.describedAs()`.
+- **When it misses a step, such as waiting for its outcome, wrap it**, and add the step to the wrapper.
+- **When it does something different, write your own**, and suggest consolidating the two.
+- **When it does what you need, but doesn't follow this skill's conventions, write your own**, and suggest
+  updating the existing one, so that both can share it. A request builder that takes plain values, where your task
+  takes `Answerable` parameters, is one: your task can't pass it a question.
+- **When nothing uses it, replace it** with your own.
+- **When it's local to another spec, reuse it there if you can, and suggest making it reusable**, as "An activity or
+  a question may start in the spec that needs it" describes.
+
+Say what you'd change in your reply, and leave the decision to the user. Here, the project has a task named after
+what it does with the phone, which doesn't wait for the call to connect, and a question described after the method
+it calls:
+
+```typescript
+import { Activity, Answerable, Expectation, QuestionAdapter, Task, the, Wait } from '@serenity-js/core'
+
+// what the project has, in src/phone.ts
+declare const DialBankNumber: () => Activity
+declare const getConnectedNumber: () => QuestionAdapter<string>
+
+// an expectation from @serenity-js/assertions
+declare const equals: (expected: Answerable<string>) => Expectation<string>
+
+// the existing question, described for the report
+export const ConnectedNumber = () =>
+    getConnectedNumber()
+        .describedAs('the connected number')
+
+// the existing task, wrapped in one named from the domain, which waits for its outcome
+export const CallBank = () =>
+    Task.where(the`#actor calls the bank`,
+        DialBankNumber(),
+        Wait.until(ConnectedNumber(), equals('0800 123 456')),
+    )
+```
+
+Your reply then suggests moving the wait into `DialBankNumber`, and renaming it, so that its other callers get the
+wait too.
+
+## Grow the structure as the project needs it
+
+Where tasks and questions live, and how they're grouped, follows from how much of the system the tests cover:
+
+- **Follow the project's conventions**, even where you'd have started differently: its file layout, its naming
+  style, how it groups tasks and questions, and where it configures its actors.
+- **Where the project already does it differently from this skill, follow the project in your change, and suggest
+  the better design in your reply.** Say what you'd change, and where, and leave the decision to the user. Two styles
+  side by side make the code harder to read than either would on its own. If the project names its actors with plain
+  strings, such as `'Apisitt'`, keep calling `actorCalled('Apisitt')`, and suggest extracting a shared `Role` enum,
+  in `src/Role.ts` for example, used in every spec. Never a `Role` enum in one spec next to plain names in the others.
+- **When the request asks for a better design, apply it**, such as when it asks you to remove duplication, to
+  follow best practice or to improve the design. Apply it consistently, across the code the request covers, and say
+  what you changed in your reply.
+- **Don't copy its poor abstractions.** A task named after its mechanics, or one that mixes business steps with
+  key presses, isn't a convention to follow. Write yours from the domain, and suggest improving the existing ones in
+  your reply, unless the request asks you to improve them:
+
+```typescript
+import { Activity, Answerable, Task, the } from '@serenity-js/core'
+
+// a task from tasks.md, and an interaction from interactions-and-abilities.md
+declare const CallBank: () => Activity
+declare const Press: (key: Answerable<string>) => Activity
+
+// what the project has: a task named after the keys it presses
+export const DialAndPressTwo = () =>
+    Task.where(the`#actor dials and presses 2`,
+        CallBank(),
+        Press('2'),
+    )
+
+// what your change needs: named from the domain, rather than DialAndPressThree
+export const ReportAStolenCard = () =>
+    Task.where(the`#actor reports a stolen card`,
+        CallBank(),
+        Press('3'),
+    )
+```
+
+- **With nothing to follow, start with the simplest structure that fits**: a task or a question as a standalone
+  function, as in this skill, until there's a second one about the same concept.
+- **An activity or a question may start in the spec that needs it**, while no other spec uses it, or as a first
+  pass while you refactor one spec. Once it works, or another spec needs it, move it to `src/`, next to the code
+  it's related to, and import it from there:
+
+```typescript
+import { Activity, actorCalled, Answerable, Task, the } from '@serenity-js/core'
+
+// the actors' names from SKILL.md, the interactions from interactions-and-abilities.md, and Mocha's it
+declare enum Role { Cardholder = 'Alice, the cardholder' }
+declare const Dial: (phoneNumber: Answerable<string>) => Activity
+declare const Press: (key: Answerable<string>) => Activity
+declare const it: (title: string, scenario: () => Promise<void>) => void
+
+// in spec/lost_cards.spec.ts, while no other spec reports a lost card; once spec/stolen_cards.spec.ts needs it too,
+// it moves to src/cards/ReportALostCard.ts, and both specs import it
+const ReportALostCard = () =>
+    Task.where(the`#actor reports a lost card`,
+        Dial('0800 123 456'),
+        Press('2'),
+    )
+
+it('blocks a card reported lost', () =>
+    actorCalled(Role.Cardholder).attemptsTo(
+        ReportALostCard(),
+    ))
+```
+
+- **Group the tasks and questions about the same concept under one object, named with the concept's noun, as soon
+  as there are two or more of them**: `Calculation.result()` and `Calculation.error()`, `Basket.addProduct()` and
+  `Basket.totalPrice()`, or `Actions.trigger()` and `Actions.status(jobId)`, as [questions.md](questions.md) does with
+  `Line.connectedNumber()` and `Line.isConnected()`. A single one can stand alone. Next to existing standalone tasks
+  and questions about a concept, follow them, and suggest grouping them by concept in your reply. When several places
+  would repeat the same combined check, define a custom expectation instead, as `wentThrough` does in "Make a task
+  check that it did what it should", in [tasks.md](tasks.md).
+- **Use an interaction object once something has state and behaviour that more than one scenario uses**: a class
+  whose fields hold the state, and whose methods return the tasks and questions about it. Any object that groups
+  tasks and questions is an interaction object, so name it like one: a noun for the object, `Helpline`, verbs for
+  its tasks, `call()` and `chooseOption()`, and nouns for its questions, `connectedNumber()`, or `isX()` for a
+  yes-or-no answer:
+
+```typescript
+import { Activity, actorCalled, Answerable, Question, QuestionAdapter, Task, the } from '@serenity-js/core'
+
+// the actors' names, from SKILL.md
+declare enum Role { Cardholder = 'Alice, the cardholder' }
+
+// the interactions from interactions-and-abilities.md, and the question from questions.md
+declare const Dial: (phoneNumber: Answerable<string>) => Activity
+declare const Press: (key: Answerable<string>) => Activity
+declare const ConnectedNumber: () => QuestionAdapter<string>
+
+export class Helpline {
+    constructor(private readonly phoneNumber: Answerable<string>) {
+    }
+
+    call = () =>
+        Task.where(the`#actor calls the helpline on ${ this.phoneNumber }`,
+            Dial(this.phoneNumber),
+        )
+
+    chooseOption = (option: Answerable<string>) =>
+        Task.where(the`#actor chooses option ${ option }`,
+            Press(option),
+        )
+
+    connectedNumber = () =>
+        ConnectedNumber()
+            .describedAs('the number the helpline connected to')
+
+    isConnected = () =>
+        Question.about('whether the helpline is connected', async actor => {
+            const connectedNumber = await actor.answer(ConnectedNumber())
+            const helplineNumber = await actor.answer(this.phoneNumber)
+            return connectedNumber === helplineNumber
+        })
+}
+
+const bank = new Helpline('0800 123 456')
+
+await actorCalled(Role.Cardholder).attemptsTo(
+    bank.call(),
+    bank.chooseOption('2'),
+)
+```
+
+Restructure, and improve abstractions, only when the request asks for it, such as removing duplication, following
+best practice or improving the design, as above. When the project would be easier to work with in another structure,
+or with better abstractions, suggest it in your reply, saying what to change, rather than changing code the request
+doesn't need.
+
+## Refactor what's there
+
+Tests that grew without the Screenplay Pattern, or with too little of it, show the same signs. Look for these, and
+refactor each to what replaces it:
+
+- **A scenario that's a long list of built-in interactions** becomes tasks named for the business steps they
+  achieve.
+- **A task that's a long list of low-level interactions** becomes smaller tasks, each at one level of abstraction,
+  composed into the larger one.
+- **Tasks named after their mechanics**, such as `PostThenGet`, get names from the domain, such as
+  `SubmitCalculation`.
+- **The same request built, or the same value read, in several places** becomes a function that builds or reads
+  it, or a group of them under one object, as [questions.md](questions.md) does with `Line`.
+- **A scenario that waits for what an earlier step caused** gets the wait moved into the task that caused it.
+- **`setTimeout`, `console.log`, or `Array.forEach` with an `async` callback** become `Wait.until`, `Log.the`, and
+  `List.of(…).forEach`.
+
+Here's a task that has most of these signs:
+
+```typescript
+import { Activity, Answerable, Interaction, Task, the } from '@serenity-js/core'
+
+// the interactions from interactions-and-abilities.md
+declare const Dial: (phoneNumber: Answerable<string>) => Activity
+declare const Press: (key: Answerable<string>) => Activity
+
+export const DialThenPressKeys = (cardNumber: Answerable<string>) =>
+    Task.where(the`#actor dials and presses keys`,
+        Dial('0800 123 456'),
+        Interaction.where(the`#actor waits`, () => new Promise<void>(resolve => setTimeout(resolve, 2000))),
+        Press('2'),
+        Press(cardNumber),
+        Press('#'),
+    )
+```
+
+And here it is refactored: named from the domain, made of tasks at one level of abstraction, and waiting for the
+bank to answer rather than for two seconds:
+
+```typescript
+import { Activity, Answerable, Expectation, QuestionAdapter, Task, the, Wait } from '@serenity-js/core'
+
+// the interactions from interactions-and-abilities.md, the question from questions.md, and an expectation from
+// @serenity-js/assertions
+declare const Dial: (phoneNumber: Answerable<string>) => Activity
+declare const Press: (key: Answerable<string>) => Activity
+declare const ConnectedNumber: () => QuestionAdapter<string>
+declare const equals: (expected: Answerable<string>) => Expectation<string>
+
+const CallBank = () =>
+    Task.where(the`#actor calls the bank`,
+        Dial('0800 123 456'),
+        Wait.until(ConnectedNumber(), equals('0800 123 456')),
+    )
+
+const ChooseToReportALostCard = () =>
+    Task.where(the`#actor chooses to report a lost card`,
+        Press('2'),
+    )
+
+const EnterCardNumber = (cardNumber: Answerable<string>) =>
+    Task.where(the`#actor enters card number ${ cardNumber }`,
+        Press(cardNumber),
+        Press('#'),
+    )
+
+export const ReportALostCard = (cardNumber: Answerable<string>) =>
+    Task.where(the`#actor reports a lost card`,
+        CallBank(),
+        ChooseToReportALostCard(),
+        EnterCardNumber(cardNumber),
+    )
+```
+
+Refactor in small steps, with the scenarios to tell you when a step went wrong:
+
+- **Run the scenarios first, and see them pass.** A refactoring that starts from a failing scenario can't tell you
+  whether it broke anything.
+- **Change one thing at a time**, and run the scenarios again after each step.
+- **Keep what the scenarios verify the same.** Activity descriptions appear in the reports, so treat a changed
+  description as a deliberate rename, as "dials and presses keys" becoming "reports a lost card" is.
+- **Apply a new convention everywhere, or not at all.** Refactoring one spec to a shared `Role` enum, while the
+  others still name their actors with plain strings, leaves the project with two ways of doing one thing. When the
+  request asks for the new convention, move every spec to it, and say so in your reply. Otherwise, keep the
+  project's, and suggest the new one.
+- **When you were asked for something else, leave the code your change doesn't need as it is**, and suggest the
+  refactoring in your reply, saying what to change.

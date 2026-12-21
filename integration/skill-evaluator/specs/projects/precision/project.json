@@ -1,0 +1,21 @@
+{
+  "template": {
+    "repository": "https://github.com/serenity-js/serenity-js-mocha-template",
+    "commit": "2315e1e465e5fcc9ac750a503ed688808cf9d464"
+  },
+  "replacements": [
+    {
+      "file": "package.json",
+      "text": "BASE_API_URL=http://api.mathjs.org/v4/",
+      "with": "BASE_API_URL={{mathjs}}"
+    }
+  ],
+  "directories": {
+    "JOBS_DIR": "jobs",
+    "RESULTS_DIR": "job-results"
+  },
+  "ignored": [
+    "reports/",
+    "target/"
+  ]
+}

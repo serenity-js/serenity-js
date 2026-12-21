@@ -21,6 +21,7 @@ COMPILE_SCOPE=all
 # protractor-jasmine
 # protractor-mocha
 # protractor-web
+# serenity-bdd
 # webdriverio-8-test-runners
 # webdriverio-8-cucumber
 # webdriverio-8-jasmine
@@ -36,6 +37,7 @@ INTEGRATION_SCOPE=all
 all: install clean compile
 
 install:
+	npm install --global corepack
 	corepack enable
 	pnpm install --frozen-lockfile
 
@@ -43,6 +45,7 @@ setup:
 	pnpm setup
 
 update-pnpm:
+	npm install --global corepack
 	corepack use pnpm@latest
 
 cc:

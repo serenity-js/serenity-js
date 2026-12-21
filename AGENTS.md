@@ -23,7 +23,7 @@ integrations depend on `core` and `web`. All packages share one version, release
 ## Commands
 
 ```bash
-make install                                     # Install dependencies; pnpm install then links the agent skills
+make install                                     # Install Corepack (Node 25+ no longer bundles it) and dependencies; pnpm install then links the agent skills
 make setup                                       # Install browsers (once, and after Playwright or Chrome updates)
 make COMPILE_SCOPE=libs compile                  # Compile the library packages
 make test                                        # Unit tests of every package, with coverage
@@ -92,6 +92,7 @@ Read the documents that match your task. They're not loaded automatically.
 | [docs/agents/idiomatic-screenplay-tests.md](docs/agents/idiomatic-screenplay-tests.md) | Writing tests with Serenity/JS, or interaction objects: PEQL idioms and anti-patterns |
 | [docs/agents/web-testing.md](docs/agents/web-testing.md) | Working with `@serenity-js/web`: PEQL, web interactions, questions and expectations, what retries |
 | [docs/agents/maintaining-agent-guidance.md](docs/agents/maintaining-agent-guidance.md) | Changing this file, `docs/agents/` or a skill |
+| [docs/agents/skill-evaluator.md](docs/agents/skill-evaluator.md) | Changing `integration/skill-evaluator/`, which evaluates what agents do with the skills the packages ship |
 
 ## Contributor skills
 
@@ -106,3 +107,7 @@ agent, read them in `.agents/contributing-skills/<name>/SKILL.md`.
 | `serenity-js-contributing-html-reporter` | `@serenity-js/html-reporter`: architecture, UX principles and gotchas |
 | `serenity-js-contributing-debugging-ci` | Failing builds, tests and CI jobs, here and in the project templates |
 | `serenity-js-contributing-documentation` | Writing and publishing documentation on serenity-js.org |
+
+Packages also ship skills for their users, in `packages/<package>/skills/`, such as `serenity-js-screenplay` in
+`@serenity-js/core`. They're linked the same way, and they describe how the package's API is meant to be used, so
+read them before changing that API.
