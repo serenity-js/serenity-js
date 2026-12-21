@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -88,7 +88,12 @@ describe('prepareAgentHomes', () => {
         });
 
         it('takes what follows -- as a template, whatever it says', () => {
-            expect(printed('mktemp -q -- --directory').path).toBe(join(realpathSync(project), '--directory'));
+            // a template with X's, which BSD and GNU mktemp both take; GNU refuses one without
+            const { path } = printed('mktemp -q -- --dirXXXXXX');
+
+            expect(dirname(path)).toBe(realpathSync(project));
+            expect(basename(path)).toMatch(/^--dir.{6}$/);
+            expect(basename(path)).not.toBe('--dirXXXXXX');
         });
 
         it("replaces whatever an earlier run with its ID left with the run's own commands", () => {
