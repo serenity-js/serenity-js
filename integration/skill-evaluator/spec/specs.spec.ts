@@ -70,6 +70,23 @@ describe('a specs directory', () => {
             expect(greeting.expected).toBe(join(FIXTURE, 'cases', 'greet-a-visitor', 'expected'));
         });
 
+        it('has no done check for a case whose done checks can not be used, which validate reports', () => {
+            const copy = join(mkdtempSync(join(tmpdir(), 'skill-evaluator-unusable-')), 'specs');
+            try {
+                cpSync(FIXTURE, copy, { recursive: true });
+                const file = join(copy, 'cases', 'greet-a-visitor', 'case.json');
+                const json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+                delete json.noDoneChecks;
+                json.unchanged = [ '../x' ];
+                writeFileSync(file, JSON.stringify(json));
+
+                expect(read(copy).cases.get('greet-a-visitor')!.doneChecks).toEqual([]);
+            }
+            finally {
+                rmSync(dirname(copy), { recursive: true, force: true });
+            }
+        });
+
         it("names the skill files its case needs as the agents' streams name what they read: by the skill's directory and the file's path in it", () => {
             const found = read(FIXTURE).cases.get('greet-a-visitor')!;
             found.definition.skills = [ '@example/greetings/writing-greetings/SKILL.md', 'greetings/writing-farewells/references/tone.md' ];

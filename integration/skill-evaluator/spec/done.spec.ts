@@ -306,6 +306,10 @@ describe('an unchanged path', () => {
         expect(several.verdictOn(touching({ path: 'system-under-test/a.js', how: 'added' })).evidence).toEqual([ 'added system-under-test/a.js' ]);
     });
 
+    it('covers a file that is named as a directory with a trailing slash would be', () => {
+        expect(Unchanged.of([ 'system-under-test/' ]).verdictOn(touching({ path: 'system-under-test', how: 'deleted' })).evidence).toEqual([ 'deleted system-under-test' ]);
+    });
+
     it('says what it checks, in the words a report uses', () => {
         expect(service.description).toBe('system-under-test is left as it started');
         expect(Unchanged.of([ 'a', 'b' ]).description).toBe('a, b are left as they started');
