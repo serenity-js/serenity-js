@@ -91,6 +91,21 @@ describe('done patterns', () => {
             expect(evidence.at(-1)).toBe('… and 4 more');
         });
 
+        it('see a line with a carriage return as the line it ends', () => {
+            expect(pattern({ expect: 'none', text: 'foo$' }).verdictOn(leaving(file('spec/a.ts', [ 'foo\r', 'bar' ]))).verdict).toBe(Verdict.fail);
+        });
+
+        it('fail, rather than hang the harness, on a file whose line a pattern that backtracks takes too long on', () => {
+            const backtracking = pattern({ expect: 'none', text: '(a+)+$' });
+            const started = Date.now();
+
+            const verdict = backtracking.verdictOn(leaving(file('spec/a.ts', [ `${ 'a'.repeat(40) }!` ])));
+
+            expect(Date.now() - started).toBeLessThan(10_000);
+            expect(verdict.verdict).toBe(Verdict.fail);
+            expect(verdict.evidence).toEqual([ 'spec/a.ts: the pattern took more than 1000 ms on it' ]);
+        });
+
         it('that look at the diff only count the lines the change added', () => {
             const added = pattern({ expect: 'none', text: 'expression', scope: 'diff' });
 
@@ -202,6 +217,14 @@ describe('done patterns', () => {
             expect(problems({ ...valid, in: [ '../outside' ] })).toEqual([ "case.json: done[0]: in[0] is ../outside, which isn't a path inside the project" ]);
             expect(problems({ ...valid, in: [ '/etc' ] })).toEqual([ "case.json: done[0]: in[0] is /etc, which isn't a path inside the project" ]);
             expect(problems({ ...valid, in: [ '.' ] })).toEqual([ 'case.json: done[0]: in[0] is ., which is the project itself: name the files or directories inside it' ]);
+        });
+
+        it('refuse a path that is not written as it is normalised, which would match no file', () => {
+            expect(problems({ ...valid, in: [ './src', 'src//a.ts', 'src/./a.ts' ] })).toEqual([
+                'case.json: done[0]: in[0] is ./src, which should be written as src',
+                'case.json: done[0]: in[1] is src//a.ts, which should be written as src/a.ts',
+                'case.json: done[0]: in[2] is src/./a.ts, which should be written as src/a.ts',
+            ]);
         });
 
         it('need at least one path', () => {

@@ -7,6 +7,9 @@
 //   solution passes
 //
 // A case with neither says why, with `noDoneChecks`.
+import { posix } from 'node:path';
+import { createContext, runInContext } from 'node:vm';
+
 import { Lang, type NapiConfig, parse } from '@ast-grep/napi';
 import { z } from 'zod';
 
@@ -56,6 +59,12 @@ export const DONE_PATTERN = z.strictObject({
 }, { error: 'an object' });
 export type DonePatternDefinition = z.infer<typeof DONE_PATTERN>;
 
+/**
+ * How long a text pattern may take on one file. The files are an agent's, and a pattern that backtracks heavily could take
+ * minutes on a line of one, which would stop the evaluation, so a pattern that takes longer fails
+ */
+const TEXT_TIMEOUT_MS = 1000;
+
 /** How many lines of what it found a verdict shows */
 const SHOWN = 10;
 
@@ -75,11 +84,13 @@ export class DonePattern {
         if ((text === undefined) === (rule === undefined)) {
             return [ `${ shown } has ${ text === undefined ? 'neither text nor a rule' : 'both text and a rule' }: it has one of them` ];
         }
-        const paths = definition.in.flatMap((path, index) => ({
-            outside: [ `${ shown }: in[${ index }] is ${ path }, which isn't a path inside the project` ],
-            itself: [ `${ shown }: in[${ index }] is ${ path }, which is the project itself: name the files or directories inside it` ],
-            none: [],
-        })[projectPathProblem(path) ?? 'none']);
+        const paths = definition.in.flatMap((path, index) => projectPathProblem(path) === undefined && posix.normalize(path) !== path
+            ? [ `${ shown }: in[${ index }] is ${ path }, which should be written as ${ posix.normalize(path) }` ]
+            : ({
+                outside: [ `${ shown }: in[${ index }] is ${ path }, which isn't a path inside the project` ],
+                itself: [ `${ shown }: in[${ index }] is ${ path }, which is the project itself: name the files or directories inside it` ],
+                none: [],
+            })[projectPathProblem(path) ?? 'none']);
         if (text !== undefined) {
             try {
                 new RegExp(text);
@@ -122,7 +133,10 @@ export class DonePattern {
 
     /** Pass when what the change left is as the pattern expects: nothing of what it looks for, or some of it */
     verdictOn(change: Change): PatternVerdict {
-        const found = this.found(change.after.filter(file => this.covers(file.path)));
+        const { found, tookTooLong } = this.found(change.after.filter(file => this.covers(file.path)));
+        if (tookTooLong.length > 0) {
+            return PatternVerdict.of(Verdict.fail, tookTooLong);
+        }
         if (this.expect === 'none') {
             return found.length > 0 ? PatternVerdict.of(Verdict.fail, firstOf(found)) : PatternVerdict.of(Verdict.pass, []);
         }
@@ -131,18 +145,34 @@ export class DonePattern {
             : PatternVerdict.of(Verdict.fail, [ `nothing in ${ this.in.join(', ') } matches ${ this.text ? String(this.text) : 'the rule' }` ]);
     }
 
-    /** What it looks for in `files`, each as `<file>:<line>: <the code's first line>`, within its scope */
-    private found(files: readonly ChangedFile[]): string[] {
+    /**
+     * What it looks for in `files`, each as `<file>:<line>: <the code's first line>`, within its scope; and the files a
+     * text pattern took too long on
+     */
+    private found(files: readonly ChangedFile[]): { found: string[], tookTooLong: string[] } {
         const counts = (file: ChangedFile, lines: number[]) => this.scope === 'files' || lines.some(line => file.addedLines.has(line));
         if (this.text) {
-            const text = this.text;
-            return files.flatMap(file => file.content.split('\n')
-                .flatMap((line, index) => text.test(line) && counts(file, [ index + 1 ]) ? [ `${ file.path }:${ index + 1 }: ${ line.trim() }` ] : []));
+            const { source, flags } = this.text;
+            const results = files.map(file => {
+                const lines = file.content.split(/\r?\n/);
+                try {
+                    // in a context of its own, which stops it after the timeout, as a regular expression that backtracks would never end
+                    const matching = runInContext('const re = new RegExp(source, flags); lines.flatMap((line, index) => re.test(line) ? [ index ] : [])', createContext({ lines, source, flags }), { timeout: TEXT_TIMEOUT_MS }) as number[];
+                    return { found: [ ...matching ].filter(index => counts(file, [ index + 1 ])).map(index => `${ file.path }:${ index + 1 }: ${ lines[index].trim() }`), tookTooLong: [] };
+                }
+                catch {
+                    return { found: [], tookTooLong: [ `${ file.path }: the pattern took more than ${ TEXT_TIMEOUT_MS } ms on it` ] };
+                }
+            });
+            return { found: results.flatMap(result => result.found), tookTooLong: results.flatMap(result => result.tookTooLong) };
         }
         const rule = this.rule!;
-        return files.filter(file => file.path.endsWith('.ts')).flatMap(file => parse(Lang.TypeScript, file.content).root().findAll(rule)
-            .map(node => new Finding(file, node, file.addedLines))
-            .filter(finding => this.scope === 'files' || finding.isAdded)
-            .map(String));
+        return {
+            found: files.filter(file => file.path.endsWith('.ts')).flatMap(file => parse(Lang.TypeScript, file.content).root().findAll(rule)
+                .map(node => new Finding(file, node, file.addedLines))
+                .filter(finding => this.scope === 'files' || finding.isAdded)
+                .map(String)),
+            tookTooLong: [],
+        };
     }
 }
