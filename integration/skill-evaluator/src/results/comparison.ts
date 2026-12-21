@@ -3,6 +3,7 @@
 // them, such as its model, which would make the difference the model's rather than the skills'. It ends with a verdict
 // on each agent, and on all of them together: whether the skills did what they're for, which is a finding, not an error.
 import { type Agent, AGENTS } from '../agents/index.ts';
+import { exitedWithError } from '../outcome.ts';
 import { AUTO } from '../runs.ts';
 import type { ProjectName } from '../work.ts';
 import type { RunRecord, VerdictThresholds } from './schemas.ts';
@@ -147,7 +148,7 @@ const inEach = ({ withSkills, withoutSkills }: Drifted) => `${ withSkills } with
  * An agent that failed after doing some work, or that the timeout stopped, did something to compare.
  */
 const couldntRun = ({ outcome, trace, agentExitCode, timedOut }: RunRecord) => outcome === 'agent-failure'
-    && (trace === null ? agentExitCode !== 0 && ! timedOut : trace.completedToolCalls === 0);
+    && (trace === null ? exitedWithError({ exitCode: agentExitCode, timedOut }) !== undefined : trace.completedToolCalls === 0);
 
 /** What drifted, as the comparison's drift says it */
 const driftShown = (drifted: Drifted) => `${ drifted.what }: ${ inEach(drifted) }`;
