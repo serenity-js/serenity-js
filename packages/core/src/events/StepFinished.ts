@@ -14,6 +14,11 @@ import { DomainEvent } from './DomainEvent.js';
  * this event is deliberately not part of the activity hierarchy,
  * because a step is not performed by a single actor.
  *
+ * Cucumber and Jasmine steps used to be reported as [`TaskStarts`](https://serenity-js.org/api/core-events/class/TaskStarts/)
+ * and [`TaskFinished`](https://serenity-js.org/api/core-events/class/TaskFinished/) events.
+ * Custom stage crew members that matched those events to observe steps must now match `StepStarts` and `StepFinished`.
+ * Step events carry no actor name.
+ *
  * @group Events
  */
 export class StepFinished extends DomainEvent {
