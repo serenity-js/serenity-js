@@ -68,6 +68,59 @@ projects, so they follow a few more rules:
   `.npmignore` can't drop them. Add a new package that ships skills to `PACKAGES_WITH_SKILLS` in
   `integration/skill-evaluator/src/project.ts`, which that spec and the evaluator's projects read.
 
+### How a package lays out its skills
+
+[`@serenity-js/core`'s `serenity-js-screenplay`](../../packages/core/skills/serenity-js-screenplay/SKILL.md)
+is the example to copy.
+
+```text
+packages/<package>/skills/serenity-js-<name>/
+├── SKILL.md
+└── references/
+    └── <kind-of-work>.md
+```
+
+`link-skills` and `test:skills` check the rules above. The rest of this section is convention, which review enforces.
+
+- **One skill per area of a package,** published with it. Name it after the work it helps with, not only after the
+  package or the pattern: since Codex CLI 0.176.0, Codex sees a skill's name but not its description, so a name that
+  says what the skill is for is what gets it picked.
+- **The `description` is at most 1024 characters, and is written for people first,** since
+  [serenity-js.org](https://serenity-js.org/handbook/integration/ai-agents/) shows it in its table of available
+  skills. Its first sentence says what the skill is. Its second sentence starts "Use when" and
+  - names the kinds of change that should load the skill: adding, fixing, extending, renaming, deduplicating,
+    debugging, refactoring
+  - names the project signal: a project that uses `@serenity-js/*` modules
+  - covers small changes, such as adding one more scenario or check
+  - says the skill applies even when the request doesn't mention Serenity/JS
+- **`SKILL.md` has four parts:** an overview; "Read the files for your change before you start", with one instruction
+  per kind of change that names every file in `references/` that change needs, and says the reading isn't optional,
+  even for a one-line change; the rules for every change; and one compiled example of how the building blocks fit
+  together.
+- **`references/` holds one file per kind of work,** one level deep, linked with relative links. Never link to another
+  skill's files; [refer to the skill by name](#writing-a-skill-a-package-ships).
+- **A package that ships skills has no `install`, `preinstall` or `postinstall` script, and no `binding.gyp`.**
+  `pnpm approve` approves a package's builds as well as its skills, and the build of serenity-js.org refuses a
+  package with either.
+- **Don't name or list skills in the package's README, or anywhere outside the skill.** Link to
+  [AI coding agents](https://serenity-js.org/handbook/integration/ai-agents/), which lists them from the published
+  packages, as the [`@serenity-js/core` README](../../packages/core/README.md#ai-coding-agents) does.
+
+### Adding a file, or a skill
+
+Add a file to `references/` when the work is the same area and an agent would load it for the same reasons as the
+skill's other files: a new kind of building block, or a topic that only some changes need. Add a skill when the work
+belongs to another area of the package, so that its description names other changes and needs its own wording.
+
+### Measuring a change to a skill
+
+Run [the skill evaluator](skill-evaluator.md), with and without skills, before a pull request merges that adds a skill
+or changes a description or which `references/` files `SKILL.md` sends an agent to. Put the results in the pull
+request. Include cases the change wasn't written for, so the measurement isn't tuned to the cases it was written
+against, and for a new skill, add cases to the evaluator's `specs/`. Its
+[readme](../../integration/skill-evaluator/readme.md#running-the-agents) says how to run it, from
+`integration/skill-evaluator/`.
+
 ## Capturing what you learn
 
 When something non-obvious costs you time, record it where the next person will be when it matters. A lesson in
