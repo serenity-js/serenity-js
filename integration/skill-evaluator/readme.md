@@ -388,18 +388,24 @@ compared, as their records have them, and a pinned agent whose models do, since 
 much as the skills'. For an agent on `auto`, it reports how many runs answered with each model, in each condition, as
 `autoModels`, and in `comparison.md`'s verdict: a run that used several is counted for each, and one that reported none,
 or whose stream couldn't be read, as `(not reported)`. It lists the runs whose pair in the other condition didn't run,
-as when the evaluation stopped between the two, apart, uncounted.
+as when the evaluation stopped between the two, apart, uncounted. So are the runs that couldn't run, those whose agent
+failed before doing any work, as when it couldn't authenticate: it made no tool call, or left a stream that couldn't
+be read after exiting with an error. A pair of which either run couldn't run isn't a paired run, since the one that did
+run has nothing to be compared with, and the comparison lists both apart. An agent whose runs all failed that way has no
+pair, and is too small to decide.
 
 The comparison ends with a verdict on each agent, and one overall, over every agent's paired runs together, their counts
 added up: `pass`, `fail` or `too small to decide`. It's too small to decide with fewer than `minPairs` pairs of runs, of
-the same case, agent and repeat in both conditions, and, where it would pass, when an agent's version differs between
-the conditions, in the runs compared, or a pinned agent's models do, since the difference may then be theirs, overall
-when any agent's do; `comparison.json` and `comparison.md` say why, as each verdict's `undecided`. A verdict that fails
-a criterion fails, whatever drifted. Otherwise it passes when, over the paired runs:
+the same case, agent and repeat in both conditions, and, where it would pass, when fewer than `minPairs` runs with
+skills were scored on loading, or an agent's version differs between the conditions, in the runs compared, or a pinned
+agent's models do, since the difference may then be theirs, overall when any agent's do; `comparison.json` and
+`comparison.md` say why, as each verdict's `undecided`. A verdict that fails a criterion fails, whatever else is
+undecided. Otherwise it passes when, over the paired runs:
 
 - **Loading** passes in at least `minLoadingPercent`% of the runs with skills it was scored on: those whose case needs a
-  skill file the packages ship, but for agent failures and runs whose stream couldn't be read. With no such run, as
-  when the packages ship none of the files the cases need, loading can't pass, and the verdict fails
+  skill file the packages ship, but for agent failures and runs whose stream couldn't be read. With fewer than
+  `minPairs` such runs, as when the packages ship none of the files the cases need, there's too little to say whether
+  the skills load, and the verdict is too small to decide, not failed
 - **No fewer runs are correct** with skills than without, by count, so a network failure counts as a run that isn't
 - **The pattern rules pass**, as a share of the times they apply, no more than `conventionsAllowancePoints` points less
   often with skills than without. Where none applied without skills, there's nothing to compare with, and this passes;
@@ -439,8 +445,9 @@ didn't start.
 event loop, and it logs every request to the case's `server.jsonl`. Every server listens on the same port,
 `apiServer.port` in `config.json`, 4170 by default, so the URLs a reference names are the same for every case. When
 something else listens on that port, the check refuses to start, before it prepares anything, and says which port it
-is. A project points its test script at the server with a replacement in its `project.json`, of
-`BASE_API_URL=http://api.mathjs.org/v4/` by `BASE_API_URL={{mathjs}}`.
+is. A project points its test script, and the commands in its README, which an agent runs a single spec by, at the server
+with a replacement of each file in its `project.json`, of `BASE_API_URL=http://api.mathjs.org/v4/` by
+`BASE_API_URL={{mathjs}}`.
 
 To check the server's answers against the public APIs, run this from your own terminal, where they're reachable:
 

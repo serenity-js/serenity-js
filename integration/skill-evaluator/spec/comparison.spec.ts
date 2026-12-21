@@ -138,12 +138,96 @@ describe("the comparison's verdict", () => {
         ] });
     });
 
-    it("fails an agent whose runs with skills have no case that needs a skill file the packages ship, whose loading can't pass", () => {
+    it("is too small to decide on loading, rather than failed, where no run with skills was scored on it, as none's case needs a skill file the packages ship", () => {
         const comparison = verdictOf(runs('kiro', { correct: 12, skills: false }), runs('kiro', { correct: 12, skills: false }));
 
-        expect(comparison.byAgent.get('kiro')!.verdict).toMatchObject({ verdict: 'fail', failed: [
-            "loading can't pass: no run with skills was scored on it, as none needed a skill file the packages ship, or none could be scored",
+        expect(comparison.byAgent.get('kiro')!.verdict).toMatchObject({ verdict: 'too small to decide', pairs: 24, failed: [], undecided: [
+            "loading was scored in 0 runs with skills, fewer than the 10 it needs, as the rest needed no skill file the packages ship, or couldn't be scored",
         ] });
+    });
+
+    it('is too small to decide on loading when fewer than 10 runs with skills were scored on it, though more than 10 pairs ran, whatever the loading of those scored', () => {
+        const scoredOnLoading = (count: number) => runs('kiro', { correct: 12, loaded: 0 }).map((record, index) => index < count ? record : { ...record, loading: { ...record.loading, verdict: 'n/a' as const } });
+        const withoutSkills = runs('kiro', { correct: 12, skills: false });
+
+        expect(verdictOf(scoredOnLoading(9), withoutSkills).byAgent.get('kiro')!.verdict).toMatchObject({ verdict: 'too small to decide', pairs: 24, failed: [], undecided: [
+            "loading was scored in 9 runs with skills, fewer than the 10 it needs, as the rest needed no skill file the packages ship, or couldn't be scored",
+        ] });
+        expect(verdictOf(scoredOnLoading(1), withoutSkills).byAgent.get('kiro')!.verdict.undecided).toEqual([
+            "loading was scored in 1 run with skills, fewer than the 10 it needs, as the rest needed no skill file the packages ship, or couldn't be scored",
+        ]);
+        expect(verdictOf(scoredOnLoading(10), withoutSkills).byAgent.get('kiro')!.verdict).toMatchObject({ verdict: 'fail', failed: [
+            'loading passed in 0 of the 10 runs whose case needs a skill file the packages ship, 0%, 80 points below the 80% it needs',
+        ] });
+    });
+
+    it('still fails on a criterion that failed, when loading is too small to decide', () => {
+        const comparison = verdictOf(runs('kiro', { correct: 10, skills: false }), runs('kiro', { correct: 12, skills: false }));
+
+        expect(comparison.byAgent.get('kiro')!.verdict).toMatchObject({ verdict: 'fail', failed: [ '10 correct runs with skills, 12 without: 2 fewer' ], undecided: [] });
+    });
+
+    describe('of an agent whose runs could not run', () => {
+
+        /** `records` whose agent failed before doing any work, as when it can't authenticate: it exited with an error, and made no tool call */
+        const unauthenticated = (records: RunRecord[]) => records.map(record => ({
+            ...record, outcome: 'agent-failure' as const, agentFailure: 'the agent made no tool calls', agentExitCode: 1,
+            trace: record.trace && { ...record.trace, models: [], modelUnreported: true, completedToolCalls: 0 },
+        }));
+
+        it("doesn't count them as paired runs, so that an agent none of whose runs ran is too small to decide, rather than failed", () => {
+            const comparison = verdictOf(
+                [ ...runs('kiro', { correct: 12, of: 12 }), ...unauthenticated(runs('copilot', { correct: 12, of: 12 })) ],
+                [ ...runs('kiro', { correct: 12, of: 12, skills: false }), ...unauthenticated(runs('copilot', { correct: 12, of: 12, skills: false })) ],
+            );
+
+            expect(comparison.byAgent.get('copilot')!.verdict).toMatchObject({ verdict: 'too small to decide', pairs: 0, failed: [], undecided: [ '0 pairs of runs, fewer than the 10 it needs' ] });
+            expect(comparison.byAgent.get('copilot')!.pairs).toBe(0);
+        });
+
+        it("doesn't make the verdict overall fail, counting only the pairs of the agents whose runs ran", () => {
+            const comparison = verdictOf(
+                [ ...runs('kiro', { correct: 12, of: 12 }), ...unauthenticated(runs('copilot', { correct: 12, of: 12 })) ],
+                [ ...runs('kiro', { correct: 12, of: 12, skills: false }), ...unauthenticated(runs('copilot', { correct: 12, of: 12, skills: false })) ],
+            );
+
+            expect(comparison.byAgent.get('kiro')!.verdict).toMatchObject({ verdict: 'pass', pairs: 12 });
+            expect(comparison.overall).toMatchObject({ verdict: 'pass', pairs: 12, failed: [], undecided: [] });
+        });
+
+        it("drops the pair of a run that couldn't run, whichever of the two conditions it ran in, and lists both runs of it", () => {
+            const [ first, ...others ] = runs('kiro', { correct: 12, of: 12 });
+            const comparison = verdictOf([ first, ...others ], [ ...unauthenticated([ runs('kiro', { correct: 12, of: 12, skills: false })[0] ]), ...runs('kiro', { correct: 12, of: 12, skills: false }).slice(1) ]);
+
+            expect(comparison.byAgent.get('kiro')!.pairs).toBe(11);
+            expect(comparison.overall).toMatchObject({ verdict: 'pass', pairs: 11 });
+            expect(comparison.couldntRun.map(({ condition }) => condition)).toEqual([ 'with-skills', 'without-skills' ]);
+            expect(comparison.toMarkdown()).toContain('- kiro-0: kiro on case-0, repeat 1, with skills');
+            expect(comparison.toMarkdown()).toContain('- kiro-0: kiro on case-0, repeat 1, without skills');
+        });
+
+        it('still counts a run whose agent failed after doing some work, which its tests and its checks say something of', () => {
+            const failedLater = runs('kiro', { correct: 12, of: 12 }).map(record => ({ ...record, outcome: 'agent-failure' as const, agentFailure: 'the agent exited with 1', agentExitCode: 1 }));
+            const comparison = verdictOf(failedLater, runs('kiro', { correct: 12, of: 12, skills: false }));
+
+            expect(comparison.byAgent.get('kiro')!.pairs).toBe(12);
+            expect(comparison.couldntRun).toEqual([]);
+        });
+
+        it("counts a run whose stream couldn't be read, after an error, as one that couldn't run", () => {
+            const unreadable = runs('kiro', { correct: 12, of: 12 }).map(record => ({ ...record, outcome: 'agent-failure' as const, agentFailure: 'its stream is not JSON', agentExitCode: 1, trace: null }));
+            const comparison = verdictOf(unreadable, runs('kiro', { correct: 12, of: 12, skills: false }));
+
+            expect(comparison.byAgent.get('kiro')!.pairs).toBe(0);
+        });
+
+        it('says so in comparison.md and comparison.json, apart from the runs whose pair did not run', () => {
+            const comparison = verdictOf(unauthenticated(runs('copilot', { correct: 12, of: 12 })), runs('copilot', { correct: 12, of: 12, skills: false }));
+
+            expect(comparison.toMarkdown()).toContain('## Runs that could not run');
+            expect(comparison.toMarkdown()).not.toContain('## Unpaired runs');
+            expect(JSON.parse(JSON.stringify(comparison)).couldntRun).toHaveLength(24);
+        });
     });
 
     it('passes the pattern rules at exactly 5 points lower, however the shares round, as 10 of 300 against 25 of 300 do', () => {
@@ -209,10 +293,10 @@ describe("the comparison's verdict", () => {
         expect(comparison.overall).toMatchObject({ verdict: 'pass', pairs: 12 });
     });
 
-    it("decides overall on every agent's loading that was scored, so one agent's loading that couldn't be doesn't fail it", () => {
+    it("decides overall on every agent's loading that was scored, so one agent's loading that couldn't be doesn't keep it from passing", () => {
         const comparison = verdictOf([ ...runs('kiro', { correct: 6, of: 12, skills: false }), ...runs('copilot', { correct: 6, of: 12 }) ], [ ...runs('kiro', { correct: 6, of: 12, skills: false }), ...runs('copilot', { correct: 6, of: 12, skills: false }) ]);
 
-        expect(comparison.byAgent.get('kiro')!.verdict.verdict).toBe('fail');
+        expect(comparison.byAgent.get('kiro')!.verdict.verdict).toBe('too small to decide');
         expect(comparison.overall).toMatchObject({ verdict: 'pass', pairs: 24 });
     });
 
@@ -393,7 +477,7 @@ describe("the comparison's verdict", () => {
             '- **copilot** fails: 10 correct runs with skills, 12 without: 2 fewer.',
             '- **overall** fails: 22 correct runs with skills, 24 without: 2 fewer.',
             '',
-            "Each passes with at least 10 pairs of runs, of the same case, agent and repeat in both conditions, the same version of each agent in both, and the same models of each pinned one, when its runs with skills load the skill files their cases need that the packages ship in at least 80% of them, are correct no less often than without, and pass the pattern rules that apply no more than 5 points less often than without. The verdict is a finding, so run's exit code doesn't depend on it.",
+            "Each passes with at least 10 pairs of runs, of the same case, agent and repeat in both conditions, the same version of each agent in both, and the same models of each pinned one, when at least 10 of its runs with skills were scored on loading the skill files their cases need that the packages ship, and they load them in at least 80% of them, are correct no less often than without, and pass the pattern rules that apply no more than 5 points less often than without. The verdict is a finding, so run's exit code doesn't depend on it.",
         ]);
         expect(JSON.parse(JSON.stringify(comparison))).toMatchObject({
             byAgent: { kiro: { verdict: { verdict: 'pass', pairs: 24, failed: [], undecided: [] } }, copilot: { verdict: { verdict: 'fail', pairs: 24 } } },

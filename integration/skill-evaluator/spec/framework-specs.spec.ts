@@ -33,6 +33,22 @@ describe("the framework's specs", { timeout: 30_000 }, () => {
         ]);
     });
 
+    it("point the template's README at the local API server, as they do its test script, so that the commands it gives the agent don't send the tests to the public API, which the sandbox blocks", () => {
+        // as the mocha template's README, at the commit the projects pin, gives the commands that run one spec, or some
+        const readme = [
+            'npx cross-env BASE_API_URL=http://api.mathjs.org/v4/ mocha spec/math-js_api.spec.ts',
+            'npx cross-env BASE_API_URL=http://api.mathjs.org/v4/ mocha --grep "addition"',
+        ].join('\n');
+        const urls = { mathjs: 'http://127.0.0.1:4170/v4/', frankfurter: 'http://127.0.0.1:4170/v1' };
+
+        const projects = [ ...validSpecs(SPECS).projects.values() ];
+
+        expect(projects.length).toBeGreaterThan(0);
+        for (const project of projects) {
+            expect(project.replaced('README.md', readme, urls), project.shown).toBe(readme.replaceAll('http://api.mathjs.org/v4/', urls.mathjs));
+        }
+    });
+
     describe("once a pattern rule's pass example is changed to break the rule", () => {
 
         let temporary: string;
