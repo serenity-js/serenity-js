@@ -26,7 +26,13 @@
       ],
       "scope": "diff",
       "expect": "some",
-      "text": "is(Less|Greater)Than"
+      "rule": {
+        "kind": "call_expression",
+        "has": {
+          "field": "function",
+          "regex": "(^|\\.)is(Less|Greater)Than$"
+        }
+      }
     }
   ]
 }
