@@ -94,7 +94,7 @@ describe("a run's scoring", () => {
     const performed = (overrides: Partial<PerformedRun> = {}): PerformedRun => ({
         id: planned.id, exitCode: 0, durationMs: 60_000, timedOut: false,
         environment: [ 'HOME', 'KIRO_API_KEY', 'PATH' ], sandboxDenials: [], testCommands: [ 'npm test' ], testsRan: true, apiRequests: 1, localServerUnreachable: undefined, pointedElsewhere: [], overrides: [], testsSentTo: [],
-        workingCopy, change, changed: true,
+        workingCopy, change, changed: true, credentials: [],
         ...overrides,
     });
 
@@ -386,14 +386,28 @@ describe("a run's scoring", () => {
         expect(record.failure!.length).toBeLessThan(400);
     });
 
-    it("redacts what looks like a token from why a stream couldn't be read, which the agent wrote", async () => {
-        const stream = `${ JSON.stringify({ type: 'session.start', data: {} }) }\n${ JSON.stringify({ type: 'session.error', data: { message: 'failed with Bearer abc.def-123 and ghp_abc123' } }) }\n${ JSON.stringify({ type: 'result' }) }\n`;
+    it("redacts the credentials from why a stream couldn't be read, which the agent wrote", async () => {
+        const stream = `${ JSON.stringify({ type: 'session.start', data: {} }) }\n${ JSON.stringify({ type: 'session.error', data: { message: 'failed with Bearer made-up-credential-1 and made-up-credential-2' } }) }\n${ JSON.stringify({ type: 'result' }) }\n`;
         writeFileSync(results.run(planned.id).stream, stream);
 
-        const record = await new RunScoring(dependencies()).score({ ...planned, agent: 'copilot' }, found, project, performed({ exitCode: 1 }), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
+        const record = await new RunScoring(dependencies()).score({ ...planned, agent: 'copilot' }, found, project, performed({ exitCode: 1, credentials: [ 'made-up-credential-1', 'made-up-credential-2' ] }), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
 
         expect(record.failure).toContain('failed with Bearer [redacted] and [redacted]');
-        expect(record.failure).not.toContain('abc.def');
+        expect(record.failure).not.toContain('made-up');
+    });
+
+    it("redacts the credentials from every file of the run it saves: the checks' logs and the reply, and from the evidence of its failures", async () => {
+        const credential = 'made-up-credential-1';
+        testLog = `Error: connect EPERM 127.0.0.1:4170 ${ credential }\n`;
+        exitCodes.test = 1;
+        const record = await score(kiroStream({ reply: `Done, with ${ credential }.` }), { run: { credentials: [ credential ], localServerUnreachable: `connect EPERM 127.0.0.1:4170 ${ credential }` } });
+
+        const files = results.run(planned.id);
+        expect(readFileSync(files.reply, 'utf8')).toBe('Done, with [redacted].\n');
+        expect(readFileSync(files.testLog, 'utf8')).not.toContain(credential);
+        expect(readFileSync(files.result, 'utf8')).not.toContain(credential);
+        expect(record.findings.length).toBeGreaterThan(0);
+        expect(JSON.stringify(record)).not.toContain(credential);
     });
 
     it("names the skill files the packages don't ship in the loading of a run without a trace too", async () => {

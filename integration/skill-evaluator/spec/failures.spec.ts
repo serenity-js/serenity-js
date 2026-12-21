@@ -12,7 +12,7 @@ const fixture = (name: string) => readFileSync(join(import.meta.dirname, 'fixtur
 /** What a run that did its work left: its agent exited with 0, its npm test passed, and its sandbox refused nothing */
 const left = (overrides: Partial<FailureEvidence> = {}): FailureEvidence => ({
     exitCode: 0, timedOut: false, agentLog: '', test: { exitCode: 0, log: '', requests: 0 }, port: 4170,
-    sandboxDenials: [], pointedElsewhere: [], testsSentTo: [], localServerUnreachable: undefined,
+    sandboxDenials: [], pointedElsewhere: [], testsSentTo: [], localServerUnreachable: undefined, credentials: [],
     ...overrides,
 });
 
@@ -110,25 +110,47 @@ describe('findingsOf', () => {
         }
     });
 
-    it('redacts what looks like a token from the evidence, as a rejected credential may be quoted with the one that was sent', () => {
-        const [ finding ] = findingsOf(left({ exitCode: 1, agentLog: 'Request failed (401): Bad credentials, Authorization: Bearer abc.def-123 for github_pat_11AAAA22bbbb and ghp_abcdef0123456789\n' }));
+    it('redacts the credentials the evaluator passed from the evidence, as a rejected credential may be quoted with the one that was sent', () => {
+        const [ finding ] = findingsOf(left({ exitCode: 1, agentLog: 'Request failed (401): Bad credentials, Authorization: Bearer made-up-credential-1 for ghp_madeup2\tafter  tab\n', credentials: [ 'made-up-credential-1', 'ghp_madeup2' ] }));
 
-        expect(finding.evidence).toBe('Request failed (401): Bad credentials, Authorization: Bearer [redacted] for [redacted] and [redacted]');
+        expect(finding.evidence).toBe('Request failed (401): Bad credentials, Authorization: Bearer [redacted] for [redacted] after tab');
     });
 
-    it('redacts the tokens that follow a word character, basic credentials and those in a URL, and keeps the evidence to one line', () => {
-        const [ finding ] = findingsOf(left({ exitCode: 1, agentLog: 'Bad credentials: MY_TOKEN_ghp_abc123 Authorization: Basic dXNlcjpwYXNz https://user:s3cret@github.com/x\tafter  tab\n' }));
+    it('redacts a credential before it cuts the evidence, so that it cannot straddle the cut', () => {
+        const credential = 'made-up-credential-abcdefghijklmnopqrstuvwxyz';
+        const [ finding ] = findingsOf(left({ exitCode: 1, agentLog: `Bad credentials ${ 'x'.repeat(285) } ${ credential }\n`, credentials: [ credential ] }));
 
-        expect(finding.evidence).toBe('Bad credentials: MY_TOKEN_[redacted] Authorization: Basic [redacted] https://[redacted]@github.com/x after tab');
+        expect(finding.evidence).not.toContain('made-up');
+        expect(finding.evidence).not.toContain('abcdef');
     });
 
-    it('redacts a password with an @ in it, leaves prose that says Basic alone, and redacts before it cuts, so that a token cannot straddle the cut', () => {
-        const [ url ] = findingsOf(left({ exitCode: 1, agentLog: 'Bad credentials https://user:pa@ss@host/x. Basic authentication was rejected, Basic usage of the API\n' }));
-        const [ straddling ] = findingsOf(left({ exitCode: 1, agentLog: `Bad credentials ${ 'x'.repeat(260) } Bearer abcdefghijklmnopqrstuvwxyz0123456789\n` }));
+    it('redacts a credential from the test command and the refused line a finding names', () => {
+        const credential = 'made-up-credential-1';
+        const command = `KIRO_API_KEY=${ credential } npm test`;
+        const line = `zsh:1: operation not permitted: ${ credential }`;
+        const [ finding ] = findingsOf(left({ sandboxDenials: [ SandboxDenial.of(command, line) ], credentials: [ credential ] }));
 
-        expect(url.evidence).toBe('Bad credentials https://[redacted]@host/x. Basic authentication was rejected, Basic usage of the API');
-        expect(straddling.evidence).not.toContain('abcdef');
-        expect(straddling.evidence.endsWith('…')).toBe(false);
+        expect(finding.evidence).toBe('zsh:1: operation not permitted: [redacted] (in: KIRO_API_KEY=[redacted] npm test)');
+    });
+
+    it("redacts a credential from the other evidence a finding names: the tests' output, and the host the tests were sent to", () => {
+        const credential = 'made-up-credential-1';
+        const evidence = findingsOf(left({
+            test: { exitCode: 1, log: `Error: connect EPERM 127.0.0.1:4170 ${ credential }\n`, requests: 0 },
+            testsSentTo: [ `${ credential }.example.com` ],
+            localServerUnreachable: `connect EPERM 127.0.0.1:4170 ${ credential }`,
+            credentials: [ credential ],
+        })).map(finding => finding.evidence);
+
+        expect(evidence.length).toBeGreaterThan(0);
+        expect(evidence.join()).not.toContain('made-up');
+    });
+
+    it('redacts nothing for an empty credential, and leaves evidence without a credential unchanged, though it looks like a token', () => {
+        const agentLog = 'Bad credentials: Bearer abc.def-123 ghp_looksliketoken https://user:secret@github.com/x\n';
+
+        expect(findingsOf(left({ exitCode: 1, agentLog, credentials: [ '' ] }))[0].evidence).toBe('Bad credentials: Bearer abc.def-123 ghp_looksliketoken https://user:secret@github.com/x');
+        expect(findingsOf(left({ exitCode: 1, agentLog, credentials: [ 'kiro-key-1234' ] }))[0].evidence).toBe('Bad credentials: Bearer abc.def-123 ghp_looksliketoken https://user:secret@github.com/x');
     });
 
     it('names only the first line of a command, and keeps what it names to a line of a log', () => {
@@ -137,17 +159,6 @@ describe('findingsOf', () => {
 
         expect(finding.evidence.split('\n')).toHaveLength(1);
         expect(finding.evidence.length).toBeLessThan(450);
-    });
-
-    it("redacts a URL's password before it cuts a refused command or its line, so that the cut cannot leave the password without its @", () => {
-        const command = `curl ${ 'x'.repeat(100) } https://user:s3cretpassword@host/x\nnpm test`;
-        const line = `zsh:1: operation not permitted: ${ 'y'.repeat(150) } https://user:s3cretpassword@host/x`;
-        const [ finding ] = findingsOf(left({ sandboxDenials: [ SandboxDenial.of(command, line) ] }));
-
-        expect(finding.evidence).not.toContain('s3cret');
-        expect(finding.evidence).not.toContain('user:');
-        expect(SandboxDenial.of(command, line).line).not.toContain('s3cret');
-        expect(JSON.stringify(SandboxDenial.of(command, line).toJSON())).not.toContain('s3cret');
     });
 
     it('names the refused command of a recorded Kiro run that wrote a mock server to /tmp, though its tests ran, as a refused command', () => {

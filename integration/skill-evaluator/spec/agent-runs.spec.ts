@@ -200,6 +200,41 @@ describe("an agent's run", () => {
         expect(performed.change.before.map(({ path }) => path)).toEqual([ 'src/visitors.ts' ]);
     });
 
+    it('redacts the credentials it passed to the agent, by value, from every file it saves: the stream, the log, the diff and the test commands in shell.json', async () => {
+        const leaking: StartAgent = async (command, args, options) => {
+            const finished = await agent()(command, args, options);
+            const shellCommand = 'KIRO_API_KEY=kiro-key npm test';
+            writeFileSync(options.stdout, `${ [
+                { type: 'runStarted', data: { payloadSchema: 'acp' } },
+                { type: 'sessionUpdate', data: { update: { sessionUpdate: 'tool_call', toolCallId: '1', kind: 'execute', rawInput: { command: shellCommand } } } },
+                { type: 'sessionUpdate', data: { update: { sessionUpdate: 'tool_call_update', toolCallId: '1', status: 'completed', rawOutput: 'zsh:1: operation not permitted: /tmp/x kiro-key' } } },
+            ].map(event => JSON.stringify(event)).join('\n') }\n`);
+            writeFileSync(options.stderr, 'Bad credentials for kiro-key\n');
+            writeFileSync(join(options.cwd, 'src', 'farewell.ts'), 'export const key = "kiro-key";\n');
+            return finished;
+        };
+
+        const performed = await perform(leaking);
+
+        const files = new ResultsDirectory(out, nodeFilesystem()).run('aaaa0001');
+        for (const file of [ files.stream, files.agentLog, files.diff, files.shell ]) {
+            expect(readFileSync(file, 'utf8')).not.toContain('kiro-key');
+        }
+        expect(readFileSync(files.stream, 'utf8')).toContain('KIRO_API_KEY=[redacted] npm test');
+        expect(readFileSync(files.agentLog, 'utf8')).toBe('Bad credentials for [redacted]\n');
+        expect(readFileSync(files.diff, 'utf8')).toContain('export const key = "[redacted]"');
+        expect(JSON.parse(readFileSync(files.shell, 'utf8')).testCommands).toEqual([ 'KIRO_API_KEY=[redacted] npm test' ]);
+        expect(performed.testCommands).toEqual([ 'KIRO_API_KEY=[redacted] npm test' ]);
+        expect(performed.credentials).toEqual([ 'kiro-key' ]);
+    });
+
+    it("names only its own agent's credential, and saves a stream that has none as it is", async () => {
+        const performed = await perform(agent(), planned('copilot'));
+
+        expect(performed.credentials).toEqual([ 'github_pat_1' ]);
+        expect(readFileSync(new ResultsDirectory(out, nodeFilesystem()).run('aaaa0001').stream, 'utf8')).toBe('{"type":"runStarted"}\n');
+    });
+
     it('says how the agent did, and which variables its environment held, without their values', async () => {
         const performed = await perform(agent(3, true));
 

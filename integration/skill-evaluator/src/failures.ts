@@ -38,11 +38,11 @@ const MAX_COMMAND = 120;
 const MAX_EVIDENCE = 300;
 
 /**
- * A line as a finding keeps it, whichever file it's from: on one line, without what looks like a token, and cut short.
- * Redacting comes first, so that a token can't survive by straddling the cut
+ * A line as a finding keeps it, whichever file it's from: on one line, without the `credentials` the evaluator passed, and
+ * cut short. Redacting comes first, so that a credential can't survive by straddling the cut
  */
-export function said(line: string): string {
-    const redacted = redact(line).replaceAll(/\s+/g, ' ').trim();
+export function said(line: string, credentials: readonly string[]): string {
+    const redacted = redact(line, credentials).replaceAll(/\s+/g, ' ').trim();
     return [ ...redacted ].length > MAX_EVIDENCE ? `${ [ ...redacted ].slice(0, MAX_EVIDENCE).join('') }…` : redacted;
 }
 
@@ -52,8 +52,8 @@ export function credentialRejectedIn(log: string): string | undefined {
 }
 
 /** The first line of a command, cut to what a finding says of it */
-function commandSaid(command: string): string {
-    const [ first ] = redact(command).split('\n');
+function commandSaid(command: string, credentials: readonly string[]): string {
+    const [ first ] = redact(command, credentials).split('\n');
     return [ ...first ].length > MAX_COMMAND ? `${ [ ...first ].slice(0, MAX_COMMAND).join('') }…` : first;
 }
 
@@ -79,6 +79,8 @@ export interface FailureEvidence {
     readonly testsSentTo: readonly string[];
     /** The line the agent's own tests printed that says they couldn't reach the local API server, which the stream has, or undefined */
     readonly localServerUnreachable: string | undefined;
+    /** The values of the credentials the evaluator passed to the agent, which no finding says */
+    readonly credentials: readonly string[];
 }
 
 /**
@@ -95,14 +97,14 @@ export function findingsOf(run: FailureEvidence): Finding[] {
     const harnessLine = run.test.exitCode === 0 || run.test.requests > 0 ? undefined : localServerUnreachableIn(run.test.log.split('\n').map(line => line.trim()).filter(line => line !== ''), run.port);
     const stopsTests = (denial: SandboxDenial) => denial.keepsChecksFromRunning() && ! run.pointedElsewhere.includes(denial);
     const denied = (cause: Cause, denials: readonly SandboxDenial[]): Finding[] =>
-        denials.map(denial => ({ cause, evidence: said(`${ denial.line } (in: ${ commandSaid(denial.command) })`), file: 'shell.json' as const }));
+        denials.map(denial => ({ cause, evidence: said(`${ denial.line } (in: ${ commandSaid(denial.command, run.credentials) })`, run.credentials), file: 'shell.json' as const }));
     const found: Finding[] = [
-        ...rejected === undefined ? [] : [ { cause: 'credential-rejected' as const, evidence: said(rejected), file: 'agent.log' as const } ],
-        ...harnessLine === undefined ? [] : [ { cause: 'local-server-unreachable' as const, evidence: said(harnessLine), file: 'test.log' as const } ],
-        ...run.localServerUnreachable === undefined ? [] : [ { cause: 'local-server-unreachable' as const, evidence: said(run.localServerUnreachable), file: 'stream.jsonl' as const } ],
+        ...rejected === undefined ? [] : [ { cause: 'credential-rejected' as const, evidence: said(rejected, run.credentials), file: 'agent.log' as const } ],
+        ...harnessLine === undefined ? [] : [ { cause: 'local-server-unreachable' as const, evidence: said(harnessLine, run.credentials), file: 'test.log' as const } ],
+        ...run.localServerUnreachable === undefined ? [] : [ { cause: 'local-server-unreachable' as const, evidence: said(run.localServerUnreachable, run.credentials), file: 'stream.jsonl' as const } ],
         ...denied('tests-refused', run.sandboxDenials.filter(stopsTests)),
         ...denied('commands-refused', run.sandboxDenials.filter(denial => ! stopsTests(denial))),
-        ...run.testsSentTo.map(host => ({ cause: 'requests-blocked' as const, evidence: said(host), file: 'shell.json' as const })),
+        ...run.testsSentTo.map(host => ({ cause: 'requests-blocked' as const, evidence: said(host, run.credentials), file: 'shell.json' as const })),
     ];
     return [ ...new Map(found.map(finding => [ JSON.stringify(finding), finding ])).values() ];
 }

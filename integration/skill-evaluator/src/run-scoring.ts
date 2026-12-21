@@ -11,6 +11,7 @@ import { type FailureEvidence, failureOf, findingsOf, said } from './failures.ts
 import type { Filesystem } from './filesystem.ts';
 import { scoreReads } from './loading.ts';
 import { exitedWithError, outcomeOf, probesFor } from './outcome.ts';
+import { redact } from './redaction.ts';
 import type { ResultsDirectory } from './results/results-directory.ts';
 import type { PlannedRun, RunRecord } from './results/schemas.ts';
 import type { Rule } from './rules.ts';
@@ -83,13 +84,14 @@ export class RunScoring {
 
         // the stream first: another model stops the scoring before the checks run, and nothing of the run's is saved
         const { trace, unreadable } = this.streamOf(planned, performed, files.stream);
+        const { credentials } = performed;
         const model = trace && modelProblem(models[planned.agent], trace.models);
         if (model?.stop) {
             throw new StopsTheEvaluation(`run ${ planned.id }: ${ model.stop }`);
         }
 
         const before = server.requests().length;
-        const { tsc, test } = await this.checked(planned, found, project, performed.workingCopy, files, server.urls);
+        const { tsc, test } = this.withoutCredentials(await this.checked(planned, found, project, performed.workingCopy, files, server.urls), files, credentials);
         const checks = server.requests().slice(before).filter(request => ! request.probe).length;
 
         // what the run's files say went wrong around it, and which of it stopped the run, as whose problem it was
@@ -125,9 +127,21 @@ export class RunScoring {
                 testsSentTo: [ ...performed.testsSentTo ],
             },
         };
-        filesystem.writeFile(files.reply, trace?.reply ? `${ trace.reply }\n` : '');
+        filesystem.writeFile(files.reply, trace?.reply ? redact(`${ trace.reply }\n`, credentials) : '');
         results.saveResult(record);
         return record;
+    }
+
+    /** The checks' results, and their logs, without the `credentials` the evaluator passed, which the checks are not given, but the project's code could print */
+    private withoutCredentials(checked: { tsc: CheckResult, test: CheckResult }, files: { tscLog: string, testLog: string }, credentials: readonly string[]): { tsc: CheckResult, test: CheckResult } {
+        const { filesystem } = this.dependencies;
+        for (const file of [ files.tscLog, files.testLog ]) {
+            const written = filesystem.readFile(file);
+            if (written !== undefined && redact(written, credentials) !== written) {
+                filesystem.writeFile(file, redact(written, credentials));
+            }
+        }
+        return { tsc: { ...checked.tsc, log: redact(checked.tsc.log, credentials) }, test: { ...checked.test, log: redact(checked.test.log, credentials) } };
     }
 
     /** What the run's files say, as findingsOf reads them: the agent's log, by its name, next to result.json, rather than by a path that names whoever ran the evaluation */
@@ -138,7 +152,7 @@ export class RunScoring {
             test: { exitCode: test.exitCode, log: test.log, requests: testRequests },
             port,
             sandboxDenials: performed.sandboxDenials, pointedElsewhere: performed.pointedElsewhere,
-            testsSentTo: performed.testsSentTo, localServerUnreachable: performed.localServerUnreachable,
+            testsSentTo: performed.testsSentTo, localServerUnreachable: performed.localServerUnreachable, credentials: performed.credentials,
         };
     }
 
@@ -164,7 +178,7 @@ export class RunScoring {
             const stopped = performed.timedOut ? 'the timeout stopped the agent, and it' : `${ exited }, and`;
             // the adapters' errors may quote the stream, as Copilot's session errors do, which the agent wrote
             const line = (error instanceof Error ? error.message : String(error)).split('\n')[0];
-            const why = stream === undefined ? 'the agent left no stream' : said(line);
+            const why = stream === undefined ? 'the agent left no stream' : said(line, performed.credentials);
             return { trace: null, unreadable: `${ stopped } left a stream that couldn't be read: ${ why }` };
         }
     }

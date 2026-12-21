@@ -1,13 +1,13 @@
-// Text that may quote a credential, as a finding or a refusal keeps it: what looks like a token is replaced, before
-// anything cuts the text short, so that a cut can't leave a token without the characters that make it recognisable.
+// The credentials the evaluator passes to an agent, which are the only ones a run has, are known when the run starts, so
+// what a run saves has each of them replaced by value, wherever it appears, and before anything cuts the text short.
 
-/**
- * What looks like a token, which a line that quotes a rejected credential may carry along: a bearer or basic one, one of
- * GitHub's, however it's named in the line, or the user and password of a URL
- */
-const TOKENS = /\b[Bb]earer\s+[\w.~+/=-]+|\b[Bb]asic\s+(?=[\w+/-]*(?:[a-z][A-Z]|[\d+/=]))[\w+/-]{8,}={0,2}|(?:gh[pousr]_|github_pat_)\w+|(?<=:\/\/)[^/\s:@]+:[^/\s]+(?=@[^@\s/]*(?:[/\s]|$))/g;
+/** What takes the place of a credential */
+const REDACTED = '[redacted]';
 
-/** `text` without what looks like a token, which `[redacted]` takes the place of, after the word "Bearer" or "Basic" where one names it */
-export function redact(text: string): string {
-    return text.replaceAll(TOKENS, match => (/^(?:bearer|basic)\s/i.test(match) ? `${ match.split(/\s/)[0] } [redacted]` : '[redacted]'));
+/** `text` with each of the `credentials`, as it's written and as JSON would write it, replaced by `[redacted]`; an empty one is not */
+export function redact(text: string, credentials: readonly string[]): string {
+    const spellings = credentials.filter(credential => credential !== '').flatMap(credential => [ credential, JSON.stringify(credential).slice(1, -1) ]);
+    // the longer first, so that a credential that's part of another doesn't leave the rest of it behind
+    return [ ...new Set(spellings) ].sort((one, other) => other.length - one.length)
+        .reduce((redacted, spelling) => redacted.replaceAll(spelling, REDACTED), text);
 }

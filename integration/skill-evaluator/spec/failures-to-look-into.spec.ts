@@ -38,7 +38,7 @@ describe('the failures to look into, in the comparison', () => {
     it("lists a run the set-up stopped, with its agent, case, the cause and the line of agent.log that says so, as a recorded Copilot run's credential was rejected", () => {
         const [ line ] = findingsOf({
             exitCode: 1, timedOut: false, agentLog: fixture('copilot-cli.rejected-credential.agent.txt'), test: { exitCode: 0, log: '', requests: 0 }, port: 4170,
-            sandboxDenials: [], pointedElsewhere: [], testsSentTo: [], localServerUnreachable: undefined,
+            sandboxDenials: [], pointedElsewhere: [], testsSentTo: [], localServerUnreachable: undefined, credentials: [],
         });
         const comparison = compare([ found(copilot0, [ line ], 'setup-failure') ], withoutSkills);
 
@@ -62,7 +62,7 @@ describe('the failures to look into, in the comparison', () => {
         const sandboxDenials = adapterOf('kiro').sandboxDenials(fixture('kiro-v3.mock-server-in-tmp.jsonl'), [ '/work/runs/c967713b' ]);
         const comparison = compare([ found(kiro0, findingsOf({
             exitCode: 0, timedOut: false, agentLog: '', test: { exitCode: 0, log: '', requests: 0 }, port: 4170,
-            sandboxDenials, pointedElsewhere: [], testsSentTo: [], localServerUnreachable: undefined,
+            sandboxDenials, pointedElsewhere: [], testsSentTo: [], localServerUnreachable: undefined, credentials: [],
         })) ], withoutSkills);
 
         expect(comparison.failuresToLookInto).toHaveLength(1);

@@ -354,12 +354,16 @@ files say, by whose problem it was:
 | `sandbox-failure` | The agent attempted tool calls, and its sandbox refused its tests or type check, as `sandbox-denials.ts` recognises | `shell.json` has a refusal that keeps them from running, which the agent didn't cause by pointing the project's directories elsewhere |
 | `agent-failure` | The agent crashed, exiting with an error the timeout didn't cause, or exited without attempting a tool call, or left a stream that couldn't be read after a crash or a timeout, with no sign of either cause above | The agent's exit code and its stream |
 
+Whatever a run saves, its stream, logs, `shell.json`, reply, diff and the evidence of its failures, has the credentials the
+evaluator gave its agent, `KIRO_API_KEY` or `COPILOT_GITHUB_TOKEN`, replaced by `[redacted]`, by value, wherever they
+appear. Those are the only credentials a run has; anything else that looks like a token is kept as it is.
+
 Each says in `failure` what stopped the run, and names the file that says so. An agent failure's says that nothing in the
 run points to its credential, the set-up or its sandbox, so the agent's own is what's left. Tool calls that fail for
 other reasons, such as a command that exited with an error, aren't a failure: an agent that attempted tool calls did the
 work, and the run is `correct`, `incorrect` or `no-change`, by what it left. A refusal of other commands, such as of a
 mock server the agent wrote to `/tmp`, doesn't stop a run either. The evidence a finding keeps is one line, cut to 300
-characters, with what looks like a token redacted, and the comparison shows it as code. A `result.json` from before
+characters, and the comparison shows it as code. A `result.json` from before
 these outcomes, with an `agentFailure`, or a `network-failure`, and no `findings`, is refused by its schema.
 
 A run whose diff changes nothing in the project is a `no-change`, never `correct`, whatever the checks say: the project is
