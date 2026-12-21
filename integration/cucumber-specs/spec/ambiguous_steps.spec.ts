@@ -1,7 +1,7 @@
 import 'mocha';
 
 import { expect, ifExitCodeIsOtherThan, logOutput, PickEvent } from '@integration/testing-tools';
-import { ActivityFinished, ActivityStarts, SceneFinished, SceneFinishes, SceneStarts, SceneTagged, TestRunnerDetected } from '@serenity-js/core/events';
+import { SceneFinished, SceneFinishes, SceneStarts, SceneTagged, StepFinished, StepStarts, TestRunnerDetected } from '@serenity-js/core/events';
 import { CorrelationId, ExecutionFailedWithError, FeatureTag, Name } from '@serenity-js/core/model';
 
 import { cucumber, cucumberVersion } from '../src';
@@ -24,8 +24,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                     })
                     .next(TestRunnerDetected, event => expect(event.name).to.equal(new Name('Cucumber')))
                     .next(SceneTagged, event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises a passing scenario')))
-                    .next(ActivityStarts, event => expect(event.details.name).to.equal(new Name('Given a step that passes')))
-                    .next(ActivityFinished, event => {
+                    .next(StepStarts, event => expect(event.details.name).to.equal(new Name('Given a step that passes')))
+                    .next(StepFinished, event => {
                         expect(event.outcome).to.be.instanceOf(ExecutionFailedWithError);
 
                         const error = (event.outcome as ExecutionFailedWithError).error;

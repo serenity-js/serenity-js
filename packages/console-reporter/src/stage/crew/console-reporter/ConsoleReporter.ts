@@ -9,6 +9,8 @@ import {
     InteractionStarts,
     SceneFinished,
     SceneStarts,
+    StepFinished,
+    StepStarts,
     TaskFinished,
     TaskStarts,
     TestRunFinished,
@@ -284,6 +286,41 @@ export class ConsoleReporter implements ListensToDomainEvents {
         this.printer.println(this.theme.outcome(outcome, outcome.error.stack));
     }
 
+    private printActivityStarts(e: TaskStarts | StepStarts): void {
+
+        this.printer.indent();
+
+        if (! this.firstErrors.get(e.sceneId.value)?.alreadyRecorded()) {
+            this.printer.println(e.details.name.value);
+        }
+    }
+
+    private printActivityFinished(e: TaskFinished | StepFinished): void {
+
+        this.printer.outdent();
+
+        if (e.outcome instanceof ProblemIndication) {
+            this.printer.indent();
+            this.printer.indent();
+
+            if (! this.firstErrors.get(e.sceneId.value).alreadyRecorded()) {
+                this.printer.println(this.theme.outcome(e.outcome, this.iconFrom(e.outcome), `${ e.outcome.error }`));
+            }
+
+            this.printer.outdent();
+            this.printer.outdent();
+
+            this.firstErrors.get(e.sceneId.value).recordIfNeeded(e.outcome.error);
+        }
+
+        else if (! (e.outcome instanceof ExecutionSuccessful)) {
+            this.printer.indent();
+            this.printer.println(this.iconFrom(e.outcome), e.details.name.value);
+
+            this.printer.outdent();
+        }
+    }
+
     private printScene(sceneId: CorrelationId): void {
         const events = this.eventQueues.drainQueueFor(sceneId);
 
@@ -301,15 +338,8 @@ export class ConsoleReporter implements ListensToDomainEvents {
                     this.printer.println();
                 })
 
-                .when(TaskStarts, (e: TaskStarts) => {
-
-                    this.printer.indent();
-
-                    if (! this.firstErrors.get(e.sceneId.value)?.alreadyRecorded()) {
-                        this.printer.println(e.details.name.value);
-                    }
-
-                })
+                .when(TaskStarts, (e: TaskStarts) => this.printActivityStarts(e))
+                .when(StepStarts, (e: StepStarts) => this.printActivityStarts(e))
                 .when(InteractionStarts, (e: InteractionStarts) => {
 
                     this.startTimes.recordStartOf(e);
@@ -359,32 +389,8 @@ export class ConsoleReporter implements ListensToDomainEvents {
                     this.artifacts.record(e);
 
                 })
-                .when(TaskFinished, (e: TaskFinished) => {
-
-                    this.printer.outdent();
-
-                    if (e.outcome instanceof ProblemIndication) {
-                        this.printer.indent();
-                        this.printer.indent();
-
-                        if (! this.firstErrors.get(e.sceneId.value).alreadyRecorded()) {
-                            this.printer.println(this.theme.outcome(e.outcome, this.iconFrom(e.outcome), `${ e.outcome.error }`));
-                        }
-
-                        this.printer.outdent();
-                        this.printer.outdent();
-
-                        this.firstErrors.get(e.sceneId.value).recordIfNeeded(e.outcome.error);
-                    }
-
-                    else if (! (e.outcome instanceof ExecutionSuccessful)) {
-                        this.printer.indent();
-                        this.printer.println(this.iconFrom(e.outcome), e.details.name.value);
-
-                        this.printer.outdent();
-                    }
-
-                })
+                .when(TaskFinished, (e: TaskFinished) => this.printActivityFinished(e))
+                .when(StepFinished, (e: StepFinished) => this.printActivityFinished(e))
                 .when(SceneFinished, (e: SceneFinished) => {
 
                     this.summary.record(e.details, e.outcome, this.startTimes.eventDurationOf(e));

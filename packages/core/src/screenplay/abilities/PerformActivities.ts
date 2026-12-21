@@ -43,6 +43,7 @@ export class PerformActivities extends Ability {
         const sceneId    = this.stage.currentSceneId();
         const details    = this.detailsOf(this.nameOf(activity), activity.instantiationLocation());
         const activityId = this.stage.assignNewActivityId(details);
+        const actorName  = new Name(this.actor.name);
 
         const [ activityStarts, activityFinished ] = activity instanceof Interaction
             ? [ InteractionStarts, InteractionFinished ]
@@ -54,6 +55,7 @@ export class PerformActivities extends Ability {
                     sceneId,
                     activityId,
                     details,
+                    actorName,
                     this.stage.currentTime()
                 )
             );
@@ -68,12 +70,13 @@ export class PerformActivities extends Ability {
                     activityId,
                     this.detailsOf(name, activity.instantiationLocation()),
                     new ExecutionSuccessful(),
+                    actorName,
                     this.stage.currentTime()
                 )
             );
         }
         catch (error) {
-            this.stage.announce(new activityFinished(sceneId, activityId, details, this.outcomeFor(error), this.stage.currentTime()));
+            this.stage.announce(new activityFinished(sceneId, activityId, details, this.outcomeFor(error), actorName, this.stage.currentTime()));
             throw error;
         }
         finally {

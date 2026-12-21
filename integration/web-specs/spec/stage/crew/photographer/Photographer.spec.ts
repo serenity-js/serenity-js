@@ -11,6 +11,7 @@ import {
     ExecutionSkipped,
     ExecutionSuccessful,
     ImplementationPending,
+    Name,
     Outcome,
 } from '@serenity-js/core/model';
 import { Photographer, TakePhotosOfFailures } from '@serenity-js/web';
@@ -27,7 +28,7 @@ describe('Photographer', () => {
             .to.throw(LogicError, `Photographer needs to be assigned to the Stage before it can be notified of any DomainEvents`);
     });
 
-    describe(`when there's no actor in the spotlight`, () => {
+    describe(`when no actor has appeared on the stage`, () => {
 
         given(
             new ExecutionSkipped(),
@@ -41,8 +42,8 @@ describe('Photographer', () => {
 
             givenFollowingEvents(
                 new SceneStarts(sceneId, defaultCardScenario),
-                new TaskStarts(sceneId, activityId, pickACard),
-                new TaskFinished(sceneId, activityId, pickACard, outcome),
+                new TaskStarts(sceneId, activityId, pickACard, new Name('Alice')),
+                new TaskFinished(sceneId, activityId, pickACard, outcome, new Name('Alice')),
                 new SceneFinishes(sceneId, outcome),
                 new SceneFinished(sceneId, defaultCardScenario, outcome),
                 new TestRunFinished(new ExecutionSuccessful()),

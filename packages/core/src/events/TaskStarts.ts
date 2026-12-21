@@ -1,6 +1,6 @@
 import type { JSONObject } from 'tiny-types';
 
-import { ActivityDetails, CorrelationId } from '../model/index.js';
+import { ActivityDetails, CorrelationId, Name } from '../model/index.js';
 import { Timestamp } from '../screenplay/index.js';
 import { ActivityStarts } from './ActivityStarts.js';
 
@@ -13,6 +13,7 @@ export class TaskStarts extends ActivityStarts {
             CorrelationId.fromJSON(o.sceneId as string),
             CorrelationId.fromJSON(o.activityId as string),
             ActivityDetails.fromJSON(o.details as JSONObject),
+            Name.fromJSON(o.actorName as string),
             Timestamp.fromJSON(o.timestamp as string),
         );
     }

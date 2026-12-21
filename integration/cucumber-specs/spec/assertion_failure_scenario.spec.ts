@@ -2,7 +2,7 @@ import 'mocha';
 
 import { expect, ifExitCodeIsOtherThan, logOutput, PickEvent } from '@integration/testing-tools';
 import { AssertionError } from '@serenity-js/core';
-import { ActivityFinished, ActivityStarts, SceneFinished, SceneFinishes, SceneStarts, SceneTagged, TestRunnerDetected } from '@serenity-js/core/events';
+import { SceneFinished, SceneFinishes, SceneStarts, SceneTagged, StepFinished, StepStarts, TestRunnerDetected } from '@serenity-js/core/events';
 import { CorrelationId, ExecutionFailedWithAssertionError, FeatureTag, Name } from '@serenity-js/core/model';
 
 import { cucumber, cucumberVersion } from '../src';
@@ -24,8 +24,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                     })
                     .next(TestRunnerDetected,  event => expect(event.name).to.equal(new Name('Cucumber')))
                     .next(SceneTagged,         event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises a scenario failing due to an assertion error')))
-                    .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Given a step that fails with an assertion error')))
-                    .next(ActivityFinished,    event => {
+                    .next(StepStarts,      event => expect(event.details.name).to.equal(new Name('Given a step that fails with an assertion error')))
+                    .next(StepFinished,    event => {
                         expect(event.outcome).to.be.instanceOf(ExecutionFailedWithAssertionError);
                         expect((event.outcome as ExecutionFailedWithAssertionError).error).to.be.instanceOf(AssertionError);
                     })
@@ -56,8 +56,8 @@ describe(`Serenity/JS with Cucumber ${ cucumberVersion() }`, function () {
                     })
                     .next(TestRunnerDetected,  event => expect(event.name).to.equal(new Name('Cucumber')))
                     .next(SceneTagged,         event => expect(event.tag).to.equal(new FeatureTag('Serenity/JS recognises a scenario failing due to an assertion error')))
-                    .next(ActivityStarts,      event => expect(event.details.name).to.equal(new Name('Given a step that fails with a non-Serenity assertion error')))
-                    .next(ActivityFinished,    event => {
+                    .next(StepStarts,      event => expect(event.details.name).to.equal(new Name('Given a step that fails with a non-Serenity assertion error')))
+                    .next(StepFinished,    event => {
                         expect(event.outcome).to.be.instanceOf(ExecutionFailedWithAssertionError);
                         expect((event.outcome as ExecutionFailedWithAssertionError).error.constructor.name).to.equal('AssertionError');
                     })

@@ -11,8 +11,8 @@ import {
     SceneFinishes,
     SceneStarts,
     SceneTagged,
-    TaskFinished,
-    TaskStarts,
+    StepFinished,
+    StepStarts,
     TestRunFinished,
     TestRunFinishes,
     TestRunnerDetected,
@@ -128,8 +128,8 @@ export class SerenityReporterForJasmine implements JasmineReporter {
                 const activityId = this.serenity.assignNewActivityId(activityDetails);
 
                 this.emit(
-                    new TaskStarts(sceneId, activityId, activityDetails, this.serenity.currentTime()),
-                    new TaskFinished(sceneId, activityId, activityDetails, this.failureOutcomeFrom(failedExpectation), this.serenity.currentTime()),
+                    new StepStarts(sceneId, activityId, activityDetails, this.serenity.currentTime()),
+                    new StepFinished(sceneId, activityId, activityDetails, this.failureOutcomeFrom(failedExpectation), this.serenity.currentTime()),
                 );
             });
         }
