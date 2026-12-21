@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.50.0](https://github.com/serenity-js/serenity-js/compare/v3.49.3...v3.50.0) (2026-12-21)
+
+### Bug Fixes
+
+* **deps:** update html reporter dependencies ([3ac8e7c](https://github.com/serenity-js/serenity-js/commit/3ac8e7c71aac5dbd8024fdc97de1e902fd468c73))
+* **deps:** update playwright dependencies to ~1.66.1 ([8705c4e](https://github.com/serenity-js/serenity-js/commit/8705c4ece8d4f81601570ce45d9ab0523f565684))
+* **deps:** update tiny-types to 2.1.0 ([bf29a13](https://github.com/serenity-js/serenity-js/commit/bf29a132e9d0fe6ece2fd8bb0ce4311e1fa40e51))
+* **html-reporter:** measure screenshot times of previously saved outlines from their first step ([7f7d86d](https://github.com/serenity-js/serenity-js/commit/7f7d86dde2c258bef3f7f0e60acbb863dcf1c993))
+* **html-reporter:** play the selected run's video in the execution history ([990f495](https://github.com/serenity-js/serenity-js/commit/990f49568269ab56d5686c8b6e734d7c259f0b0c)), closes [#3637](https://github.com/serenity-js/serenity-js/issues/3637)
+* **html-reporter:** select a step's own screenshot when examples of an outline share a step name ([191a3a6](https://github.com/serenity-js/serenity-js/commit/191a3a60f2643c5d51f43d5b13e0e9960a70fcaa))
+* **html-reporter:** show a Scenario Outline's screenshots and each run's own steps ([3d54dc7](https://github.com/serenity-js/serenity-js/commit/3d54dc75fc260779a46118acd3f343eab06930a7)), closes [#3669](https://github.com/serenity-js/serenity-js/issues/3669)
+
+### Features
+
+* **html-reporter:** expose a scenario's execution history through ScenarioDetailView ([2ab28f0](https://github.com/serenity-js/serenity-js/commit/2ab28f091ea4c150d5db8e1e1f0f7d62553ba423))
+
+
 ## [3.49.3](https://github.com/serenity-js/serenity-js/compare/v3.49.2...v3.49.3) (2026-12-18)
 
 ### Bug Fixes

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.50.0](https://github.com/serenity-js/serenity-js/compare/v3.49.3...v3.50.0) (2026-12-21)
+
+### Bug Fixes
+
+* **deps:** update dependency koa to v3.3.1 ([8a3f45c](https://github.com/serenity-js/serenity-js/commit/8a3f45cff563c83912679e714c0c6aaeb584cd27))
+
+
 ## [3.49.3](https://github.com/serenity-js/serenity-js/compare/v3.49.2...v3.49.3) (2026-12-18)
 
 ### Bug Fixes

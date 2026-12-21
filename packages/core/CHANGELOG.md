@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.50.0](https://github.com/serenity-js/serenity-js/compare/v3.49.3...v3.50.0) (2026-12-21)
+
+### Bug Fixes
+
+* **deps:** update tiny-types to 2.1.0 ([bf29a13](https://github.com/serenity-js/serenity-js/commit/bf29a132e9d0fe6ece2fd8bb0ce4311e1fa40e51))
+
+### Features
+
+* **core:** add the serenity-js-screenplay skill, and the evaluator that measures it ([#3639](https://github.com/serenity-js/serenity-js/issues/3639)) ([2064e87](https://github.com/serenity-js/serenity-js/commit/2064e87d5a490f026bcb19cba2254803aec0db76))
+* **core:** improved how agents find the serenity-js-screenplay skill and its references ([#3682](https://github.com/serenity-js/serenity-js/issues/3682)) ([6d2191e](https://github.com/serenity-js/serenity-js/commit/6d2191efbe91e5eb941ae823891f665bfb229a71))
+
+
 ## [3.49.3](https://github.com/serenity-js/serenity-js/compare/v3.49.2...v3.49.3) (2026-12-18)
 
 ### Performance Improvements
