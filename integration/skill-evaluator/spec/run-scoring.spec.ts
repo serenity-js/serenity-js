@@ -14,6 +14,7 @@ import { ResultsDirectory } from '../src/results/results-directory.ts';
 import type { PlannedRun } from '../src/results/schemas.ts';
 import { Change, gitDirectoryDiff } from '../src/rules.ts';
 import { RunScoring, type RunScoringDependencies, StopsTheEvaluation } from '../src/run-scoring.ts';
+import { SandboxDenial } from '../src/sandbox-denials.ts';
 import { Specs } from '../src/specs.ts';
 import { type WorkingCopy, WorkingCopyPaths } from '../src/working-copy-paths.ts';
 
@@ -26,7 +27,7 @@ const planned: PlannedRun = { id: 'aaaa0001', agent: 'kiro', case: 'greet-a-visi
 
 /** A Kiro stream, as its adapter reads it: the model it answered with, its tool calls, each completed, and its reply */
 const kiroStream = ({ model = 'claude-sonnet-5.5', calls = [ { kind: 'execute', rawInput: { command: 'npm test' } } ], reply = 'Done.' }: {
-    model?: string, calls?: Array<{ kind: string, rawInput: Record<string, unknown> }>, reply?: string,
+    model?: string, calls?: Array<{ kind: string, rawInput: Record<string, unknown>, status?: string }>, reply?: string,
 } = {}) => `${ [
     { type: 'runStarted', data: { payloadSchema: 'acp' } },
     { type: 'sessionUpdate', data: { update: { sessionUpdate: 'config_option_update', configOptions: [ { id: 'model', currentValue: model } ] } } },
@@ -34,6 +35,8 @@ const kiroStream = ({ model = 'claude-sonnet-5.5', calls = [ { kind: 'execute', 
     { type: 'sessionUpdate', data: { update: { sessionUpdate: 'agent_message_chunk', content: { text: reply } } } },
     { type: 'sessionUpdate', data: { update: { sessionUpdate: '_meta', _meta: { kiro: { kind: 'session_usage', credits: [ { usage: 0.42 } ] } } } } },
 ].map(event => JSON.stringify(event)).join('\n') }\n`;
+
+const fixtureFile = (name: string) => readFileSync(join(import.meta.dirname, 'fixtures', name), 'utf8');
 
 const readsTheSkill = { kind: 'read', rawInput: { path: '/w/.kiro/skills/writing-greetings/SKILL.md' } };
 
@@ -47,6 +50,10 @@ describe("a run's scoring", () => {
     let requests: ServerRequest[];
     let ran: Array<{ command: string, args: string[], cwd: string, logFile: string, timeoutMinutes: number, directories: Record<string, string>, visitorsLeft: boolean }>;
     let exitCodes: { tsc: number, test: number };
+    /** What the harness's npm test printed, which its test.log has */
+    let testLog: string;
+    /** How many requests of the local API server the harness's npm test makes */
+    let testRequests: number;
     let unreachable: string[];
     let probed: string[][];
 
@@ -57,9 +64,9 @@ describe("a run's scoring", () => {
         const tsc = args.includes('tsc');
         writeFileSync(logFile, `${ command } ${ args.join(' ') }\n`);
         if (! tsc) {
-            requests.push(request(), request());
+            requests.push(...Array.from({ length: testRequests }, () => request()));
         }
-        return { exitCode: tsc ? exitCodes.tsc : exitCodes.test, log: '', sandboxed: true };
+        return { exitCode: tsc ? exitCodes.tsc : exitCodes.test, log: tsc ? '' : testLog, sandboxed: true };
     };
 
     /** A change to src/greeting.ts that declares a constant and compares loosely on the line it added, and declares another constant on a line it didn't */
@@ -87,14 +94,14 @@ describe("a run's scoring", () => {
     const performed = (overrides: Partial<PerformedRun> = {}): PerformedRun => ({
         id: planned.id, exitCode: 0, durationMs: 60_000, timedOut: false,
         environment: [ 'HOME', 'KIRO_API_KEY', 'PATH' ], sandboxDenials: [], testCommands: [ 'npm test' ], testsRan: true, apiRequests: 1, localServerUnreachable: undefined, pointedElsewhere: [], overrides: [], testsSentTo: [],
-        workingCopy, change, changed: true,
+        workingCopy, change, changed: true, credentials: [],
         ...overrides,
     });
 
     /** Scores a run whose agent left `stream`, having made `agentRequests` requests of the local API server */
     const score = async (stream: string, { run: overrides = {}, agentRequests = 1, with: given = {} }: { run?: Partial<PerformedRun>, agentRequests?: number, with?: Partial<RunScoringDependencies> } = {}) => {
         writeFileSync(results.run(planned.id).stream, stream);
-        return new RunScoring(dependencies(given)).score(planned, found, project, performed(overrides), { urls, requests: () => [ ...requests ] }, agentRequests);
+        return new RunScoring(dependencies(given)).score(planned, found, project, performed(overrides), { urls, port: 4170, requests: () => [ ...requests ] }, agentRequests);
     };
 
     beforeEach(() => {
@@ -108,6 +115,8 @@ describe("a run's scoring", () => {
         requests = [ request() ];
         ran = [];
         exitCodes = { tsc: 0, test: 0 };
+        testLog = '';
+        testRequests = 2;
         unreachable = [];
         probed = [];
     });
@@ -118,7 +127,7 @@ describe("a run's scoring", () => {
 
         expect(record).toEqual({
             id: 'aaaa0001', agent: 'kiro', case: 'greet-a-visitor', repeat: 1,
-            outcome: 'correct', agentFailure: null, agentExitCode: 0, timedOut: false, durationMs: 60_000,
+            outcome: 'correct', failure: null, findings: [], agentExitCode: 0, timedOut: false, durationMs: 60_000,
             tsc: { exitCode: 0 }, test: { exitCode: 0 }, testAttempts: 1, unreachable: [],
             trace: {
                 agentVersion: 'kiro 3.5.0', models: [ 'claude-sonnet-5.5' ], modelAnswered: true, modelUnreported: false, autoMode: null,
@@ -180,14 +189,109 @@ describe("a run's scoring", () => {
         expect(results.hasResult(planned.id)).toBe(false);
     });
 
-    it('is an agent failure when the agent exited with an error, before it timed out, or made no tool calls, whatever the checks say', async () => {
+    it("is an agent failure when the agent crashed, before it timed out, or attempted no tool call, whatever the checks say, and says so's with no sign of another cause", async () => {
         const exited = await score(kiroStream(), { run: { exitCode: 1 } });
         const idle = await score(kiroStream({ calls: [] }));
         const timedOut = await score(kiroStream(), { run: { exitCode: 143, timedOut: true } });
 
-        expect([ exited.outcome, exited.agentFailure ]).toEqual([ 'agent-failure', 'the agent exited with 1' ]);
-        expect([ idle.outcome, idle.agentFailure ]).toEqual([ 'agent-failure', 'the agent made no tool calls' ]);
-        expect([ timedOut.outcome, timedOut.agentFailure, timedOut.timedOut ]).toEqual([ 'correct', null, true ]);
+        expect([ exited.outcome, exited.failure ]).toEqual([ 'agent-failure', "the agent crashed: it exited with 1, with no sign that its credential, the evaluator's set-up or its sandbox stopped it" ]);
+        expect([ idle.outcome, idle.failure ]).toEqual([ 'agent-failure', "the agent exited without attempting a tool call, with no sign that its credential, the evaluator's set-up or its sandbox stopped it" ]);
+        expect([ timedOut.outcome, timedOut.failure, timedOut.timedOut ]).toEqual([ 'correct', null, true ]);
+    });
+
+    it('scores a run whose every tool call failed for other reasons, such as a command that exited with an error, by what it left, rather than as a failure', async () => {
+        const failing = kiroStream({ calls: [ { kind: 'execute', status: 'failed', rawInput: { command: 'npm test' } } ] });
+
+        const correct = await score(failing);
+        expect([ correct.outcome, correct.failure, correct.trace?.completedToolCalls, correct.trace?.attemptedToolCalls ]).toEqual([ 'correct', null, 0, 1 ]);
+
+        exitCodes = { tsc: 2, test: 1 };
+        expect((await score(failing)).outcome).toBe('incorrect');
+        expect((await score(failing, { run: { changed: false } })).outcome).toBe('no-change');
+    });
+
+    describe('when something other than the agent stopped the run', () => {
+
+        const rejected = fixtureFile('copilot-cli.rejected-credential.agent.txt');
+        const copilot: PlannedRun = { ...planned, agent: 'copilot' };
+
+        it("is a setup failure when the agent's service rejected its credential, naming the line of agent.log, as in a recorded Copilot run", async () => {
+            writeFileSync(results.run(planned.id).agentLog, rejected);
+            writeFileSync(results.run(planned.id).stream, fixtureFile('copilot-cli.rejected-credential.jsonl'));
+
+            const record = await new RunScoring(dependencies()).score(copilot, found, project, performed({ exitCode: 1, changed: false }), { urls, port: 4170, requests: () => [ ...requests ] }, 0);
+
+            expect(record).toMatchObject({
+                outcome: 'setup-failure', trace: null, agentExitCode: 1,
+                failure: "the agent's service rejected its credential: Failed to fetch PAT user login (401): GitHub returned: Bad credentials; see agent.log",
+                findings: [ { cause: 'credential-rejected', evidence: 'Failed to fetch PAT user login (401): GitHub returned: Bad credentials', file: 'agent.log' } ],
+            });
+            expect(results.result(planned.id)).toEqual(record);
+        });
+
+        it('is an agent failure, not a setup failure, when the agent crashed and its log says nothing of a credential', async () => {
+            writeFileSync(results.run(planned.id).agentLog, 'Segmentation fault\n');
+            writeFileSync(results.run(planned.id).stream, fixtureFile('copilot-cli.rejected-credential.jsonl'));
+
+            const record = await new RunScoring(dependencies()).score(copilot, found, project, performed({ exitCode: 1 }), { urls, port: 4170, requests: () => [ ...requests ] }, 0);
+
+            expect([ record.outcome, record.findings ]).toEqual([ 'agent-failure', [] ]);
+        });
+
+        it("is a setup failure when the harness's npm test failed because it couldn't reach the local API server, though the probe answers", async () => {
+            exitCodes = { tsc: 0, test: 1 };
+            testLog = 'Calculation\n  1) adds up\n\nError: connect EPERM 127.0.0.1:4170\n';
+            testRequests = 0;
+
+            const record = await score(kiroStream());
+
+            expect(record).toMatchObject({
+                outcome: 'setup-failure',
+                failure: "npm test couldn't reach the local API server: Error: connect EPERM 127.0.0.1:4170; see test.log",
+                findings: [ { cause: 'local-server-unreachable', evidence: 'Error: connect EPERM 127.0.0.1:4170', file: 'test.log' } ],
+            });
+        });
+
+        it('scores a run as incorrect, not as a setup failure, when its npm test printed a failed connection to the local API server, which answered it, as code the agent wrote could print', async () => {
+            exitCodes = { tsc: 0, test: 1 };
+            testLog = 'Error: connect EPERM 127.0.0.1:4170\n';
+
+            const record = await score(kiroStream());
+
+            expect([ record.outcome, record.findings ]).toEqual([ 'incorrect', [] ]);
+        });
+
+        it("is a sandbox failure when the agent attempted tool calls and its sandbox refused the project's tests, whatever the checks say", async () => {
+            const refused = SandboxDenial.of('npm test', 'Error: Cannot read package config /Users/user/.nvm/npm/package.json: operation not permitted.');
+
+            const record = await score(kiroStream(), { run: { sandboxDenials: [ refused ] } });
+
+            expect(record).toMatchObject({
+                outcome: 'sandbox-failure', agentExitCode: 0,
+                failure: "the sandbox refused the agent's tests or type check: Error: Cannot read package config /Users/user/.nvm/npm/package.json: operation not permitted. (in: npm test); see shell.json",
+                findings: [ { cause: 'tests-refused', file: 'shell.json' } ],
+            });
+        });
+
+        it('scores a run whose sandbox refused only other commands as it would any, and lists what it refused in its findings', async () => {
+            const refused = SandboxDenial.of("cat > /tmp/mock.js <<'EOF'\nEOF", 'zsh:1: operation not permitted: /tmp/mock.js');
+
+            const record = await score(kiroStream(), { run: { sandboxDenials: [ refused ], testsSentTo: [ 'api.mathjs.org' ] } });
+
+            expect(record.outcome).toBe('correct');
+            expect(record.failure).toBeNull();
+            expect(record.findings).toEqual([
+                { cause: 'commands-refused', evidence: "zsh:1: operation not permitted: /tmp/mock.js (in: cat > /tmp/mock.js <<'EOF')", file: 'shell.json' },
+                { cause: 'requests-blocked', evidence: 'api.mathjs.org', file: 'shell.json' },
+            ]);
+        });
+
+        it("lists the line the agent's own tests printed when they couldn't reach the local API server, though npm test of the harness passed", async () => {
+            const record = await score(kiroStream(), { run: { localServerUnreachable: 'Error: connect EPERM 127.0.0.1:4170' } });
+
+            expect(record.outcome).toBe('correct');
+            expect(record.findings).toEqual([ { cause: 'local-server-unreachable', evidence: 'Error: connect EPERM 127.0.0.1:4170', file: 'stream.jsonl' } ]);
+        });
     });
 
     it("fails a run's loading when it didn't read a skill file its case needs, and says which", async () => {
@@ -247,16 +351,16 @@ describe("a run's scoring", () => {
             loading: { verdict: 'n/a', needed: [ 'writing-greetings/SKILL.md' ], read: [], missing: [], unshipped: [] },
             tsc: { exitCode: 0 }, test: { exitCode: 0 },
         });
-        expect(exited.agentFailure).toMatch(/^the agent exited with 1, and left a stream that couldn't be read: the stream doesn't look like Kiro's/);
+        expect(exited.failure).toMatch(/^the agent crashed: it exited with 1, and left a stream that couldn't be read: the stream doesn't look like Kiro's/);
         // the run's log by its name, next to result.json, rather than by a path that names whoever ran the evaluation
-        expect(exited.agentFailure).toMatch(/; see agent\.log$/);
-        expect(exited.agentFailure).not.toContain(root);
+        expect(exited.failure).toMatch(/; see agent\.log$/);
+        expect(exited.failure).not.toContain(root);
         expect(exited.loading.why).toBe("the agent's stream couldn't be read, so it says nothing of the skill files it read");
         expect(results.result(planned.id)).toEqual(exited);
 
         const stopped = await score('{"type":\n{"type":"runStarted"}\n', { run: { exitCode: 143, timedOut: true } });
         expect([ stopped.outcome, stopped.trace ]).toEqual([ 'agent-failure', null ]);
-        expect(stopped.agentFailure).toMatch(/^the timeout stopped the agent, and it left a stream that couldn't be read: line 1 of the stream isn't JSON/);
+        expect(stopped.failure).toMatch(/^the timeout stopped the agent, and it left a stream that couldn't be read: line 1 of the stream isn't JSON/);
 
         const stoppedAtZero = await score('{"type":\n{"type":"runStarted"}\n', { run: { exitCode: 0, timedOut: true } });
         expect([ stoppedAtZero.outcome, stoppedAtZero.trace ]).toEqual([ 'agent-failure', null ]);
@@ -265,9 +369,9 @@ describe("a run's scoring", () => {
     it('is an agent failure, without a trace, when the agent exited with an error and left no stream at all', async () => {
         rmSync(results.run(planned.id).stream, { force: true });
 
-        const record = await new RunScoring(dependencies()).score(planned, found, project, performed({ exitCode: 1 }), { urls, requests: () => [ ...requests ] }, 1);
+        const record = await new RunScoring(dependencies()).score(planned, found, project, performed({ exitCode: 1 }), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
 
-        expect([ record.outcome, record.trace, record.agentFailure ]).toEqual([ 'agent-failure', null, "the agent exited with 1, and left a stream that couldn't be read: the agent left no stream; see agent.log" ]);
+        expect([ record.outcome, record.trace, record.failure ]).toEqual([ 'agent-failure', null, "the agent crashed: it exited with 1, and left a stream that couldn't be read: the agent left no stream; see agent.log" ]);
     });
 
     it("keeps only the first line of why a stream couldn't be read, as long as a line of a log, whatever the agent wrote in it", async () => {
@@ -275,11 +379,45 @@ describe("a run's scoring", () => {
         const stream = `${ JSON.stringify({ type: 'session.start', data: {} }) }\n${ JSON.stringify({ type: 'session.error', data: { message: said } }) }\n${ JSON.stringify({ type: 'result' }) }\n`;
         writeFileSync(results.run(planned.id).stream, stream);
 
-        const record = await new RunScoring(dependencies()).score({ ...planned, agent: 'copilot' }, found, project, performed({ exitCode: 1 }), { urls, requests: () => [ ...requests ] }, 1);
+        const record = await new RunScoring(dependencies()).score({ ...planned, agent: 'copilot' }, found, project, performed({ exitCode: 1 }), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
 
-        expect(record.agentFailure).toMatch(/^the agent exited with 1, and left a stream that couldn't be read: the Copilot session failed: x+…; see agent\.log$/);
-        expect(record.agentFailure).not.toContain('second line');
-        expect(record.agentFailure!.length).toBeLessThan(400);
+        expect(record.failure).toMatch(/^the agent crashed: it exited with 1, and left a stream that couldn't be read: the Copilot session failed: x+…; see agent\.log$/);
+        expect(record.failure).not.toContain('second line');
+        expect(record.failure!.length).toBeLessThan(400);
+    });
+
+    it("redacts the credentials from why a stream couldn't be read, which the agent wrote", async () => {
+        const stream = `${ JSON.stringify({ type: 'session.start', data: {} }) }\n${ JSON.stringify({ type: 'session.error', data: { message: 'failed with Bearer made-up-credential-1 and made-up-credential-2' } }) }\n${ JSON.stringify({ type: 'result' }) }\n`;
+        writeFileSync(results.run(planned.id).stream, stream);
+
+        const record = await new RunScoring(dependencies()).score({ ...planned, agent: 'copilot' }, found, project, performed({ exitCode: 1, credentials: [ 'made-up-credential-1', 'made-up-credential-2' ] }), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
+
+        expect(record.failure).toContain('failed with Bearer [redacted] and [redacted]');
+        expect(record.failure).not.toContain('made-up');
+    });
+
+    it("redacts the credentials from every file of the run it saves: the checks' logs and the reply, and from the evidence of its failures", async () => {
+        const credential = 'made-up-credential-1';
+        testLog = `Error: connect EPERM 127.0.0.1:4170 ${ credential }\n`;
+        exitCodes.test = 1;
+        const record = await score(kiroStream({ reply: `Done, with ${ credential }.` }), { run: { credentials: [ credential ], localServerUnreachable: `connect EPERM 127.0.0.1:4170 ${ credential }` } });
+
+        const files = results.run(planned.id);
+        expect(readFileSync(files.reply, 'utf8')).toBe('Done, with [redacted].\n');
+        expect(readFileSync(files.testLog, 'utf8')).not.toContain(credential);
+        expect(readFileSync(files.result, 'utf8')).not.toContain(credential);
+        expect(record.findings.length).toBeGreaterThan(0);
+        expect(JSON.stringify(record)).not.toContain(credential);
+    });
+
+    it('redacts the credentials from the evidence of the pattern rules, which quotes the lines of the code the agent wrote', async () => {
+        const credential = 'made-up-credential-1';
+        const leaking = Change.of([ { path: 'src/greeting.ts', content: `export const greet = (name: string) => name == "${ credential }";\n`, addedLines: new Set([ 1 ]) } ]);
+        const record = await score(kiroStream(), { run: { change: leaking, credentials: [ credential ] } });
+
+        expect(record.verdicts.flatMap(({ evidence }) => evidence).length).toBeGreaterThan(0);
+        expect(readFileSync(results.run(planned.id).result, 'utf8')).not.toContain(credential);
+        expect(JSON.stringify(record)).not.toContain(credential);
     });
 
     it("names the skill files the packages don't ship in the loading of a run without a trace too", async () => {
@@ -293,7 +431,7 @@ describe("a run's scoring", () => {
         expect(results.hasResult(planned.id)).toBe(false);
 
         rmSync(results.run(planned.id).stream);
-        await expect(new RunScoring(dependencies()).score(planned, found, project, performed(), { urls, requests: () => [ ...requests ] }, 1))
+        await expect(new RunScoring(dependencies()).score(planned, found, project, performed(), { urls, port: 4170, requests: () => [ ...requests ] }, 1))
             .rejects.toThrow(`the agent left no stream, in ${ results.run(planned.id).stream }`);
     });
 
@@ -309,7 +447,7 @@ describe("a run's scoring", () => {
         const unshipped = { unshippedOf: () => [ '@serenity-js/mocha/serenity-js-writing-tests/SKILL.md' ] };
         const recorded = async (agent: PlannedRun['agent'], fixture: string) => {
             writeFileSync(results.run(planned.id).stream, readFileSync(join(import.meta.dirname, 'fixtures', fixture), 'utf8'));
-            return new RunScoring(dependencies(unshipped)).score({ ...planned, agent }, needing, project, performed(), { urls, requests: () => [ ...requests ] }, 1);
+            return new RunScoring(dependencies(unshipped)).score({ ...planned, agent }, needing, project, performed(), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
         };
 
         it('passes a run that read every file of theirs the packages ship, and lists the rest next to the verdict, as a recorded Kiro run did', async () => {
@@ -342,7 +480,7 @@ describe("a run's scoring", () => {
         needingNone.definition.skills = [];
         const scoreNeedingNone = (stream: string) => {
             writeFileSync(results.run(planned.id).stream, stream);
-            return new RunScoring(dependencies()).score(planned, needingNone, project, performed(), { urls, requests: () => [ ...requests ] }, 1);
+            return new RunScoring(dependencies()).score(planned, needingNone, project, performed(), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
         };
 
         expect((await scoreNeedingNone(kiroStream({ calls: [ readsTheSkill ] }))).loading).toEqual({
@@ -384,7 +522,7 @@ describe("a run's scoring", () => {
         ].map(event => JSON.stringify(event)).join('\n') }\n`;
         writeFileSync(results.run(planned.id).stream, stream);
 
-        const record = await new RunScoring(dependencies()).score(copilot, found, project, performed(), { urls, requests: () => [ ...requests ] }, 1);
+        const record = await new RunScoring(dependencies()).score(copilot, found, project, performed(), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
 
         expect([ record.trace!.agentVersion, record.usage.premiumRequests, record.trace!.models ]).toEqual([ '1.0.114', 1, [ 'claude-sonnet-5.5' ] ]);
     });

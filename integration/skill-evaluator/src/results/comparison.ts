@@ -6,8 +6,9 @@ import { type Agent, AGENTS } from '../agents/index.ts';
 import { exitedWithError } from '../outcome.ts';
 import { AUTO } from '../runs.ts';
 import type { ProjectName } from '../work.ts';
+import { type CauseToLookInto, failuresToLookInto, failuresToLookIntoMarkdown } from './failures-to-look-into.ts';
 import type { RunRecord, VerdictThresholds } from './schemas.ts';
-import { points, type Share, shown, Summary } from './summary.ts';
+import { isScored, points, type Share, shown, Summary } from './summary.ts';
 
 /**
  * A share in both conditions, and the difference, with skills less without, in points, or null where either has no
@@ -82,7 +83,7 @@ export class ComparisonVerdict {
     }
 
     readonly verdict: VerdictOutcome;
-    /** The pairs of runs it's decided on */
+    /** The pairs of runs it's decided on: those whose runs were both scored */
     readonly pairs: number;
     /** Each criterion that failed, saying by how much; none unless the verdict is a fail */
     readonly failed: readonly string[];
@@ -142,14 +143,15 @@ interface Drifted {
 const inEach = ({ withSkills, withoutSkills }: Drifted) => `${ withSkills } with skills, ${ withoutSkills } without`;
 
 /**
- * Whether the agent failed before doing any work, as when it couldn't authenticate: it made no tool call, or it exited
- * with an error without the timeout stopping it, and left a stream that couldn't be read. Its code and the skills it
- * loaded say nothing about the condition, and nor does its pair's in the other one, so neither counts as a paired run.
- * An agent that failed after doing some work, or that the timeout stopped, did something to compare, and so did one
- * whose every call failed, such as an edit and failing tests in a single shell call: it attempted the work.
+ * Whether the run couldn't run, so that it says nothing of the condition, and nor does its pair in the other one, so
+ * neither counts as a paired run. The evaluator's set-up stopped it, such as a credential its service rejected, or the
+ * agent's sandbox refused its tests or type check. Or the agent failed before doing any work, as when it exited
+ * without attempting a tool call, or crashed and left a stream that couldn't be read. An agent that crashed after doing
+ * some work, or that the timeout stopped, did something to compare, and so did one whose every call failed, such as an
+ * edit and failing tests in a single shell call: it attempted the work.
  */
-const couldntRun = ({ outcome, trace, agentExitCode, timedOut }: RunRecord) => outcome === 'agent-failure'
-    && (trace === null ? exitedWithError({ exitCode: agentExitCode, timedOut }) !== undefined : trace.attemptedToolCalls === 0);
+const couldntRun = ({ outcome, trace, agentExitCode, timedOut }: RunRecord) => outcome === 'setup-failure' || outcome === 'sandbox-failure'
+    || (outcome === 'agent-failure' && (trace === null ? exitedWithError({ exitCode: agentExitCode, timedOut }) !== undefined : trace.attemptedToolCalls === 0));
 
 /** What drifted, as the comparison's drift says it */
 const driftShown = (drifted: Drifted) => `${ drifted.what }: ${ inEach(drifted) }`;
@@ -252,17 +254,25 @@ export class Comparison {
                 conventions: compared(withStats.conventions, withoutStats.conventions),
                 loading: withStats.loading,
             };
-            const verdict = ComparisonVerdict.of(theirsWith.length, shares, thresholds, drifted.map(each => driftSaid('its', each)));
+            // a pair counts towards the minimum only where both its runs were scored, as the shares the verdict compares are
+            const scoredPairs = theirsWith.filter(record => isScored(record) && isScored(theirsWithout.find(other => keyOf(other) === keyOf(record))!)).length;
+            const verdict = ComparisonVerdict.of(scoredPairs, shares, thresholds, drifted.map(each => driftSaid('its', each)));
             const autoModels = onAuto ? { withSkills: modelCounts(theirsWith), withoutSkills: modelCounts(theirsWithout) } : null;
             return [ agent, { pairs: theirsWith.length, ...shares, drift, autoModels, verdict } ] as const;
         }));
         const agents = [ ...byAgent.values() ];
-        const overall = ComparisonVerdict.of(agents.reduce((total, { pairs }) => total + pairs, 0), {
+        const overall = ComparisonVerdict.of(agents.reduce((total, { verdict }) => total + verdict.pairs, 0), {
             correct: compared(added(agents.map(({ correct }) => correct.withSkills)) ?? NONE, added(agents.map(({ correct }) => correct.withoutSkills)) ?? NONE),
             conventions: compared(added(agents.map(({ conventions }) => conventions.withSkills)) ?? NONE, added(agents.map(({ conventions }) => conventions.withoutSkills)) ?? NONE),
             loading: added(agents.map(({ loading }) => loading)),
         }, thresholds, [ ...driftedBy ].flatMap(([ agent, drifted ]) => drifted.map(each => driftSaid(`${ agent }'s`, each))));
-        return new Comparison(byAgent, inOne, unpaired, couldntRunHere, overall, thresholds);
+        // every run of either condition, paired or not: what the set-up and the sandbox did to a run is worth looking into
+        // whether or not the comparison counts it
+        const lookInto = failuresToLookInto([
+            ...allWithSkills.map(record => ({ record, condition: 'with-skills' as const })),
+            ...allWithoutSkills.map(record => ({ record, condition: 'without-skills' as const })),
+        ]);
+        return new Comparison(byAgent, inOne, unpaired, couldntRunHere, lookInto, overall, thresholds);
     }
 
     readonly byAgent: ReadonlyMap<Agent, AgentComparison>;
@@ -272,21 +282,24 @@ export class Comparison {
     readonly unpaired: readonly UnpairedRun[];
     /** The runs of the agents in both conditions that couldn't run, and those of their pairs that did, which aren't counted either */
     readonly couldntRun: readonly UnpairedRun[];
+    /** The runs of either condition that the evaluator's set-up or the agent's sandbox stopped, or whose sandbox refused commands or blocked requests, by cause, which aren't ignored */
+    readonly failuresToLookInto: readonly CauseToLookInto[];
     /** The verdict on every agent's paired runs together */
     readonly overall: ComparisonVerdict;
     readonly thresholds: VerdictThresholds;
 
-    private constructor(byAgent: ReadonlyMap<Agent, AgentComparison>, inOneCondition: readonly Agent[], unpaired: readonly UnpairedRun[], couldntRun: readonly UnpairedRun[], overall: ComparisonVerdict, thresholds: VerdictThresholds) {
+    private constructor(byAgent: ReadonlyMap<Agent, AgentComparison>, inOneCondition: readonly Agent[], unpaired: readonly UnpairedRun[], couldntRun: readonly UnpairedRun[], failuresToLookInto: readonly CauseToLookInto[], overall: ComparisonVerdict, thresholds: VerdictThresholds) {
         this.byAgent = byAgent;
         this.inOneCondition = inOneCondition;
         this.unpaired = unpaired;
         this.couldntRun = couldntRun;
+        this.failuresToLookInto = failuresToLookInto;
         this.overall = overall;
         this.thresholds = thresholds;
     }
 
     toJSON(): object {
-        return { byAgent: Object.fromEntries(this.byAgent), inOneCondition: this.inOneCondition, unpaired: this.unpaired, couldntRun: this.couldntRun, overall: this.overall, thresholds: this.thresholds };
+        return { byAgent: Object.fromEntries(this.byAgent), inOneCondition: this.inOneCondition, unpaired: this.unpaired, couldntRun: this.couldntRun, failuresToLookInto: this.failuresToLookInto, overall: this.overall, thresholds: this.thresholds };
     }
 
     toMarkdown(): string {
@@ -322,10 +335,12 @@ export class Comparison {
                 '',
                 '## Runs that could not run',
                 '',
-                "Runs whose agent failed before doing any work, as when it couldn't authenticate, and those of their pairs that did run, which the comparison doesn't count:",
+                "Runs that couldn't run, as when the agent's service rejected its credential, its sandbox refused its tests, or it made no tool call, and those of their pairs that did run, which the comparison doesn't count:",
                 '',
                 ...this.couldntRun.map(run => `- ${ run.id }: ${ run.agent } on ${ run.case }, repeat ${ run.repeat }, ${ run.condition === 'with-skills' ? 'with skills' : 'without skills' }`),
             ],
+            '',
+            ...failuresToLookIntoMarkdown(this.failuresToLookInto),
             '',
             ...this.verdictMarkdown(),
             '',

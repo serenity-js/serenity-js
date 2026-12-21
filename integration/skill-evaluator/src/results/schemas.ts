@@ -5,10 +5,11 @@
 import { z } from 'zod';
 
 import { AGENTS } from '../agents/index.ts';
+import { CAUSES, FINDING_FILES } from '../failures.ts';
 import { APIS, type Outcome } from '../outcome.ts';
 import { isSafeName } from '../working-copy-paths.ts';
 
-export const OUTCOMES = [ 'correct', 'incorrect', 'network-failure', 'agent-failure', 'no-change' ] as const satisfies readonly Outcome[];
+export const OUTCOMES = [ 'correct', 'incorrect', 'setup-failure', 'sandbox-failure', 'agent-failure', 'no-change' ] as const satisfies readonly Outcome[];
 export const VERDICTS = [ 'pass', 'fail', 'n/a' ] as const;
 
 const aString = z.string({ error: 'a string' });
@@ -78,14 +79,22 @@ export const ShellRecord = z.strictObject({
 }, { error: 'an object' });
 export type ShellRecord = z.infer<typeof ShellRecord>;
 
+/** What a run's files say went wrong around it: the cause, the line, command or host that says so, and the file of the run's directory it's in */
+const Finding = z.strictObject({
+    cause: z.enum(CAUSES, { error: `one of ${ CAUSES.join(', ') }` }),
+    evidence: aString,
+    file: z.enum(FINDING_FILES, { error: `one of ${ FINDING_FILES.join(', ') }` }),
+}, { error: 'an object' });
+
 export const RunRecord = z.strictObject({
     id: name, agent: agentId, case: name, repeat: aRepeat,
     outcome,
-    agentFailure: aString.nullable(),                   // why the agent didn't do the work, for an agent failure
+    failure: aString.nullable(),                        // why the run couldn't run, whose problem it was, for a setup, sandbox or agent failure
+    findings: z.array(Finding, { error: 'a list' }),    // what the run's files say went wrong around it, even in a run that was scored, to look into
     agentExitCode: z.int({ error: 'a whole number' }), timedOut: aBoolean, durationMs: aNumber,
     tsc: Exit, test: Exit, testAttempts: aRepeat,
     unreachable: z.array(z.enum(APIS, { error: `one of ${ APIS.join(', ') }` }), { error: 'a list' }),
-    // null for an agent failure whose stream couldn't be read, which says nothing of what the agent did
+    // null for a failure whose stream couldn't be read, which says nothing of what the agent did
     trace: z.strictObject({
         agentVersion: aString, models: strings, modelAnswered: aBoolean, modelUnreported: aBoolean,
         autoMode: AutoMode.nullable(),                  // Copilot's choice, with a pin of "auto"

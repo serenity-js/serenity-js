@@ -7,9 +7,11 @@ import type { PerformedRun } from './agent-runs.ts';
 import { adapterOf, type Agent } from './agents/index.ts';
 import type { ApiServerUrls, ServerRequest } from './api-server.ts';
 import type { CaseProjects, CheckCommand, CheckResult } from './case-references.ts';
+import { type FailureEvidence, failureOf, findingsOf, said } from './failures.ts';
 import type { Filesystem } from './filesystem.ts';
 import { scoreReads } from './loading.ts';
-import { agentFailureOf, exitedWithError, outcomeOf, probesFor } from './outcome.ts';
+import { exitedWithError, outcomeOf, probesFor } from './outcome.ts';
+import { redact } from './redaction.ts';
 import type { ResultsDirectory } from './results/results-directory.ts';
 import type { PlannedRun, RunRecord } from './results/schemas.ts';
 import type { Rule } from './rules.ts';
@@ -26,9 +28,6 @@ import type { WorkingCopy } from './working-copy-paths.ts';
 export class StopsTheEvaluation extends Error {
     override readonly name = 'StopsTheEvaluation';
 }
-
-/** How much of why a stream couldn't be read a run's agent failure keeps: about a line of a log */
-const MAX_REASON = 300;
 
 export interface RunScoringDependencies {
     /** Finds the project's directories in a working copy, to empty before the checks */
@@ -55,9 +54,11 @@ export interface RunScoringDependencies {
     unshippedOf: (found: Case) => readonly string[];
 }
 
-/** The local API server, as a run's scoring uses it: its URLs, which the probes are made of, and the requests it logged */
+/** The local API server, as a run's scoring uses it: its URLs, which the probes are made of, its port, and the requests it logged */
 export interface ScoringServer {
     urls: ApiServerUrls;
+    /** The port it listens on, which a connection that failed names */
+    port: number;
     requests(): ServerRequest[];
 }
 
@@ -83,24 +84,26 @@ export class RunScoring {
 
         // the stream first: another model stops the scoring before the checks run, and nothing of the run's is saved
         const { trace, unreadable } = this.streamOf(planned, performed, files.stream);
+        const { credentials } = performed;
         const model = trace && modelProblem(models[planned.agent], trace.models);
         if (model?.stop) {
             throw new StopsTheEvaluation(`run ${ planned.id }: ${ model.stop }`);
         }
 
         const before = server.requests().length;
-        const { tsc, test } = await this.checked(planned, found, project, performed.workingCopy, files, server.urls);
+        const { tsc, test } = this.withoutCredentials(await this.checked(planned, found, project, performed.workingCopy, files, server.urls), files, credentials);
         const checks = server.requests().slice(before).filter(request => ! request.probe).length;
 
-        // the agent's log by its name, next to result.json, rather than by a path that names whoever ran the evaluation
-        const agentFailure = trace
-            ? agentFailureOf({ exitCode: performed.exitCode, timedOut: performed.timedOut, completedToolCalls: trace.completedToolCalls })
-            : `${ unreadable }; see ${ basename(files.agentLog) }`;
+        // what the run's files say went wrong around it, and which of it stopped the run, as whose problem it was
+        const findings = findingsOf(this.evidenceOf(performed, files.agentLog, test, checks, server.port));
+        const unreadableSaid = trace ? undefined : `${ unreadable }; see ${ basename(files.agentLog) }`;
+        const failure = failureOf({ findings, exitCode: performed.exitCode, timedOut: performed.timedOut, attemptedToolCalls: trace?.attemptedToolCalls, unreadable: unreadableSaid });
 
         const record: RunRecord = {
             id: planned.id, agent: planned.agent, case: planned.case, repeat: planned.repeat,
-            outcome: outcomeOf({ tsc, test, networkFailure: false, agentFailure, changed: performed.changed }),
-            agentFailure: agentFailure ?? null,
+            outcome: outcomeOf({ tsc, test, failure, changed: performed.changed }),
+            failure: failure?.why ?? null,
+            findings,
             agentExitCode: performed.exitCode, timedOut: performed.timedOut, durationMs: performed.durationMs,
             tsc: { exitCode: tsc.exitCode }, test: { exitCode: test.exitCode }, testAttempts: 1, unreachable: [],
             trace: trace && {
@@ -116,7 +119,7 @@ export class RunScoring {
             },
             loading: this.loadingOf(found, trace),
             verdicts: rules.flatMap(rule => rule.patterns ? [ { rule: rule.name, verdict: rule.patterns.verdictOn(performed.change) } ] : [])
-                .map(({ rule, verdict }) => ({ rule, verdict: verdict.verdict.name, evidence: [ ...verdict.evidence ] })),
+                .map(({ rule, verdict }) => ({ rule, verdict: verdict.verdict.name, evidence: verdict.evidence.map(line => redact(line, credentials)) })),
             environment: {
                 agent: [ ...performed.environment ],
                 checksSandboxed: tsc.sandboxed === true && test.sandboxed === true,
@@ -124,14 +127,38 @@ export class RunScoring {
                 testsSentTo: [ ...performed.testsSentTo ],
             },
         };
-        filesystem.writeFile(files.reply, trace?.reply ? `${ trace.reply }\n` : '');
+        filesystem.writeFile(files.reply, trace?.reply ? redact(`${ trace.reply }\n`, credentials) : '');
         results.saveResult(record);
         return record;
     }
 
+    /** The checks' results, and their logs, without the `credentials` the evaluator passed, which the checks are not given, but the project's code could print */
+    private withoutCredentials(checked: { tsc: CheckResult, test: CheckResult }, files: { tscLog: string, testLog: string }, credentials: readonly string[]): { tsc: CheckResult, test: CheckResult } {
+        const { filesystem } = this.dependencies;
+        for (const file of [ files.tscLog, files.testLog ]) {
+            const written = filesystem.readFile(file);
+            if (written !== undefined && redact(written, credentials) !== written) {
+                filesystem.writeFile(file, redact(written, credentials));
+            }
+        }
+        return { tsc: { ...checked.tsc, log: redact(checked.tsc.log, credentials) }, test: { ...checked.test, log: redact(checked.test.log, credentials) } };
+    }
+
+    /** What the run's files say, as findingsOf reads them: the agent's log, by its name, next to result.json, rather than by a path that names whoever ran the evaluation */
+    private evidenceOf(performed: PerformedRun, agentLogFile: string, test: CheckResult, testRequests: number, port: number): FailureEvidence {
+        return {
+            exitCode: performed.exitCode, timedOut: performed.timedOut,
+            agentLog: this.dependencies.filesystem.readFile(agentLogFile) ?? '',
+            test: { exitCode: test.exitCode, log: test.log, requests: testRequests },
+            port,
+            sandboxDenials: performed.sandboxDenials, pointedElsewhere: performed.pointedElsewhere,
+            testsSentTo: performed.testsSentTo, localServerUnreachable: performed.localServerUnreachable, credentials: performed.credentials,
+        };
+    }
+
     /**
      * What the agent's stream says it did, or, when the stream can't be read, or isn't there, why not, in a line. That's
-     * an agent failure only for an agent that exited with an error, or that the timeout stopped: one that exited with 0
+     * an agent failure only for an agent that crashed, or that the timeout stopped: one that exited with 0
      * and left a stream its adapter can't read, or none, is a run that can't be scored, which this throws for.
      */
     private streamOf(planned: PlannedRun, performed: PerformedRun, file: string): { trace: Trace, unreadable: undefined } | { trace: null, unreadable: string } {
@@ -151,7 +178,7 @@ export class RunScoring {
             const stopped = performed.timedOut ? 'the timeout stopped the agent, and it' : `${ exited }, and`;
             // the adapters' errors may quote the stream, as Copilot's session errors do, which the agent wrote
             const line = (error instanceof Error ? error.message : String(error)).split('\n')[0];
-            const why = stream === undefined ? 'the agent left no stream' : line.length > MAX_REASON ? `${ [ ...line ].slice(0, MAX_REASON).join('') }…` : line;
+            const why = stream === undefined ? 'the agent left no stream' : said(line, performed.credentials);
             return { trace: null, unreadable: `${ stopped } left a stream that couldn't be read: ${ why }` };
         }
     }

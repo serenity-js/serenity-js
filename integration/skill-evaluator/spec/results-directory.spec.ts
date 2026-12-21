@@ -12,7 +12,7 @@ const planned: PlannedRun = { id: 'aaaa0001', agent: 'kiro', case: '9-new-interf
 
 const record: RunRecord = {
     id: planned.id, agent: planned.agent, case: planned.case, repeat: planned.repeat,
-    outcome: 'correct', agentFailure: null, agentExitCode: 0, timedOut: false, durationMs: 1,
+    outcome: 'correct', failure: null, findings: [], agentExitCode: 0, timedOut: false, durationMs: 1,
     tsc: { exitCode: 0 }, test: { exitCode: 0 }, testAttempts: 1, unreachable: [],
     trace: { agentVersion: 'kiro-cli 3.5.0', models: [ 'claude-sonnet-5.5' ], modelAnswered: true, modelUnreported: false, autoMode: null, completedToolCalls: 1, attemptedToolCalls: 1, shellCommands: [], skillReads: [ { file: 'serenity-js-screenplay/SKILL.md', via: 'skill-tool' } ], streamCutOff: false },
     usage: { credits: 0.5, premiumRequests: null, nanoAiu: null, costUsd: null, tokens: null },
@@ -109,13 +109,14 @@ describe('ResultsDirectory', () => {
 
     it('refuses a file with a field that is wrong, missing, or one it does not take, naming each by its path and the file', () => {
         const files = filesystem();
-        const { agentFailure: _, ...withoutAgentFailure } = record;
-        files.writeFile('/out/b/runs/aaaa0001/result.json', JSON.stringify({ ...withoutAgentFailure, outcome: 'fine', trace: { ...record.trace!, models: 'claude' }, verdicts: [ { ...record.verdicts[0], scoredBy: 'me' } ] }));
+        const { failure: _, ...withoutFailure } = record;
+        files.writeFile('/out/b/runs/aaaa0001/result.json', JSON.stringify({ ...withoutFailure, findings: [ { cause: 'bad-luck', evidence: 'x', file: 'agent.log' } ], outcome: 'fine', trace: { ...record.trace!, models: 'claude' }, verdicts: [ { ...record.verdicts[0], scoredBy: 'me' } ] }));
         files.writeFile('/out/b/plan.json', '{ not json');
 
         expect(() => new ResultsDirectory('/out/b', files).result('aaaa0001')).toThrow([
-            '/out/b/runs/aaaa0001/result.json: outcome is "fine", not one of correct, incorrect, network-failure, agent-failure, no-change',
-            '/out/b/runs/aaaa0001/result.json: agentFailure is missing',
+            '/out/b/runs/aaaa0001/result.json: outcome is "fine", not one of correct, incorrect, setup-failure, sandbox-failure, agent-failure, no-change',
+            '/out/b/runs/aaaa0001/result.json: failure is missing',
+            '/out/b/runs/aaaa0001/result.json: findings[0].cause is "bad-luck", not one of credential-rejected, local-server-unreachable, tests-refused, commands-refused, requests-blocked',
             '/out/b/runs/aaaa0001/result.json: trace.models is "claude", not a list',
             "/out/b/runs/aaaa0001/result.json: verdicts[0].scoredBy isn't a field it takes: rule, verdict, evidence",
         ].join('\n'));

@@ -331,9 +331,9 @@ block are told above, is its environment's doing, and fails `run`, as a failed c
 Once a run's agent is done, `run` scores it, and saves its `result.json`. It reads the agent's stream first. A stream
 whose final line was cut off, as an agent stopped while it wrote leaves it, without the newline every whole event ends
 with, is read without that line, and the run's `result.json` says so, as `trace.streamCutOff`. A stream the agent's
-adapter can't read, such as one with a line that isn't JSON before its last, or none, is an `agent-failure` when the
-agent exited with an error, or the timeout stopped it, with no `trace` in its `result.json`, and an `agentFailure` that
-says why the stream couldn't be read, in a line, and that the agent's log is in `agent.log`, next to it. After an agent
+adapter can't read, such as one with a line that isn't JSON before its last, or none, is a run that couldn't run when the
+agent crashed, exiting with an error, or the timeout stopped it, with no `trace` in its `result.json`, and a `failure`
+that says why the stream couldn't be read, in a line, and that the agent's log is in `agent.log`, next to it. After an agent
 that exited with 0, it makes the run one that couldn't be scored, which `run` names once it has tried them all, and
 fails, as it does for a run that couldn't be run. A stream that names another model than the one `config.json` pins,
 unless the pin is `auto`, stops the evaluation: the rest of the runs aren't started, and `run` says how many weren't,
@@ -344,11 +344,28 @@ credentials, as `check-references` runs them, with their output in `tsc.log` and
 harness probes the APIs the case names, on the local API server, and when one doesn't answer, the evaluation stops, as
 it does for another model, since every later run's tests would fail with it.
 
-A run is `correct` when both pass, and `incorrect` otherwise, but for a `no-change`, and an `agent-failure`, a run whose agent exited with
-an error before its time was up, or made no tool calls, or left a stream that couldn't be read after an error or a
-timeout, whatever the checks say: one that made no tool calls left the project as it started, which passes both, one
-that exited with an error may have stopped before its work was done, and one whose stream can't be read says nothing of
-what it did.
+A run is `correct` when both pass, and `incorrect` otherwise, but for a `no-change`, and the runs that couldn't run.
+Those are decided first, whatever the checks say, since an untouched project passes them, and only from what the run's
+files say, by whose problem it was:
+
+| Outcome | When | Evidence |
+|---|---|---|
+| `setup-failure` | The evaluator's set-up stopped the run: the agent's service rejected its credential, or the harness's `npm test` failed because it couldn't reach the local API server | `agent.log` says `401` and `Bad credentials`, or unauthorized, after the agent exited with an error; `test.log` has a failed connection to the local API server's port, and the server got no request from that `npm test`, since its code could print the line too |
+| `sandbox-failure` | The agent attempted tool calls, and its sandbox refused its tests or type check, as `sandbox-denials.ts` recognises | `shell.json` has a refusal that keeps them from running, which the agent didn't cause by pointing the project's directories elsewhere |
+| `agent-failure` | The agent crashed, exiting with an error the timeout didn't cause, or exited without attempting a tool call, or left a stream that couldn't be read after a crash or a timeout, with no sign of either cause above | The agent's exit code and its stream |
+
+Whatever a run saves, its stream, logs, `shell.json`, reply, diff and the evidence of its failures, has the credentials the
+evaluator gave its agent, `KIRO_API_KEY` or `COPILOT_GITHUB_TOKEN`, replaced by `[redacted]`, by value, wherever they
+appear. Those are the only credentials a run has; anything else that looks like a token is kept as it is.
+
+Each says in `failure` what stopped the run, and names the file that says so. An agent failure's says that nothing in the
+run points to its credential, the set-up or its sandbox, so the agent's own is what's left. Tool calls that fail for
+other reasons, such as a command that exited with an error, aren't a failure: an agent that attempted tool calls did the
+work, and the run is `correct`, `incorrect` or `no-change`, by what it left. A refusal of other commands, such as of a
+mock server the agent wrote to `/tmp`, doesn't stop a run either. The evidence a finding keeps is one line, cut to 300
+characters, and the comparison shows it as code. A `result.json` from before
+these outcomes, with an `agentFailure`, or a `network-failure`, and no `findings`, is refused by its schema.
+
 A run whose diff changes nothing in the project is a `no-change`, never `correct`, whatever the checks say: the project is
 as it started, and its tsc and tests do what they did before the run. The summary and the comparison count it as not correct, and apart. That an agent changed
 something isn't that it did what the case asks: checking each case's requested change comes after this.
@@ -388,25 +405,45 @@ compared, as their records have them, and a pinned agent whose models do, since 
 much as the skills'. For an agent on `auto`, it reports how many runs answered with each model, in each condition, as
 `autoModels`, and in `comparison.md`'s verdict: a run that used several is counted for each, and one that reported none,
 or whose stream couldn't be read, as `(not reported)`. It lists the runs whose pair in the other condition didn't run,
-as when the evaluation stopped between the two, apart, uncounted. So are the runs that couldn't run, those whose agent
-failed before doing any work, as when it couldn't authenticate: it made no tool call, or it left a stream that
-couldn't be read after exiting with an error that the timeout didn't cause. A pair of which either run couldn't run isn't a
-paired run, since the one that did run has nothing to be compared with, and the comparison lists both apart. An agent
-whose runs all failed that way has no pair, and is too small to decide.
+as when the evaluation stopped between the two, apart, uncounted. So are the runs that couldn't run: a `setup-failure`
+or a `sandbox-failure`, and an `agent-failure` whose agent attempted no tool call, or crashed and left a stream that
+couldn't be read. The summary leaves every failure out of the correctness rate, the conventions and the loading, and
+counts them apart. A pair of which either run couldn't run isn't a paired run, since the one that did run has nothing
+to be compared with, and the comparison lists both apart. An agent whose runs all failed that way has no pair, and is
+too small to decide.
+
+They aren't ignored, though. The comparison's **Failures to look into** section lists each `setup-failure` and
+`sandbox-failure` run, in either condition, paired or not, and each run that was scored though its sandbox refused
+commands or blocked requests, which `run` reports as it goes: the run, its agent and case, the cause and the evidence,
+which is the refused command, the blocked host or the error line, with the file of the run's directory it came from.
+It groups the runs by cause, with counts, so that a measurement shows at a glance whether the sandbox or the set-up
+needs changing. `comparison.json` has the same, as `failuresToLookInto`, with all the evidence, where the markdown names
+the first three pieces of each run. `run` names the section in its log when it has entries. Read it after every
+measurement, to decide on changes to the sandbox, the projects or the way runs are set up, before you take the
+verdict for what the skills do:
+
+| Cause | Where it's decided | Look into |
+|---|---|---|
+| The agent's service rejected its credential | `agent.log` | The credential the agent's environment gets |
+| Tests couldn't reach the local API server | `test.log` for `npm test`; the stream for the agent's own tests | The server, its port and the sandbox's network policy |
+| The sandbox refused the agent's tests or type check | `shell.json` | The sandbox's readable and writable paths |
+| The sandbox refused the agent's other commands | `shell.json` | Whether the agent needed what it asked for, such as a temporary directory |
+| The sandbox blocked requests to other hosts | `shell.json` | Whether the project's tests can name a host that isn't the local API server's |
 
 The comparison ends with a verdict on each agent, and one overall, over every agent's paired runs together, their counts
 added up: `pass`, `fail` or `too small to decide`. It's too small to decide with fewer than `minPairs` pairs of runs, of
-the same case, agent and repeat in both conditions, and, where it would pass, when fewer than `minPairs` runs with
+the same case, agent and repeat in both conditions and both scored, so a pair with a run that an agent failure left out of the
+shares stays listed, but doesn't count towards the minimum, and, where it would pass, when fewer than `minPairs` runs with
 skills were scored on loading, or an agent's version differs between the conditions, in the runs compared, or a pinned
 agent's models do, since the difference may then be theirs, overall when any agent's do; `comparison.json` and
 `comparison.md` say why, as each verdict's `undecided`. A verdict that fails a criterion fails, whatever else is
 undecided. Otherwise it passes when, over the paired runs:
 
 - **Loading** passes in at least `minLoadingPercent`% of the runs with skills it was scored on: those whose case needs a
-  skill file the packages ship, but for agent failures and runs whose stream couldn't be read. With fewer than
+  skill file the packages ship, but for the runs that couldn't run, and those whose stream couldn't be read. With fewer than
   `minPairs` such runs, as when the packages ship none of the files the cases need, there's too little to say whether
   the skills load, and the verdict is too small to decide, not failed
-- **No fewer runs are correct** with skills than without, by count, so a network failure counts as a run that isn't
+- **No fewer runs are correct** with skills than without, by count, among the paired runs, which leave out those that couldn't run
 - **The pattern rules pass**, as a share of the times they apply, no more than `conventionsAllowancePoints` points less
   often with skills than without. Where none applied without skills, there's nothing to compare with, and this passes;
   where none applied with skills, but some did without, it fails
@@ -484,9 +521,11 @@ a list, or `null` with a meaning, such as `usage.tokens` for an agent that repor
 outcome and its checks' exit codes; its `trace`, what the agent's stream says it did, with the skill files it read; its
 `usage`, in the units its agent reports; its `loading`, a verdict over the skill files the case needs that the packages
 ship, with those they don't in `loading.unshipped`, n/a where the case needs none, where they ship none of them, or
-where the stream couldn't be read, and so has no `trace`; and its `verdicts`, rule by rule. `run` gives no run a
-`network-failure`, since the scenarios' APIs are the local API server's, which stops the evaluation when it doesn't
-answer, so every run's `testAttempts` is 1 and its `unreachable` empty. A file that doesn't pass its schema is refused,
+where the stream couldn't be read, and so has no `trace`; and its `verdicts`, rule by rule. A run's `failure` says why it
+couldn't run, and its `findings` list what its files say went wrong around it, by cause, with the evidence and the file it
+came from, even in a run that was scored, which the comparison's failures to look into are made of. The scenarios' APIs
+are the local API server's, which stops the evaluation when it doesn't answer, so every run's `testAttempts` is 1 and its
+`unreachable` empty. A file that doesn't pass its schema is refused,
 with each problem named by its path and the file. The summary reports each agent's statistics.
 
 ## The event streams

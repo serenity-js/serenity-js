@@ -427,12 +427,14 @@ export function hostsBlockedBy(call: { command: string, output: readonly string[
     const tests = commands.filter(command => runs(command, TESTS));
     // and what the call exports before its last test, which the tests get too
     const exported = commands.slice(0, commands.findLastIndex(command => runs(command, TESTS))).filter(command => command.name === 'export');
-    const requested = blockableHostsIn([ ...[ ...exported, ...tests ].flatMap(command => command.words), ...call.output.filter(saysARequestFailed) ]);
-    const script = tests.some(runsTheTestScript);
-    const fallback = blockableHostsIn(fallbacks);
+    const failed = call.output.filter(saysARequestFailed);
     // Copilot's note doesn't say which command of the call it blocked, so when a command other than the tests could have
     // been the one, such as npm install before npm test, the host the tests would have reached is only a guess
     const ambiguous = commands.some(couldHaveBeenBlocked);
+    // and when one could, the tests' own words don't say what was blocked: only a request the output says failed does
+    const requested = blockableHostsIn(ambiguous ? failed : [ ...[ ...exported, ...tests ].flatMap(command => command.words), ...failed ]);
+    const script = tests.some(runsTheTestScript);
+    const fallback = blockableHostsIn(fallbacks);
     const hosts = requested.length > 0 ? requested : ambiguous ? [ UNNAMED_HOST ] : script ? [ ALLOWED_HOSTS[0] ] : fallback.length > 0 ? fallback : [ UNNAMED_HOST ];
     return [ ...named, ...hosts.map(host => ({ host, line: note })) ];
 }

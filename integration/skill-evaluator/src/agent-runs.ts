@@ -8,7 +8,8 @@ import { adapterOf, type Agent, type AgentHomes } from './agents/index.ts';
 import { type ApiServer, fillInUrls } from './api-server.ts';
 import type { CaseProjects } from './case-references.ts';
 import type { Finished } from './child-processes.ts';
-import { type Filesystem, writeJsonTo } from './filesystem.ts';
+import type { Filesystem } from './filesystem.ts';
+import { redact } from './redaction.ts';
 import type { ResultsDirectory } from './results/results-directory.ts';
 import type { PlannedRun, ShellRecord } from './results/schemas.ts';
 import type { Change } from './rules.ts';
@@ -76,6 +77,8 @@ export interface PerformedRun extends Finished {
     readonly pointedElsewhere: readonly SandboxDenial[];
     /** The variables those calls pointed elsewhere, at the paths the sandbox refused, as its results save them */
     readonly overrides: readonly Override[];
+    /** The values of the credentials the agent was given, which the run's results don't have: the only ones a run has */
+    readonly credentials: readonly string[];
     /** The run's working copy */
     readonly workingCopy: WorkingCopy;
     /** Whether the run's diff changes anything in the project: it doesn't when the agent left it as it was */
@@ -142,6 +145,7 @@ export class AgentRuns {
         const homes = prepareHomes(work.homes(planned.id), work.npmCache, tools, temporaryDirectory(planned.id));
         const environment = RunEnvironment.of(directory, project.definition.directories ?? {});
         const env = environment.forAgent(planned.agent, homes, host, tools);
+        const credentials = Object.values(adapterOf(planned.agent).credentialOf(host));
         const { command, args } = adapterOf(planned.agent).command(models[planned.agent], fillInUrls(found.prompt, server.urls));
 
         const files = results.run(planned.id);
@@ -153,10 +157,17 @@ export class AgentRuns {
         // started from where the host's PATH has it, since the PATH it's given may not have it
         const finished = await startAgent(locate(command) ?? command, args, { cwd: directory, env, stdout: files.stream, stderr: files.agentLog, timeoutMs: runTimeoutMinutes * 60_000 })
             .catch((error: unknown) => error instanceof Error ? error : new Error(String(error)));
+        // what the agent wrote is saved without the credentials it was given, from which everything else is read
+        for (const file of [ files.stream, files.agentLog ]) {
+            const written = filesystem.readFile(file);
+            if (written !== undefined && redact(written, credentials) !== written) {
+                filesystem.writeFile(file, redact(written, credentials));
+            }
+        }
         let change: Change;
         let changed: boolean;
         try {
-            const diff = repository.diffSince(directory, start);
+            const diff = redact(repository.diffSince(directory, start), credentials);
             filesystem.writeFile(files.diff, diff);
             changed = diff.trim() !== '';
             change = repository.changeSince(directory, start, diff);
@@ -198,7 +209,8 @@ export class AgentRuns {
         // a refusal of a path the call's own assignments pointed at is the agent's choice
         const pointedElsewhere = sandboxDenials.filter(denial => denial.keepsChecksFromRunning() && overridesBehind(denial, environment.directories).length > 0);
         const overrides = [ ...new Map(pointedElsewhere.flatMap(denial => overridesBehind(denial, environment.directories)).map(override => [ `${ override.variable }=${ override.path }`, override ])).values() ];
-        writeJsonTo(filesystem, files.shell, { testCommands, testsRan, apiRequests, testsSentTo, overrides, sandboxDenials: sandboxDenials.map(denial => denial.toJSON()) } satisfies ShellRecord);
-        return { id: planned.id, ...finished, environment: Object.keys(env).sort(), sandboxDenials, testCommands, testsRan, apiRequests, localServerUnreachable, testsSentTo, pointedElsewhere, overrides, workingCopy, changed, change };
+        const shell = { testCommands, testsRan, apiRequests, testsSentTo, overrides, sandboxDenials: sandboxDenials.map(denial => denial.toJSON()) } satisfies ShellRecord;
+        filesystem.writeFile(files.shell, redact(`${ JSON.stringify(shell, null, 2) }\n`, credentials));
+        return { id: planned.id, ...finished, environment: Object.keys(env).sort(), credentials, sandboxDenials, testCommands, testsRan, apiRequests, localServerUnreachable, testsSentTo, pointedElsewhere, overrides, workingCopy, changed, change };
     }
 }

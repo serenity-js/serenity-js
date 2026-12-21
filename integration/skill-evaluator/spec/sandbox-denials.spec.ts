@@ -314,6 +314,19 @@ describe('the hosts a sandbox blocked a test call from reaching', () => {
     });
 
     it.each([
+        [ 'BASE_API_URL=http://127.0.0.1:4170/v4/ npx mocha; curl https://example.org' ],
+        [ 'BASE_API_URL=http://127.0.0.1:4170/v4/ npx mocha && npm install' ],
+    ])("are an unnamed host, though the tests' command names the local API server's URL, when another command of the call could have been the one blocked: %s", command => {
+        expect(hostsBlockedBy({ command, output: [ '2 passing', copilot ] }, fallbacks).map(({ host }) => host)).toEqual([ 'an unnamed host' ]);
+    });
+
+    it('are named by the failed request the output names, when another command of the call could have been the one blocked', () => {
+        const call = { command: 'npx mocha; curl https://example.org', output: [ 'FetchError: request to https://api.mathjs.org/v4/ failed', copilot ] };
+
+        expect(hostsBlockedBy(call, fallbacks).map(({ host }) => host)).toEqual([ 'api.mathjs.org' ]);
+    });
+
+    it.each([
         [ 'cd app && npm test 2>&1 | tail -30', [ '127.0.0.1' ] ],
         [ 'export CI=1 && npx tsc --noEmit && npm test', [ '127.0.0.1' ] ],
         [ 'bash -c "npm test"', [ '127.0.0.1' ] ],

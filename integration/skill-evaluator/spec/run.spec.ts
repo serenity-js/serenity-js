@@ -875,6 +875,75 @@ describe('the run command', { timeout: 30_000 }, () => {
         expect(JSON.parse(readFileSync(resultsOf().run('aaaa0001').shell, 'utf8'))).toEqual({ testCommands: [ 'npm test' ], testsRan: false, apiRequests: 1, testsSentTo: [], overrides: [], sandboxDenials: [] });
     });
 
+    it("scores a run whose agent's credential was rejected as a setup failure, as in a recorded Copilot run, and lists it in the comparison's failures to look into", async () => {
+        // a recorded run: Copilot exited with 1 after GitHub answered 401, "Bad credentials", with no tool call
+        const rejected: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            writeFileSync(options.stdout, fixture('copilot-cli.rejected-credential.jsonl'));
+            writeFileSync(options.stderr, fixture('copilot-cli.rejected-credential.agent.txt'));
+            return { ...finished, exitCode: 1 };
+        };
+        const logged: string[] = [];
+
+        await runCases({ ...args, agents: [ 'copilot' ], repeats: 1, conditions: [ 'with-skills', 'without-skills' ] }, dependencies({ startAgent: rejected, log: message => logged.push(message) }));
+
+        const record = resultsOf().result('aaaa0001');
+        expect([ record.outcome, record.failure ]).toEqual([ 'setup-failure', "the agent's service rejected its credential: Failed to fetch PAT user login (401): GitHub returned: Bad credentials; see agent.log" ]);
+        expect(logged.filter(message => message.includes('scored: setup-failure'))).toHaveLength(2);
+        expect(logged).toContain(`the comparison's "Failures to look into" section, in ${ join(args.out, 'comparison.md') }, has entries, by cause: the agent's service rejected its credential: 2`);
+        const markdown = readFileSync(join(args.out, 'comparison.md'), 'utf8');
+        expect(markdown).toContain("### The agent's service rejected its credential: 2 runs");
+        expect(markdown).toContain('  - `agent.log`: `Failed to fetch PAT user login (401): GitHub returned: Bad credentials`');
+        expect(JSON.parse(readFileSync(join(args.out, 'comparison.json'), 'utf8')).failuresToLookInto).toMatchObject([
+            { cause: 'credential-rejected', count: 2, runs: [ { agent: 'copilot', case: 'greet-a-visitor', outcome: 'setup-failure' }, { outcome: 'setup-failure' } ] },
+        ]);
+    });
+
+    it("scores a run whose sandbox refused the project's tests as a sandbox failure, as in a recorded Copilot run, and lists the refusal, though it fails run", async () => {
+        const denying: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            writeFileSync(options.stdout, fixture('copilot-cli.npm-denied-its-installation.jsonl'));
+            return finished;
+        };
+        const logged: string[] = [];
+
+        await expect(runCases({ ...args, agents: [ 'copilot' ], repeats: 1, conditions: [ 'with-skills', 'without-skills' ] }, dependencies({ startAgent: denying, log: message => logged.push(message) }))).rejects.toThrow("couldn't run the project's tests");
+
+        expect(resultsOf().result('aaaa0001')).toMatchObject({ outcome: 'sandbox-failure', findings: [ { cause: 'tests-refused', file: 'shell.json' }, { cause: 'commands-refused', file: 'shell.json' } ] });
+        expect(logged).toContain(`the comparison's "Failures to look into" section, in ${ join(args.out, 'comparison.md') }, has entries, by cause: the sandbox refused the agent's tests or type check: 2; the sandbox refused the agent's other commands: 2`);
+    });
+
+    it("lists a run that was scored though its sandbox refused other commands in the comparison's failures to look into, with what it refused, and names the section", async () => {
+        // a recorded run wrote a mock server to /tmp, which its sandbox refused, though its tests ran in another call
+        const mocking: StartAgent = async (command, agentArgs, options) => {
+            const finished = await agent(command, agentArgs, options);
+            writeFileSync(options.stdout, fixture('kiro-v3.mock-server-in-tmp.jsonl'));
+            return finished;
+        };
+        const logged: string[] = [];
+
+        await runCases({ ...args, agents: [ 'kiro' ], repeats: 1, conditions: [ 'with-skills', 'without-skills' ] }, dependencies({ startAgent: mocking, randomness: scripted([ 'aaaa0001', 'aaaa0002' ]), log: message => logged.push(message) }));
+
+        expect(logged).toContain(`the comparison's "Failures to look into" section, in ${ join(args.out, 'comparison.md') }, has entries, by cause: the sandbox refused the agent's other commands: 2`);
+        expect(JSON.parse(readFileSync(join(args.out, 'comparison.json'), 'utf8')).failuresToLookInto).toMatchObject([ {
+            cause: 'commands-refused', count: 2,
+            runs: [
+                { id: 'aaaa0001', agent: 'kiro', case: 'greet-a-visitor', condition: 'with-skills', outcome: 'correct', evidence: [ { file: 'shell.json', text: expect.stringContaining('zsh:1: operation not permitted: timeout') }, { file: 'shell.json', text: expect.stringContaining('/tmp/mock.js') } ] },
+                { id: 'aaaa0002', condition: 'without-skills', outcome: 'correct' },
+            ],
+        } ]);
+        expect(readFileSync(join(args.out, 'comparison.md'), 'utf8')).toContain("### The sandbox refused the agent's other commands: 2 runs");
+    });
+
+    it('says nothing of the failures to look into when there are none', async () => {
+        const logged: string[] = [];
+
+        await runCases({ ...args, agents: [ 'kiro' ], repeats: 1, conditions: [ 'with-skills', 'without-skills' ] }, dependencies({ log: message => logged.push(message) }));
+
+        expect(logged.filter(message => message.includes('Failures to look into'))).toEqual([]);
+        expect(readFileSync(join(args.out, 'comparison.md'), 'utf8')).toContain("No run was stopped by the evaluator's set-up or the agent's sandbox");
+    });
+
     it("names, but doesn't fail on, a run that never ran the project's tests, and so made no request, and records it didn't", async () => {
         // a recorded run linted and type checked, and stopped, without running the tests: the agent's choice, not its environment's
         const untested: StartAgent = async (command, agentArgs, options) => {
