@@ -28,7 +28,7 @@ This package provides APIs and extension points used across all [Serenity/JS mod
 
 ```bash
 npm install --save-dev @serenity-js/core
-````
+```
 
 See the [Serenity/JS Installation Guide](https://serenity-js.org/handbook/installation/).
 
