@@ -60,10 +60,10 @@ export const ShipOrder = () =>
   as the skill `serenity-js-screenplay` explains. The scenario then checks what the outcome holds with
   `Ensure.that`. A scenario that follows a task that doesn't wait with `Ensure.eventually` makes every caller of
   the task repeat the wait.
-- **A scenario uses `Ensure.eventually` for an outcome no task is responsible for,** or one that follows a task that
-  has already waited for its own: a block the bank's back office applies some time after the task that reported the
-  card lost has finished. The same goes for a task that navigates to another page, which can't know when the
-  destination is ready, as `serenity-js-screenplay` explains.
+- **A scenario uses `Ensure.eventually` for an outcome no task is responsible for,** such as the statement a bank
+  sends the customer at the end of the month, which nothing the actor does in the scenario causes. The same goes for
+  a task that navigates to another page, which can't know when the destination is ready, as
+  `serenity-js-screenplay` explains. An outcome a task caused is waited for in that task.
 - **It waits and checks in one step.** Don't write a `Wait.until` followed by an `Ensure.that` of the same
   outcome: `Ensure.eventually` does both, and a failure reports what was expected and what the system gave last.
 - **It asks again after 0, 200, 400, 800 milliseconds and so on,** doubling the delay, so a check that's met
