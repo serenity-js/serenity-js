@@ -69,6 +69,21 @@ describe('CallAnApi', () => {
         });
     });
 
+    it('caches the last response with header names in title case, and keeps the AxiosHeaders API', async () => {
+        const
+            { callAnApi, mock } = mockedAxiosInstance(),
+            url = '/products/2';
+
+        mock.onGet(url).reply(200, { id: 2 }, { 'content-type': 'application/json', 'x-request-id': 'abc' });
+
+        await callAnApi.request({ method: 'get', url });
+
+        callAnApi.mapLastResponse(response => {
+            expect(Object.keys(response.headers)).to.deep.equal([ 'Content-Type', 'X-Request-Id' ]);
+            expect((response.headers as any).get('content-type')).to.equal('application/json');
+        });
+    });
+
     it('caches the last response even when the server responds with an error. As long is it responds.', () => {
         const
             { callAnApi, mock } = mockedAxiosInstance(),
