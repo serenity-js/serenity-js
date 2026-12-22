@@ -41,9 +41,11 @@ interface Sent {
 }
 
 const sent: Sent[] = [
-    { description: '0',      body: () => 0,       received: { body: '0',     contentType: form } },
-    { description: 'false',  body: () => false,   received: { body: 'false', contentType: form } },
-    { description: 'null',   body: () => null,    received: { body: 'null',  contentType: form } },
+    { description: '0',      body: () => 0,       received: { body: '0',     contentType: json } },
+    { description: '5',      body: () => 5,       received: { body: '5',     contentType: json } },
+    { description: 'false',  body: () => false,   received: { body: 'false', contentType: json } },
+    { description: 'true',   body: () => true,    received: { body: 'true',  contentType: json } },
+    { description: 'null',   body: () => null,    received: { body: 'null',  contentType: json } },
     { description: `''`,     body: () => '',       received: { body: '',      contentType: form } },
     {
         description: 'a body given by a question',

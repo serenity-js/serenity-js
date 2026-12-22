@@ -19,6 +19,9 @@ export abstract class HTTPRequest extends Question<Promise<AxiosRequestConfig>> 
      * @param [data]
      *  Request body to be sent as part of the Put, Post or Patch request.
      *  Any falsy value, such as `0`, `''`, `false` or `null`, is sent as the body; only `undefined` means no body.
+     *  A number, boolean or `null` is sent as JSON, with the `Content-Type: application/json` header,
+     *  unless the request sets its own content type in its `headers`.
+     *  A content type set only in the defaults of the `CallAnApi` ability is overridden.
      *  When the body is an object or an array, any [`Answerable`](https://serenity-js.org/api/core/#Answerable)
      *  nested in it, at any depth, is resolved before the request is sent.
      *  Other values, such as `Buffer`, `FormData`, `URLSearchParams` or streams, are sent as they are.
@@ -53,6 +56,7 @@ export abstract class HTTPRequest extends Question<Promise<AxiosRequestConfig>> 
                 { method: HTTPRequest.httpMethodName(this.constructor.name) },
             ),
         ).
+        then(config => withJsonPrimitiveBody(config)).
         then(config =>
 
             Object.keys(config).reduce((acc, key) => {
@@ -82,6 +86,49 @@ export abstract class HTTPRequest extends Question<Promise<AxiosRequestConfig>> 
 
         return `${ ~vowels.indexOf(method[0]) ? 'an' : 'a' } ${ method } request`;
     }
+}
+
+/**
+ * Axios's Node adapter drops a falsy body and rejects any primitive other than a string,
+ * so a number, boolean or `null` body is serialised to JSON and sent with the `Content-Type: application/json` header,
+ * unless the request sets a content type of its own, in which case the request is left alone.
+ */
+function withJsonPrimitiveBody(config: AxiosRequestConfig): AxiosRequestConfig {
+    const data = config.data;
+
+    if (! (data === null || typeof data === 'number' || typeof data === 'boolean')) {
+        return config;
+    }
+
+    const headers = toPlainHeaders(config.headers);
+
+    if (Object.entries(headers).some(([ name, value ]) => isContentType(name) && typeof value === 'string' && value !== '')) {
+        return config;
+    }
+
+    const otherHeaders = Object.fromEntries(Object.entries(headers).filter(([ name ]) => ! isContentType(name)));
+
+    return {
+        ...config,
+        data:    JSON.stringify(data),
+        headers: { ...otherHeaders, 'Content-Type': 'application/json' },
+    };
+}
+
+function isContentType(headerName: string): boolean {
+    return headerName.toLowerCase() === 'content-type';
+}
+
+function toPlainHeaders(headers: unknown): Record<string, unknown> {
+    if (hasToJSON(headers)) {
+        return headers.toJSON();
+    }
+
+    return isRecord(headers) ? headers : {};
+}
+
+function hasToJSON(value: unknown): value is { toJSON(): Record<string, unknown> } {
+    return typeof value === 'object' && value !== null && typeof (value as { toJSON?: unknown }).toJSON === 'function';
 }
 
 /**

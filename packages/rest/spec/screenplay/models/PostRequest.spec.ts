@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 
 import { actorCalled, engage, LogicError, q, Question } from '@serenity-js/core';
+import { AxiosHeaders } from 'axios';
 import { beforeEach, describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 
@@ -39,25 +40,105 @@ describe('PostRequest', () => {
     });
 
     given([
-        { description: '0',     body: 0 },
-        { description: `''`,    body: '' },
-        { description: 'false', body: false },
-        { description: 'null',  body: null },
+        { description: '0',     body: 0,     json: '0' },
+        { description: '5',     body: 5,     json: '5' },
+        { description: 'false', body: false, json: 'false' },
+        { description: 'true',  body: true,  json: 'true' },
+        { description: 'null',  body: null,  json: 'null' },
     ]).
-    it('sends a falsy request body', async ({ body }) => {
+    it('sends a number, boolean or null request body as JSON', async ({ body, json }) => {
         const result = await actorCalled('Apisitt').answer(
             PostRequest.to('/products/2').with(body)
         );
 
-        expect(result).to.have.property('data', body);
+        expect(result).to.deep.equal({
+            method: 'POST',
+            url: '/products/2',
+            data: json,
+            headers: { 'Content-Type': 'application/json' },
+        });
     });
 
-    it('sends a falsy request body provided by a question', async () => {
+    it('sends a primitive request body provided by a question as JSON', async () => {
         const result = await actorCalled('Apisitt').answer(
             PostRequest.to('/products/2').with(Question.about('body', actor => 0))
         );
 
+        expect(result).to.have.property('data', '0');
+        expect(result).to.have.nested.property('headers.Content-Type', 'application/json');
+    });
+
+    it('keeps the other headers when sending a primitive request body as JSON', async () => {
+        const result = await actorCalled('Apisitt').answer(
+            PostRequest.to('/products/2').with(0).using({ headers: { Accept: 'text/plain' } })
+        );
+
+        expect(result).to.have.property('headers').that.deep.equals({
+            Accept: 'text/plain',
+            'Content-Type': 'application/json',
+        });
+    });
+
+    given([
+        { description: 'Content-Type',  header: 'Content-Type' },
+        { description: 'content-type',  header: 'content-type' },
+    ]).
+    it('leaves a primitive request body alone when the request sets its own content type', async ({ header }) => {
+        const result = await actorCalled('Apisitt').answer(
+            PostRequest.to('/products/2').with(0).using({ headers: { [header]: 'text/plain' } })
+        );
+
+        expect(result).to.deep.equal({
+            method: 'POST',
+            url: '/products/2',
+            data: 0,
+            headers: { [header]: 'text/plain' },
+        });
+    });
+
+    given([
+        { description: 'undefined', value: undefined },
+        { description: 'null',      value: null },
+        { description: 'empty',     value: '' },
+    ]).
+    it('sends a primitive request body as JSON when the content type is left blank', async ({ value }) => {
+        const result = await actorCalled('Apisitt').answer(
+            PostRequest.to('/products/2').with(0).using({ headers: { 'content-type': value as any, Accept: 'text/plain' } })
+        );
+
+        expect(result).to.have.property('data', '0');
+        expect(result).to.have.property('headers').that.deep.equals({
+            Accept: 'text/plain',
+            'Content-Type': 'application/json',
+        });
+    });
+
+    it('sends a primitive request body as JSON when the headers are an AxiosHeaders instance', async () => {
+        const result = await actorCalled('Apisitt').answer(
+            PostRequest.to('/products/2').with(0).using({ headers: new AxiosHeaders({ Accept: 'text/plain' }) })
+        );
+
+        expect(result).to.have.property('data', '0');
+        expect(result).to.have.property('headers').that.deep.equals({
+            Accept: 'text/plain',
+            'Content-Type': 'application/json',
+        });
+    });
+
+    it('leaves a primitive request body alone when the headers are an AxiosHeaders instance with a content type', async () => {
+        const result = await actorCalled('Apisitt').answer(
+            PostRequest.to('/products/2').with(0).using({ headers: new AxiosHeaders({ 'Content-Type': 'text/plain' }) })
+        );
+
         expect(result).to.have.property('data', 0);
+    });
+
+    it('leaves an empty string request body as it is', async () => {
+        const result = await actorCalled('Apisitt').answer(
+            PostRequest.to('/products/2').with('')
+        );
+
+        expect(result).to.deep.equal({ method: 'POST', url: '/products/2', data: '' });
     });
 
     it('sends no request body when none is provided', async () => {
