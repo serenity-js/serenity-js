@@ -27,6 +27,13 @@ describe('outcomeOf', () => {
         expect(outcomeOf({ tsc: passed, test: passed, changed: true })).toBe('correct');
     });
 
+    it("is incorrect when the case's done checks aren't met, though tsc and npm test pass, and no-change or a failure still come first", () => {
+        expect(outcomeOf({ tsc: passed, test: passed, done: false })).toBe('incorrect');
+        expect(outcomeOf({ tsc: passed, test: passed, done: true })).toBe('correct');
+        expect(outcomeOf({ tsc: passed, test: passed, done: false, changed: false })).toBe('no-change');
+        expect(outcomeOf({ tsc: passed, test: passed, done: false, failure: { outcome: 'setup-failure', why: 'x' } })).toBe('setup-failure');
+    });
+
     it('is incorrect when either fails for a reason of its own', () => {
         expect(outcomeOf({ tsc: { exitCode: 2, log: 'error TS2322' }, test: passed })).toBe('incorrect');
         expect(outcomeOf({ tsc: passed, test: failed('AssertionError: Expected the rate to be greater than 0') })).toBe('incorrect');

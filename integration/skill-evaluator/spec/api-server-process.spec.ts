@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -106,6 +106,59 @@ describe('the process of the local API server', () => {
         busy.started[0].daemon.exitsWith(1);
 
         await expect(taken).rejects.toThrow('port 4170, which config.json sets for the local API server, is in use');
+    });
+
+    describe('answering wrongly', () => {
+
+        const wrongAnswers = () => join(directory, 'run', 'wrong-answers.json');
+        const start = () => {
+            const doubles = fakeDaemons();
+            return new ApiServers({ startDaemon: doubles.startDaemon, host }).start({ port: 4170, log }).then(server => ({ server, args: doubles.started[0].args }));
+        };
+
+        it('starts the server with a file of its own to read the wrong answers from, next to its log', async () => {
+            const { args } = await start();
+
+            expect(args.slice(1, 3)).toEqual([ '--wrong-answers', wrongAnswers() ]);
+        });
+
+        it('starts with none, even when an earlier evaluation that stopped left some', async () => {
+            mkdirSync(join(directory, 'run'), { recursive: true });
+            writeFileSync(wrongAnswers(), JSON.stringify([ { api: 'mathjs', result: '4', answer: '5' } ]));
+
+            await start();
+
+            expect(existsSync(wrongAnswers())).toBe(false);
+        });
+
+        it('writes the wrong answers the server is to give, until it is told to answer rightly again', async () => {
+            const { server } = await start();
+            const answers = [ { api: 'mathjs', result: '12.7 cm', answer: '12.8 cm' } as const ];
+
+            server.answerWrongly(answers);
+            expect(JSON.parse(readFileSync(wrongAnswers(), 'utf8'))).toEqual(answers);
+
+            server.answerRightly();
+            expect(existsSync(wrongAnswers())).toBe(false);
+        });
+
+        it('has no wrong answers to clear when none were set', async () => {
+            const { server } = await start();
+
+            expect(() => server.answerRightly()).not.toThrow();
+        });
+
+        it('answers wrongly while it runs what it is given, and rightly once that is done, even when it throws', async () => {
+            const { server } = await start();
+            const answers = [ { api: 'frankfurter', base: 'EUR', symbol: 'USD', answer: -1 } as const ];
+
+            await expect(server.answeringWrongly(answers, () => {
+                expect(existsSync(wrongAnswers())).toBe(true);
+                throw new Error('the checks failed');
+            })).rejects.toThrow('the checks failed');
+
+            expect(existsSync(wrongAnswers())).toBe(false);
+        });
     });
 
     describe('when it stops', () => {

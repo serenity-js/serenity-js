@@ -5,5 +5,16 @@
   "skills": [],
   "apis": [
     "mathjs"
+  ],
+  "done": [
+    {
+      "description": "the README says Node.js 22 or later",
+      "in": [
+        "README.md"
+      ],
+      "expect": "some",
+      "text": "Node(\\.js)?(\\]\\([^)\\s]{0,200}\\))?(?:[\\s*`_:|(),;]|version\\b)*(>=|≥)\\s*v?22\\b|(at least|minimum)\\s+(of\\s+)?Node(\\.js)?(\\]\\([^)\\s]{0,200}\\))?(?:[\\s*`_:|(),;]|version\\b)*v?22\\b|Node(\\.js)?(\\]\\([^)\\s]{0,200}\\))?(?:[\\s*`_:|(),;]|version\\b)*v?22(\\.[\\dx]+)*(\\+|(?:[\\s*`_:|(),;]|LTS\\b)*(?:(or|and)\\s+(any\\s+)?(later|newer|higher|above|greater|up)|minimum)\\b)",
+      "ignoreCase": true
+    }
   ]
 }

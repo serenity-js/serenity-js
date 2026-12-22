@@ -4,11 +4,14 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { WrongAnswer } from '../server/wrong-answers.ts';
+import type { ServerRequest } from '../src/api-server.ts';
 import { CaseProjects, CaseReferenceChecks, type CheckCommand, ReferenceResults } from '../src/case-references.ts';
 import { run } from '../src/child-processes.ts';
 import { checkReferences, type CheckReferencesArguments } from '../src/commands/check-references.ts';
 import { nodeFilesystem } from '../src/filesystem.ts';
 import { filesIn, gitDirectoryDiff } from '../src/rules.ts';
+import { RunRepository } from '../src/run-repository.ts';
 import { Specs } from '../src/specs.ts';
 import { Work } from '../src/work.ts';
 import { WorkingCopyPaths } from '../src/working-copy-paths.ts';
@@ -87,9 +90,25 @@ describe("checking a specs directory's references", () => {
 
     const filesystem = nodeFilesystem();
     const specs = () => Specs.read(specsDirectory, gitDirectoryDiff(run));
+    // the wrong answers the local API server is set to give, and the requests it logged, as the checks see it
+    let answering: readonly WrongAnswer[] | undefined;
+    let requests: ServerRequest[];
+    const server = () => ({
+        urls, requests: () => [ ...requests ],
+        answeringWrongly: async <T>(answers: readonly WrongAnswer[], use: () => T | Promise<T>): Promise<T> => {
+            answering = answers;
+            try {
+                return await use();
+            }
+            finally {
+                answering = undefined;
+            }
+        },
+    });
     const checksWith = (command: CheckCommand) => new CaseReferenceChecks({
         projects: new CaseProjects({ filesystem, paths: new WorkingCopyPaths(filesystem) }),
         filesystem,
+        repository: new RunRepository({ run, filesystem, host: process.env, repositories: new Work(work).repositories }),
         copyProject: (from, to) => cpSync(from, to, { recursive: true, verbatimSymlinks: true }),
         filesIn,
         command,
@@ -100,12 +119,14 @@ describe("checking a specs directory's references", () => {
     const checkOf = async (command: CheckCommand, name = 'greet-a-visitor') => {
         const read = specs();
         const found = read.cases.get(name)!;
-        return checksWith(command).check(found, read.projects.get(found.definition.project)!, templateProject, urls);
+        return checksWith(command).check(found, read.projects.get(found.definition.project)!, templateProject, server());
     };
     const directory = (name = 'greet-a-visitor') => join(work, 'references', name);
     const logOf = (name: string) => join(results, 'cases', 'greet-a-visitor', name);
 
     beforeEach(() => {
+        answering = undefined;
+        requests = [];
         root = mkdtempSync(join(tmpdir(), 'skill-evaluator-case-references-'));
         specsDirectory = join(root, 'specs');
         templateProject = join(root, 'project');
@@ -281,6 +302,217 @@ describe("checking a specs directory's references", () => {
         expect(usable).toEqual([ 'ok', 'ok' ]);
         expect(stale).toEqual([ false, false ]);
         expect(check.ok).toBe(true);
+    });
+
+    describe("against the case's wrong answers", () => {
+
+        const answers: WrongAnswer[] = [ { api: 'mathjs', result: '4', answer: '5' } ];
+
+        beforeEach(() => {
+            const file = join(specsDirectory, 'cases', 'greet-a-visitor', 'case.json');
+            const json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+            delete json.noDoneChecks;
+            json.wrongAnswers = answers;
+            writeFileSync(file, JSON.stringify(json));
+        });
+
+        /**
+         * A project and reference that behave as a correct one does: tsc passes, npm test passes, unless its expected
+         * value is wrong, or the server gives a wrong answer, which the reference notices once the server has given one.
+         * What it sees of the working copy is recorded with each call.
+         */
+        const noticing = (calls: string[], { baseline = 0, reference = 1, gives = 1 }: { baseline?: number, reference?: number, gives?: number } = {}): CheckCommand => (command, args, { cwd, logFile }) => {
+            const referenceWritten = existsSync(join(cwd, 'src', 'greeting.ts'));
+            const wrongSpec = referenceWritten && readFileSync(join(cwd, 'spec', 'greeting.spec.ts'), 'utf8').includes("'Hello, Grace!')");
+            const exitCode = command === 'npm' && wrongSpec ? 1 : command === 'npm' && answering ? (referenceWritten ? reference : baseline) : 0;
+            if (command === 'npm' && answering) {
+                requests.push(...Array.from({ length: gives }, () => ({ at: '', method: 'GET', path: '/v4/?expr=2%2B2', probe: false, wrong: true as const })));
+            }
+            calls.push(`${ command } ${ args.join(' ') } > ${ logFile.split('/').pop() }${ answering ? ' (wrong answers)' : '' }${ command === 'npm' && ! referenceWritten ? ' (no reference)' : '' }`);
+            writeFileSync(logFile, `exited with ${ exitCode }`);
+            return { exitCode, log: `exited with ${ exitCode }` };
+        };
+
+        it('runs the project without the reference against them first, then the reference, which must fail, with the server giving them', async () => {
+            const calls: string[] = [];
+
+            const check = await checkOf(noticing(calls));
+
+            expect(calls).toEqual([
+                'npm test > test.baseline.log (wrong answers) (no reference)',
+                'npx tsc --noEmit > tsc.log', 'npm test > test.log',
+                'npx tsc --noEmit > tsc.wrong.log', 'npm test > test.wrong.log',
+                'npm test > test.answers.log (wrong answers)',
+            ]);
+            expect(check.ok).toBe(true);
+            expect(String(check)).toBe('greet-a-visitor: ok: passes, and fails with its expected value made wrong; fails against the wrong answers');
+            expect(check.toJSON()).toEqual({ case: 'greet-a-visitor', ok: true, madeWrong: true, wrongAnswers: true, patterns: 0 });
+            expect(answering, 'the server answers rightly again').toBeUndefined();
+        });
+
+        it("runs the reference against them as the case's expects, not made wrong", async () => {
+            let seen = '';
+            await checkOf((command, args, options) => {
+                const result = noticing([])(command, args, options);
+                if (answering && existsSync(join(options.cwd, 'spec', 'greeting.spec.ts'))) {
+                    seen = readFileSync(join(options.cwd, 'spec', 'greeting.spec.ts'), 'utf8');
+                }
+                return result;
+            });
+
+            expect(seen).toContain("'Hello, Ada!');");
+            expect(seen).not.toContain("'Hello, Grace!');");
+        });
+
+        it("empties the project's directories before each, so a file an earlier npm test left can't decide it", async () => {
+            const leftovers: boolean[] = [];
+
+            await checkOf((command, args, options) => {
+                if (command === 'npm') {
+                    leftovers.push(existsSync(join(directory(), 'visitors', 'ada')));
+                    mkdirSync(join(directory(), 'visitors'), { recursive: true });
+                    writeFileSync(join(directory(), 'visitors', 'ada'), 'Ada');
+                }
+                return noticing([])(command, args, options);
+            });
+
+            expect(leftovers).toEqual([ false, false, false, false ]);
+        });
+
+        it("fails when the project without the reference doesn't pass against them, which says they change more than the one answer", async () => {
+            const calls: string[] = [];
+
+            const check = await checkOf(noticing(calls, { baseline: 1 }));
+
+            expect(calls).toEqual([ 'npm test > test.baseline.log (wrong answers) (no reference)' ]);
+            expect(String(check)).toBe(`greet-a-visitor: FAILED: the project's own npm test fails against the wrong answers, so they change more than one answer, see ${ logOf('test.baseline.log') }`);
+        });
+
+        it('fails when the reference still passes against them', async () => {
+            const check = await checkOf(noticing([], { reference: 0 }));
+
+            expect(String(check)).toBe(`greet-a-visitor: FAILED: npm test still passes against the wrong answers, see ${ logOf('test.answers.log') }`);
+        });
+
+        it("fails when the reference fails against them but the server gave none, which isn't the reference noticing one", async () => {
+            const check = await checkOf(noticing([], { gives: 0 }));
+
+            expect(String(check)).toBe(`greet-a-visitor: FAILED: npm test fails against the wrong answers, but the server gave none, so it isn't noticing one, see ${ logOf('test.answers.log') }`);
+        });
+
+        it('checks a reference without a marker against them all the same', async () => {
+            const spec = join(specsDirectory, 'cases', 'greet-a-visitor', 'expected', 'spec', 'greeting.spec.ts');
+            writeFileSync(spec, readFileSync(spec, 'utf8').replace(/\s*\/\/ wrong: .*$/m, ''));
+            const calls: string[] = [];
+
+            const check = await checkOf(noticing(calls));
+
+            expect(calls.map(call => call.split(' > ')[1])).toEqual([ 'test.baseline.log (wrong answers) (no reference)', 'tsc.log', 'test.log', 'test.answers.log (wrong answers)' ]);
+            expect(String(check)).toBe('greet-a-visitor: ok: passes; it has no expected value to make wrong; fails against the wrong answers');
+        });
+
+        it("doesn't run them against a reference that fails its own tests", async () => {
+            const calls: string[] = [];
+
+            const check = await checkOf((command, args, options) => {
+                const result = noticing(calls)(command, args, options);
+                return command === 'npm' && ! answering ? { ...result, exitCode: 1 } : result;
+            });
+
+            expect(calls.map(call => call.split(' > ')[1])).toEqual([ 'test.baseline.log (wrong answers) (no reference)', 'tsc.log', 'test.log' ]);
+            expect(String(check)).toBe(`greet-a-visitor: FAILED: npm test fails, see ${ logOf('test.log') }`);
+        });
+    });
+
+    describe("against the case's done patterns", () => {
+
+        const greets = { description: 'a greeting is made', in: [ 'src/greeting.ts' ], expect: 'some', text: 'Hello' };
+
+        const sayingDone = (...patterns: unknown[]) => {
+            const file = join(specsDirectory, 'cases', 'greet-a-visitor', 'case.json');
+            const json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+            delete json.noDoneChecks;
+            json.done = patterns;
+            writeFileSync(file, JSON.stringify(json));
+        };
+
+        it('passes a reference that leaves what they ask for, once it passes tsc and npm test, and says how many', async () => {
+            sayingDone(greets, { description: 'no one is a stranger', in: [ 'src' ], expect: 'none', text: 'stranger' });
+
+            const check = await checkOf(passingWhileRight([]));
+
+            expect(check.ok).toBe(true);
+            expect(String(check)).toBe('greet-a-visitor: ok: passes, and fails with its expected value made wrong; passes its 2 done patterns');
+            expect(check.toJSON()).toMatchObject({ patterns: 2, wrongAnswers: false });
+        });
+
+        it('fails a reference that does not, naming the pattern and where it found what it should not have', async () => {
+            sayingDone(greets, { description: 'nothing says Hello', in: [ 'src' ], expect: 'none', text: 'Hello' });
+
+            const check = await checkOf(passingWhileRight([]));
+
+            expect(String(check)).toBe("greet-a-visitor: FAILED: the reference fails a done pattern: nothing says Hello (src/greeting.ts:4: visitor.name === '' ? 'Hello!' : `Hello, ${ visitor.name }!`;)");
+        });
+
+        it('says which patterns fail when more than one does', async () => {
+            sayingDone({ ...greets, text: 'Goodbye' }, { description: 'nothing says Hello', in: [ 'src' ], expect: 'none', text: 'Hello' });
+
+            const check = await checkOf(passingWhileRight([]));
+
+            expect(String(check)).toMatch(/^greet-a-visitor: FAILED: the reference fails 2 done patterns: a greeting is made \(nothing in src\/greeting\.ts matches \/Goodbye\/\); nothing says Hello \(/);
+        });
+
+        it("looks at what the reference added, as a run's diff has it, when a pattern asks for the diff, and not at the project's own files", async () => {
+            sayingDone({ description: 'the reference leaves visitors alone', in: [ 'src/visitors.ts' ], scope: 'diff', expect: 'none', text: '.' }, { description: 'it adds a greeting', in: [ 'src' ], scope: 'diff', expect: 'some', text: 'Hello' });
+
+            const check = await checkOf(passingWhileRight([]));
+
+            expect(String(check)).toBe('greet-a-visitor: ok: passes, and fails with its expected value made wrong; passes its 2 done patterns');
+        });
+
+        it("looks at a file the reference doesn't change, as the project has it", async () => {
+            sayingDone({ description: 'the project keeps its visitors', in: [ 'src/visitors.ts' ], expect: 'some', text: 'interface Visitor' });
+
+            expect((await checkOf(passingWhileRight([]))).ok).toBe(true);
+        });
+
+        describe('and the paths it leaves as they started', () => {
+
+            const sayingUnchanged = (...paths: string[]) => {
+                const file = join(specsDirectory, 'cases', 'greet-a-visitor', 'case.json');
+                const json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+                delete json.noDoneChecks;
+                json.unchanged = paths;
+                writeFileSync(file, JSON.stringify(json));
+            };
+
+            it('passes a reference that leaves them as they were', async () => {
+                sayingUnchanged('src/visitors.ts');
+
+                const check = await checkOf(passingWhileRight([]));
+
+                expect(String(check)).toBe('greet-a-visitor: ok: passes, and fails with its expected value made wrong; passes its 1 done pattern');
+            });
+
+            it('fails a reference that changes, adds or deletes a file under them, saying which', async () => {
+                sayingUnchanged('src');
+
+                const check = await checkOf(passingWhileRight([]));
+
+                expect(String(check)).toBe('greet-a-visitor: FAILED: the reference fails a done pattern: src is left as it started (added src/greeting.ts)');
+            });
+        });
+
+        it("doesn't check them for a reference that fails tsc or npm test, which says why", async () => {
+            sayingDone({ ...greets, text: 'Goodbye' });
+
+            const check = await checkOf((command, _, { logFile }) => {
+                writeFileSync(logFile, '');
+                return { exitCode: command === 'npm' ? 1 : 0, log: '' };
+            });
+
+            expect(String(check)).toBe(`greet-a-visitor: FAILED: npm test fails, see ${ logOf('test.log') }`);
+        });
     });
 
     describe("refuses, before it writes or deletes anything, a path that leads outside the case's working copy through a link", () => {

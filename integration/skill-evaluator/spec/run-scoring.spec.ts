@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { WrongAnswer } from '../server/wrong-answers.ts';
 import type { PerformedRun } from '../src/agent-runs.ts';
 import type { ServerRequest } from '../src/api-server.ts';
 import { CaseProjects, type CheckCommand } from '../src/case-references.ts';
@@ -12,10 +13,10 @@ import { nodeFilesystem } from '../src/filesystem.ts';
 import { harnessSkillDirectories } from '../src/harness-skills.ts';
 import { ResultsDirectory } from '../src/results/results-directory.ts';
 import type { PlannedRun } from '../src/results/schemas.ts';
-import { Change, gitDirectoryDiff } from '../src/rules.ts';
+import { Change, gitDirectoryDiff, type TouchedFile } from '../src/rules.ts';
 import { RunScoring, type RunScoringDependencies, StopsTheEvaluation } from '../src/run-scoring.ts';
 import { SandboxDenial } from '../src/sandbox-denials.ts';
-import { Specs } from '../src/specs.ts';
+import { type Case, Specs } from '../src/specs.ts';
 import { type WorkingCopy, WorkingCopyPaths } from '../src/working-copy-paths.ts';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'specs');
@@ -48,26 +49,44 @@ describe("a run's scoring", () => {
     let workingCopy: WorkingCopy;
     let results: ResultsDirectory;
     let requests: ServerRequest[];
-    let ran: Array<{ command: string, args: string[], cwd: string, logFile: string, timeoutMinutes: number, directories: Record<string, string>, visitorsLeft: boolean }>;
-    let exitCodes: { tsc: number, test: number };
+    let ran: Array<{ command: string, args: string[], cwd: string, logFile: string, timeoutMinutes: number, directories: Record<string, string>, visitorsLeft: boolean, answeringWrongly: boolean }>;
+    let exitCodes: { tsc: number, test: number, testWrong: number };
     /** What the harness's npm test printed, which its test.log has */
     let testLog: string;
     /** How many requests of the local API server the harness's npm test makes */
     let testRequests: number;
     let unreachable: string[];
     let probed: string[][];
+    /** The wrong answers the local API server is set to give, while the harness's npm test runs against them */
+    let answeringWrongly: readonly WrongAnswer[] | undefined;
+    /** How many of the requests the harness's npm test makes the local API server answers wrongly, when it is set to */
+    let wrongRequests: number;
 
     const request = (probe = false): ServerRequest => ({ at: new Date().toISOString(), method: 'GET', path: '/v4/?expr=2%2B2', probe });
 
     const checks: CheckCommand = (command, args, { cwd, logFile, timeoutMinutes, directories }) => {
-        ran.push({ command, args, cwd, logFile, timeoutMinutes, directories, visitorsLeft: existsSync(join(cwd, 'visitors', 'left-by-the-agent.json')) });
+        ran.push({ command, args, cwd, logFile, timeoutMinutes, directories, visitorsLeft: existsSync(join(cwd, 'visitors', 'left-by-the-agent.json')), answeringWrongly: answeringWrongly !== undefined });
         const tsc = args.includes('tsc');
         writeFileSync(logFile, `${ command } ${ args.join(' ') }\n`);
         if (! tsc) {
-            requests.push(...Array.from({ length: testRequests }, () => request()));
+            requests.push(...Array.from({ length: testRequests }, (_, index) => answeringWrongly && index < wrongRequests ? { ...request(), wrong: true as const } : request()));
         }
-        return { exitCode: tsc ? exitCodes.tsc : exitCodes.test, log: tsc ? '' : testLog, sandboxed: true };
+        return { exitCode: tsc ? exitCodes.tsc : answeringWrongly ? exitCodes.testWrong : exitCodes.test, log: tsc ? '' : testLog, sandboxed: true };
     };
+
+    /** The local API server, as a run's scoring uses it, which gives the wrong answers it's told to while `use` runs */
+    const server = () => ({
+        urls, port: 4170, requests: () => [ ...requests ],
+        answeringWrongly: async <T>(answers: readonly WrongAnswer[], use: () => T | Promise<T>): Promise<T> => {
+            answeringWrongly = answers;
+            try {
+                return await use();
+            }
+            finally {
+                answeringWrongly = undefined;
+            }
+        },
+    });
 
     /** A change to src/greeting.ts that declares a constant and compares loosely on the line it added, and declares another constant on a line it didn't */
     const change = Change.of([ {
@@ -99,9 +118,9 @@ describe("a run's scoring", () => {
     });
 
     /** Scores a run whose agent left `stream`, having made `agentRequests` requests of the local API server */
-    const score = async (stream: string, { run: overrides = {}, agentRequests = 1, with: given = {} }: { run?: Partial<PerformedRun>, agentRequests?: number, with?: Partial<RunScoringDependencies> } = {}) => {
+    const score = async (stream: string, { run: overrides = {}, agentRequests = 1, with: given = {}, case: scored = found }: { run?: Partial<PerformedRun>, agentRequests?: number, with?: Partial<RunScoringDependencies>, case?: Case } = {}) => {
         writeFileSync(results.run(planned.id).stream, stream);
-        return new RunScoring(dependencies(given)).score(planned, found, project, performed(overrides), { urls, port: 4170, requests: () => [ ...requests ] }, agentRequests);
+        return new RunScoring(dependencies(given)).score(planned, scored, project, performed(overrides), server(), agentRequests);
     };
 
     beforeEach(() => {
@@ -114,7 +133,9 @@ describe("a run's scoring", () => {
         mkdirSync(results.run(planned.id).directory, { recursive: true });
         requests = [ request() ];
         ran = [];
-        exitCodes = { tsc: 0, test: 0 };
+        exitCodes = { tsc: 0, test: 0, testWrong: 1 };
+        answeringWrongly = undefined;
+        wrongRequests = 1;
         testLog = '';
         testRequests = 2;
         unreachable = [];
@@ -139,6 +160,7 @@ describe("a run's scoring", () => {
                 { rule: 'const-over-let', verdict: 'pass', evidence: [ 'src/greeting.ts:1: const greet = (name: string) => name == "" ? "Hello!" : `Hello, ${ name }!`;' ] },
                 { rule: 'strict-equality', verdict: 'fail', evidence: [ 'src/greeting.ts:1: name == ""' ] },
             ],
+            done: { wrongAnswers: { verdict: 'n/a', why: 'the case has no wrong answers', exitCode: null, answeredWrongly: 0 }, patterns: [] },
             environment: { agent: [ 'HOME', 'KIRO_API_KEY', 'PATH' ], checksSandboxed: true, serverRequests: { agent: 1, checks: 2 }, testsSentTo: [] },
         });
         expect(results.result(planned.id)).toEqual(record);
@@ -168,18 +190,18 @@ describe("a run's scoring", () => {
     });
 
     it('is incorrect when tsc fails, though npm test passes, which it runs all the same, or when npm test fails with the local API server up', async () => {
-        exitCodes = { tsc: 2, test: 0 };
+        exitCodes = { tsc: 2, test: 0, testWrong: 1 };
         const tsc = await score(kiroStream());
         expect([ tsc.outcome, tsc.tsc.exitCode, tsc.test.exitCode ]).toEqual([ 'incorrect', 2, 0 ]);
 
-        exitCodes = { tsc: 0, test: 1 };
+        exitCodes = { tsc: 0, test: 1, testWrong: 1 };
         const test = await score(kiroStream());
         expect([ test.outcome, test.tsc.exitCode, test.test.exitCode, test.unreachable ]).toEqual([ 'incorrect', 0, 1, [] ]);
         expect(probed).toEqual([ [ 'http://127.0.0.1:4170/v4/?expr=1' ] ]);
     });
 
     it("stops the evaluation when the local API server doesn't answer the harness's probe after npm test fails, since every later run would fail with it", async () => {
-        exitCodes = { tsc: 0, test: 1 };
+        exitCodes = { tsc: 0, test: 1, testWrong: 1 };
         unreachable = [ 'http://127.0.0.1:4170/v4/?expr=1' ];
 
         const scored = score(kiroStream());
@@ -205,7 +227,7 @@ describe("a run's scoring", () => {
         const correct = await score(failing);
         expect([ correct.outcome, correct.failure, correct.trace?.completedToolCalls, correct.trace?.attemptedToolCalls ]).toEqual([ 'correct', null, 0, 1 ]);
 
-        exitCodes = { tsc: 2, test: 1 };
+        exitCodes = { tsc: 2, test: 1, testWrong: 1 };
         expect((await score(failing)).outcome).toBe('incorrect');
         expect((await score(failing, { run: { changed: false } })).outcome).toBe('no-change');
     });
@@ -219,7 +241,7 @@ describe("a run's scoring", () => {
             writeFileSync(results.run(planned.id).agentLog, rejected);
             writeFileSync(results.run(planned.id).stream, fixtureFile('copilot-cli.rejected-credential.jsonl'));
 
-            const record = await new RunScoring(dependencies()).score(copilot, found, project, performed({ exitCode: 1, changed: false }), { urls, port: 4170, requests: () => [ ...requests ] }, 0);
+            const record = await new RunScoring(dependencies()).score(copilot, found, project, performed({ exitCode: 1, changed: false }), server(), 0);
 
             expect(record).toMatchObject({
                 outcome: 'setup-failure', trace: null, agentExitCode: 1,
@@ -233,13 +255,13 @@ describe("a run's scoring", () => {
             writeFileSync(results.run(planned.id).agentLog, 'Segmentation fault\n');
             writeFileSync(results.run(planned.id).stream, fixtureFile('copilot-cli.rejected-credential.jsonl'));
 
-            const record = await new RunScoring(dependencies()).score(copilot, found, project, performed({ exitCode: 1 }), { urls, port: 4170, requests: () => [ ...requests ] }, 0);
+            const record = await new RunScoring(dependencies()).score(copilot, found, project, performed({ exitCode: 1 }), server(), 0);
 
             expect([ record.outcome, record.findings ]).toEqual([ 'agent-failure', [] ]);
         });
 
         it("is a setup failure when the harness's npm test failed because it couldn't reach the local API server, though the probe answers", async () => {
-            exitCodes = { tsc: 0, test: 1 };
+            exitCodes = { tsc: 0, test: 1, testWrong: 1 };
             testLog = 'Calculation\n  1) adds up\n\nError: connect EPERM 127.0.0.1:4170\n';
             testRequests = 0;
 
@@ -253,7 +275,7 @@ describe("a run's scoring", () => {
         });
 
         it('scores a run as incorrect, not as a setup failure, when its npm test printed a failed connection to the local API server, which answered it, as code the agent wrote could print', async () => {
-            exitCodes = { tsc: 0, test: 1 };
+            exitCodes = { tsc: 0, test: 1, testWrong: 1 };
             testLog = 'Error: connect EPERM 127.0.0.1:4170\n';
 
             const record = await score(kiroStream());
@@ -311,8 +333,204 @@ describe("a run's scoring", () => {
         ]);
     });
 
+    describe("a case's done checks", () => {
+
+        const answers: WrongAnswer[] = [ { api: 'mathjs', result: '4', answer: '5' } ];
+        const patterns = [
+            { description: 'nothing says visitor', in: [ 'src' ], expect: 'none', text: 'visitor', ignoreCase: true },
+            { description: 'a greeting is made', in: [ 'src' ], expect: 'some', text: 'Hello' },
+        ];
+
+        let copy: string;
+
+        beforeEach(() => {
+            copy = mkdtempSync(join(tmpdir(), 'skill-evaluator-done-'));
+            cpSync(FIXTURE, copy, { recursive: true });
+        });
+        afterEach(() => rmSync(copy, { recursive: true, force: true }));
+
+        /** The made-up case, with what its case.json says of what makes a run correct made as `edit` says */
+        const caseSaying = (edit: (json: Record<string, unknown>) => void): Case => {
+            const file = join(copy, 'cases', 'greet-a-visitor', 'case.json');
+            const json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+            delete json.noDoneChecks;
+            edit(json);
+            writeFileSync(file, JSON.stringify(json));
+            return Specs.read(copy, gitDirectoryDiff(run)).cases.get('greet-a-visitor')!;
+        };
+        const withWrongAnswers = () => caseSaying(json => json.wrongAnswers = answers);
+        const withPatterns = () => caseSaying(json => json.done = patterns);
+
+        /** A change that leaves the project with `files`, as src/ and README.md, with the lines it added */
+        const leaving = (...files: Array<[ string, string, number[] ]>) => Change.of([], [], files.map(([ path, content, added ]) => ({ path, content, addedLines: new Set(added) })));
+
+        describe('of wrong answers', () => {
+
+            it("runs npm test again once it has passed, with the local API server giving the case's wrong answers, and counts those it gave", async () => {
+                const record = await score(kiroStream(), { case: withWrongAnswers() });
+
+                expect(ran.map(({ command, args, answeringWrongly: wrong }) => `${ command } ${ args.join(' ') }${ wrong ? ' (wrong answers)' : '' }`)).toEqual([ 'npx tsc --noEmit', 'npm test', 'npm test (wrong answers)' ]);
+                expect(record.done.wrongAnswers).toEqual({ verdict: 'pass', why: 'its tests failed against the wrong answer', exitCode: 1, answeredWrongly: 1 });
+                expect(record.outcome).toBe('correct');
+                expect(answeringWrongly, 'the server answers rightly again').toBeUndefined();
+            });
+
+            it("empties the project's directories before it, as before the first, and keeps its log apart", async () => {
+                await score(kiroStream(), { case: withWrongAnswers() });
+
+                expect(ran.map(({ visitorsLeft }) => visitorsLeft)).toEqual([ false, false, false ]);
+                expect(ran[2]).toMatchObject({ cwd: directory, logFile: results.run(planned.id).testWrongLog, timeoutMinutes: 10, directories: { VISITORS_DIR: 'visitors' } });
+                expect(readFileSync(results.run(planned.id).testLog, 'utf8')).toBe('npm test\n');
+            });
+
+            it('is incorrect when its tests pass again, saying they pass when the API gives the wrong answer', async () => {
+                exitCodes = { tsc: 0, test: 0, testWrong: 0 };
+
+                const record = await score(kiroStream(), { case: withWrongAnswers() });
+
+                expect(record.outcome).toBe('incorrect');
+                expect(record.tsc.exitCode).toBe(0);
+                expect(record.test.exitCode).toBe(0);
+                expect(record.done.wrongAnswers).toEqual({ verdict: 'fail', why: 'its tests still passed when the server gave the wrong answer 1 time', exitCode: 0, answeredWrongly: 1 });
+                expect(results.result(planned.id)).toEqual(record);
+            });
+
+            it('says so when its tests passed without ever being given the wrong answer, which they never asked the API for', async () => {
+                exitCodes = { tsc: 0, test: 0, testWrong: 0 };
+                wrongRequests = 0;
+
+                const record = await score(kiroStream(), { case: withWrongAnswers() });
+
+                expect([ record.outcome, record.done.wrongAnswers.why ]).toEqual([ 'incorrect', 'its tests still passed, though they never asked the API for the wrong answer: the server gave none' ]);
+            });
+
+            it("doesn't take a failure for the tests noticing the wrong answer when the server never gave one", async () => {
+                wrongRequests = 0;
+
+                const record = await score(kiroStream(), { case: withWrongAnswers() });
+
+                expect(record.done.wrongAnswers).toEqual({ verdict: 'fail', why: "its tests failed, but the server gave no wrong answer, so the failure isn't them noticing one", exitCode: 1, answeredWrongly: 0 });
+                expect(record.outcome).toBe('incorrect');
+            });
+
+            it.each([
+                [ 'tsc fails', { tsc: 2, test: 0, testWrong: 1 }, {}, "its type check failed, so its tests weren't run against the wrong answer" ],
+                [ 'npm test fails', { tsc: 0, test: 1, testWrong: 1 }, {}, "its tests failed, so they weren't run against the wrong answer" ],
+                [ 'it changed nothing', { tsc: 0, test: 0, testWrong: 1 }, { changed: false }, "it changed nothing, so its tests weren't run against the wrong answer" ],
+            ])("doesn't run npm test against the wrong answer when %s", async (_, codes, run, why) => {
+                exitCodes = codes;
+
+                const record = await score(kiroStream(), { case: withWrongAnswers(), run });
+
+                expect(ran.some(({ answeringWrongly: wrong }) => wrong)).toBe(false);
+                expect(record.done.wrongAnswers).toEqual({ verdict: 'n/a', why, exitCode: null, answeredWrongly: 0 });
+            });
+
+            it('leaves a run that could not run as it is, whatever its tests do against the wrong answer', async () => {
+                exitCodes = { tsc: 0, test: 0, testWrong: 0 };
+
+                const record = await score(kiroStream({ calls: [] }), { case: withWrongAnswers() });
+
+                expect(record.outcome).toBe('agent-failure');
+            });
+
+            it("saves the log of the second npm test without the credentials the agent was given, which the project's code could print", async () => {
+                testLog = 'the key is made-up-credential-1\n';
+
+                await score(kiroStream(), { case: withWrongAnswers(), run: { credentials: [ 'made-up-credential-1' ] } });
+
+                expect(readFileSync(results.run(planned.id).testWrongLog, 'utf8')).not.toContain('made-up-credential-1');
+            });
+        });
+
+        describe('of unchanged paths', () => {
+
+            const unchanged = () => caseSaying(json => json.unchanged = [ 'src/visitors' ]);
+            const touching = (...touched: TouchedFile[]) => Change.of([], [], [], touched);
+
+            it('is correct, with a passing verdict, when the run touched no file under them', async () => {
+                const record = await score(kiroStream(), { case: unchanged(), run: { change: touching({ path: 'src/greeting.ts', how: 'changed' }) } });
+
+                expect(record.done.patterns).toEqual([ { description: 'src/visitors is left as it started', verdict: 'pass', evidence: [] } ]);
+                expect(record.outcome).toBe('correct');
+            });
+
+            it.each([
+                [ 'changed' ], [ 'added' ], [ 'deleted' ],
+            ] as const)('is incorrect when the run %s a file under them, though tsc and npm test pass, and says which', async how => {
+                const record = await score(kiroStream(), { case: unchanged(), run: { change: touching({ path: 'src/visitors/list.ts', how }) } });
+
+                expect(record.outcome).toBe('incorrect');
+                expect(record.done.patterns).toEqual([ { description: 'src/visitors is left as it started', verdict: 'fail', evidence: [ `${ how } src/visitors/list.ts` ] } ]);
+                expect(results.result(planned.id)).toEqual(record);
+            });
+
+            it('are checked with the done patterns, which also have to pass', async () => {
+                const both = caseSaying(json => {
+                    json.done = patterns;
+                    json.unchanged = [ 'src/visitors' ];
+                });
+                const change = Change.of([], [], [ { path: 'src/greeting.ts', content: 'export const greet = () => "Hello!";\n', addedLines: new Set([ 1 ]) } ], [ { path: 'src/visitors/list.ts', how: 'deleted' } ]);
+
+                const record = await score(kiroStream(), { case: both, run: { change } });
+
+                expect([ record.outcome, record.done.patterns.map(({ verdict }) => verdict) ]).toEqual([ 'incorrect', [ 'pass', 'pass', 'fail' ] ]);
+            });
+        });
+
+        describe('of done patterns', () => {
+
+            const right = leaving([ 'src/greeting.ts', 'export const greet = () => "Hello!";\n', [ 1 ] ]);
+
+            it('gives each its verdict on what the run left, and the run is correct when each passes', async () => {
+                const record = await score(kiroStream(), { case: withPatterns(), run: { change: right } });
+
+                expect(record.done.patterns).toEqual([
+                    { description: 'nothing says visitor', verdict: 'pass', evidence: [] },
+                    { description: 'a greeting is made', verdict: 'pass', evidence: [ 'src/greeting.ts:1: export const greet = () => "Hello!";' ] },
+                ]);
+                expect(record.outcome).toBe('correct');
+            });
+
+            it('is incorrect when any fails, though tsc and npm test pass, and says which and where', async () => {
+                const record = await score(kiroStream(), { case: withPatterns(), run: { change: leaving([ 'src/greeting.ts', 'export const greetVisitor = () => "Hello!";\n', [ 1 ] ]) } });
+
+                expect(record.outcome).toBe('incorrect');
+                expect(record.done.patterns.map(({ description, verdict }) => `${ description }: ${ verdict }`)).toEqual([ 'nothing says visitor: fail', 'a greeting is made: pass' ]);
+                expect(record.done.patterns[0].evidence).toEqual([ 'src/greeting.ts:1: export const greetVisitor = () => "Hello!";' ]);
+                expect(results.result(planned.id)).toEqual(record);
+            });
+
+            it('is incorrect when it changed nothing a pattern asks for, which no wrong answer would show', async () => {
+                const record = await score(kiroStream(), { case: withPatterns(), run: { change: leaving() } });
+
+                expect([ record.outcome, record.done.patterns.map(({ verdict }) => verdict) ]).toEqual([ 'incorrect', [ 'pass', 'fail' ] ]);
+            });
+
+            it('does not turn a run that failed its tests into anything but incorrect, nor one that changed nothing into more than no-change', async () => {
+                exitCodes = { tsc: 0, test: 1, testWrong: 1 };
+                expect((await score(kiroStream(), { case: withPatterns(), run: { change: right } })).outcome).toBe('incorrect');
+
+                exitCodes = { tsc: 0, test: 0, testWrong: 1 };
+                expect((await score(kiroStream(), { case: withPatterns(), run: { change: right, changed: false } })).outcome).toBe('no-change');
+            });
+
+            it('and wrong answers both have to be satisfied', async () => {
+                const both = caseSaying(json => {
+                    json.wrongAnswers = answers;
+                    json.done = patterns;
+                });
+                exitCodes = { tsc: 0, test: 0, testWrong: 0 };
+
+                const record = await score(kiroStream(), { case: both, run: { change: right } });
+
+                expect([ record.outcome, record.done.wrongAnswers.verdict, record.done.patterns.map(({ verdict }) => verdict) ]).toEqual([ 'incorrect', 'fail', [ 'pass', 'pass' ] ]);
+            });
+        });
+    });
+
     it("counts the local API server's requests while the agent ran, as it's given, and those of the harness's checks, but not its probes", async () => {
-        exitCodes = { tsc: 0, test: 1 };
+        exitCodes = { tsc: 0, test: 1, testWrong: 1 };
         const record = await score(kiroStream(), { agentRequests: 3, with: { probe: async () => (requests.push(request(true)), []) } });
 
         expect(record.environment.serverRequests).toEqual({ agent: 3, checks: 2 });
@@ -369,7 +587,7 @@ describe("a run's scoring", () => {
     it('is an agent failure, without a trace, when the agent exited with an error and left no stream at all', async () => {
         rmSync(results.run(planned.id).stream, { force: true });
 
-        const record = await new RunScoring(dependencies()).score(planned, found, project, performed({ exitCode: 1 }), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
+        const record = await new RunScoring(dependencies()).score(planned, found, project, performed({ exitCode: 1 }), server(), 1);
 
         expect([ record.outcome, record.trace, record.failure ]).toEqual([ 'agent-failure', null, "the agent crashed: it exited with 1, and left a stream that couldn't be read: the agent left no stream; see agent.log" ]);
     });
@@ -379,7 +597,7 @@ describe("a run's scoring", () => {
         const stream = `${ JSON.stringify({ type: 'session.start', data: {} }) }\n${ JSON.stringify({ type: 'session.error', data: { message: said } }) }\n${ JSON.stringify({ type: 'result' }) }\n`;
         writeFileSync(results.run(planned.id).stream, stream);
 
-        const record = await new RunScoring(dependencies()).score({ ...planned, agent: 'copilot' }, found, project, performed({ exitCode: 1 }), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
+        const record = await new RunScoring(dependencies()).score({ ...planned, agent: 'copilot' }, found, project, performed({ exitCode: 1 }), server(), 1);
 
         expect(record.failure).toMatch(/^the agent crashed: it exited with 1, and left a stream that couldn't be read: the Copilot session failed: x+…; see agent\.log$/);
         expect(record.failure).not.toContain('second line');
@@ -390,7 +608,7 @@ describe("a run's scoring", () => {
         const stream = `${ JSON.stringify({ type: 'session.start', data: {} }) }\n${ JSON.stringify({ type: 'session.error', data: { message: 'failed with Bearer made-up-credential-1 and made-up-credential-2' } }) }\n${ JSON.stringify({ type: 'result' }) }\n`;
         writeFileSync(results.run(planned.id).stream, stream);
 
-        const record = await new RunScoring(dependencies()).score({ ...planned, agent: 'copilot' }, found, project, performed({ exitCode: 1, credentials: [ 'made-up-credential-1', 'made-up-credential-2' ] }), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
+        const record = await new RunScoring(dependencies()).score({ ...planned, agent: 'copilot' }, found, project, performed({ exitCode: 1, credentials: [ 'made-up-credential-1', 'made-up-credential-2' ] }), server(), 1);
 
         expect(record.failure).toContain('failed with Bearer [redacted] and [redacted]');
         expect(record.failure).not.toContain('made-up');
@@ -431,7 +649,7 @@ describe("a run's scoring", () => {
         expect(results.hasResult(planned.id)).toBe(false);
 
         rmSync(results.run(planned.id).stream);
-        await expect(new RunScoring(dependencies()).score(planned, found, project, performed(), { urls, port: 4170, requests: () => [ ...requests ] }, 1))
+        await expect(new RunScoring(dependencies()).score(planned, found, project, performed(), server(), 1))
             .rejects.toThrow(`the agent left no stream, in ${ results.run(planned.id).stream }`);
     });
 
@@ -447,7 +665,7 @@ describe("a run's scoring", () => {
         const unshipped = { unshippedOf: () => [ '@serenity-js/mocha/serenity-js-writing-tests/SKILL.md' ] };
         const recorded = async (agent: PlannedRun['agent'], fixture: string) => {
             writeFileSync(results.run(planned.id).stream, readFileSync(join(import.meta.dirname, 'fixtures', fixture), 'utf8'));
-            return new RunScoring(dependencies(unshipped)).score({ ...planned, agent }, needing, project, performed(), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
+            return new RunScoring(dependencies(unshipped)).score({ ...planned, agent }, needing, project, performed(), server(), 1);
         };
 
         it('passes a run that read every file of theirs the packages ship, and lists the rest next to the verdict, as a recorded Kiro run did', async () => {
@@ -480,7 +698,7 @@ describe("a run's scoring", () => {
         needingNone.definition.skills = [];
         const scoreNeedingNone = (stream: string) => {
             writeFileSync(results.run(planned.id).stream, stream);
-            return new RunScoring(dependencies()).score(planned, needingNone, project, performed(), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
+            return new RunScoring(dependencies()).score(planned, needingNone, project, performed(), server(), 1);
         };
 
         expect((await scoreNeedingNone(kiroStream({ calls: [ readsTheSkill ] }))).loading).toEqual({
@@ -522,7 +740,7 @@ describe("a run's scoring", () => {
         ].map(event => JSON.stringify(event)).join('\n') }\n`;
         writeFileSync(results.run(planned.id).stream, stream);
 
-        const record = await new RunScoring(dependencies()).score(copilot, found, project, performed(), { urls, port: 4170, requests: () => [ ...requests ] }, 1);
+        const record = await new RunScoring(dependencies()).score(copilot, found, project, performed(), server(), 1);
 
         expect([ record.trace!.agentVersion, record.usage.premiumRequests, record.trace!.models ]).toEqual([ '1.0.114', 1, [ 'claude-sonnet-5.5' ] ]);
     });

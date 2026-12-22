@@ -16,5 +16,55 @@
   ],
   "apis": [
     "mathjs"
+  ],
+  "done": [
+    {
+      "description": "the scenario that calculates a single expression sends no request itself",
+      "in": [
+        "spec"
+      ],
+      "expect": "none",
+      "rule": {
+        "pattern": "Send.$METHOD($$$)",
+        "inside": {
+          "stopBy": "end",
+          "pattern": "it($TITLE, $$$)"
+        }
+      },
+      "constraints": {
+        "TITLE": {
+          "regex": "single"
+        }
+      }
+    },
+    {
+      "description": "a step sends the expression and checks the response status",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "expect": "some",
+      "rule": {
+        "kind": "call_expression",
+        "has": {
+          "field": "function",
+          "regex": "^(Task|Interaction)\\.where$"
+        },
+        "all": [
+          {
+            "has": {
+              "stopBy": "end",
+              "pattern": "Send.$METHOD($$$)"
+            }
+          },
+          {
+            "has": {
+              "stopBy": "end",
+              "pattern": "LastResponse.status()"
+            }
+          }
+        ]
+      }
+    }
   ]
 }

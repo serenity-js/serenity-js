@@ -18,6 +18,7 @@ const record: RunRecord = {
     usage: { credits: 0.5, premiumRequests: null, nanoAiu: null, costUsd: null, tokens: null },
     loading: { verdict: 'pass', why: 'read every skill file the case needs', needed: [ 'serenity-js-screenplay/SKILL.md' ], read: [ 'serenity-js-screenplay/SKILL.md' ], missing: [], unshipped: [] },
     verdicts: [ { rule: 'actor-names', verdict: 'pass', evidence: [] } ],
+    done: { wrongAnswers: { verdict: 'pass', why: 'its tests failed against the wrong answer', exitCode: 1, answeredWrongly: 1 }, patterns: [ { description: 'nothing says expression', verdict: 'pass', evidence: [] } ] },
     environment: { agent: [ 'KIRO_API_KEY', 'PATH' ], checksSandboxed: true, serverRequests: { agent: 0, checks: 2 }, testsSentTo: [] },
 };
 

@@ -10,8 +10,10 @@
 //   error, as api.mathjs.org does
 // - the Frankfurter API v1: GET /v1/latest?base=&symbols= answers with fixed rates, in Frankfurter's format
 //
-// Usage: node server/server.ts --port <port> --log <file>
-// It listens on 127.0.0.1, prints "listening on <port>" once it does, and appends each request to the log, as JSONL. It
+// Usage: node server/server.ts --port <port> --log <file> [--wrong-answers <file>]
+// It listens on 127.0.0.1, prints "listening on <port>" once it does, and appends each request to the log, as JSONL. With
+// --wrong-answers, it reads that file, a JSON list of wrong-answers.ts's answers, on each request, and answers those
+// requests with the wrong answer the file gives, marking them `"wrong": true` in the log; a missing or empty file means none. It
 // answers only requests for 127.0.0.1:<port> or localhost:<port>, so that a web page, which the user's browser may have
 // open while an evaluation runs, can't reach it through another name that resolves to 127.0.0.1, and it sends no CORS
 // headers, which the cases' tests, in Node.js, don't need.
@@ -23,6 +25,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 
 import { type Evaluating, Evaluator, type EvaluatorLimits } from './evaluator.ts';
 import { isOwnHost } from './host.ts';
+import { WrongAnswers } from './wrong-answers.ts';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // math.js
@@ -51,16 +54,23 @@ export function createEvaluator(dependencies?: ConstructorParameters<typeof Eval
     return new Evaluator(LIMITS, dependencies);
 }
 
-async function mathjsGet(url: URL, response: ServerResponse, evaluator: Evaluating): Promise<void> {
+/** Whether the server answered a request wrongly, as it was set to, which its log says */
+type AnsweredWrongly = boolean;
+
+async function mathjsGet(url: URL, response: ServerResponse, evaluator: Evaluating, wrongAnswers: WrongAnswers): Promise<AnsweredWrongly> {
     const expression = url.searchParams.get('expr');
     if (expression === null) {
-        return send(response, 400, HTML, 'Error: Required query parameter "expr" missing in url.');
+        send(response, 400, HTML, 'Error: Required query parameter "expr" missing in url.');
+        return false;
     }
     try {
-        send(response, 200, HTML, await evaluator.evaluate(expression, precisionOf(url.searchParams.get('precision'))));
+        const { results: [ result ], wrong } = wrongAnswers.mathjs([ await evaluator.evaluate(expression, precisionOf(url.searchParams.get('precision'))) ]);
+        send(response, 200, HTML, result);
+        return wrong;
     }
     catch (error) {
         send(response, 400, HTML, errorOf(error));
+        return false;
     }
 }
 
@@ -84,28 +94,35 @@ function jsonBodyOf(body: string, contentType: string): object | undefined {
     }
 }
 
-async function mathjsPost(body: string, contentType: string, response: ServerResponse, evaluator: Evaluating): Promise<void> {
+async function mathjsPost(body: string, contentType: string, response: ServerResponse, evaluator: Evaluating, wrongAnswers: WrongAnswers): Promise<AnsweredWrongly> {
     const json = (status: number, result: string | string[] | null, error: string | null) =>
         send(response, status, 'application/json; charset=utf-8', JSON.stringify({ result, error }));
     const parsed = jsonBodyOf(body, contentType);
     if (parsed === undefined) {
-        return send(response, 400, HTML, EXPRESS_BAD_REQUEST);
+        send(response, 400, HTML, EXPRESS_BAD_REQUEST);
+        return false;
     }
     const request = (Array.isArray(parsed) ? {} : parsed) as { expr?: unknown, precision?: unknown };
     if (typeof request.expr !== 'string' && ! Array.isArray(request.expr)) {
         // an empty object or list gets the hint, as on api.mathjs.org; sic: "sent"
         const empty = Object.keys(parsed).length === 0;
-        return send(response, 400, HTML, `Error: Required field "expr" missing in JSON body.${ empty ? ' Did you sent a header "content-type: application/json"?' : '' }`);
+        send(response, 400, HTML, `Error: Required field "expr" missing in JSON body.${ empty ? ' Did you sent a header "content-type: application/json"?' : '' }`);
+        return false;
     }
     const precision = precisionOf(request.precision);
     try {
         if (Array.isArray(request.expr)) {
-            return json(200, await evaluator.evaluate(request.expr.map(String), precision), null);
+            const { results, wrong } = wrongAnswers.mathjs(await evaluator.evaluate(request.expr.map(String), precision));
+            json(200, results, null);
+            return wrong;
         }
-        json(200, await evaluator.evaluate(request.expr, precision), null);
+        const { results: [ result ], wrong } = wrongAnswers.mathjs([ await evaluator.evaluate(request.expr, precision) ]);
+        json(200, result, null);
+        return wrong;
     }
     catch (error) {
         json(400, null, errorOf(error));
+        return false;
     }
 }
 
@@ -120,15 +137,18 @@ function round(value: number): number {
     return Math.round(value * 100_000) / 100_000;
 }
 
-function frankfurterLatest(url: URL, response: ServerResponse): void {
+function frankfurterLatest(url: URL, response: ServerResponse, wrongAnswers: WrongAnswers): AnsweredWrongly {
     const base = (url.searchParams.get('base') ?? 'EUR').toUpperCase();
     const inEuros: Record<string, number> = { EUR: 1, ...EUR_RATES };
     const symbols = url.searchParams.get('symbols')?.toUpperCase().split(',').filter(Boolean) ?? Object.keys(inEuros).filter(symbol => symbol !== base);
     if (! inEuros[base] || symbols.some(symbol => ! inEuros[symbol])) {
-        return send(response, 404, 'application/json', JSON.stringify({ message: 'not found' }));
+        send(response, 404, 'application/json', JSON.stringify({ message: 'not found' }));
+        return false;
     }
-    const rates = Object.fromEntries(symbols.filter(symbol => symbol !== base).map(symbol => [ symbol, round(inEuros[symbol] / inEuros[base]) ]));
+    const right = Object.fromEntries(symbols.filter(symbol => symbol !== base).map(symbol => [ symbol, round(inEuros[symbol] / inEuros[base]) ]));
+    const { rates, wrong } = wrongAnswers.frankfurter(base, right);
     send(response, 200, 'application/json', JSON.stringify({ amount: 1.0, base, date: DATE, rates }));
+    return wrong;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -165,40 +185,46 @@ export interface HandlerOptions {
     log: string;
     /** What evaluates the math.js expressions, within limits */
     evaluator: Evaluating;
+    /** The wrong answers to give, read for each request; none by default */
+    wrongAnswers?: () => WrongAnswers;
 }
 
 /**
  * The server's request handler: answers `request` on `response`, and logs it. One request it gets wrong, as it
  * answers with a 500, doesn't stop it answering the rest of the run's.
  */
-export function createHandler({ port, log, evaluator }: HandlerOptions): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
-    async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
+export function createHandler({ port, log, evaluator, wrongAnswers = WrongAnswers.none }: HandlerOptions): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
+    /** Answers the request, and says whether it answered wrongly. */
+    async function answer(request: IncomingMessage, response: ServerResponse, url: URL): Promise<AnsweredWrongly> {
+        const path = url.pathname.replace(/\/$/, '');
+        if (path === '/v4' && request.method === 'GET') {
+            return mathjsGet(url, response, evaluator, wrongAnswers());
+        }
+        if (path === '/v4' && request.method === 'POST') {
+            const body = await bodyOf(request);
+            if (body === undefined) {
+                send(response, 413, HTML, 'Error: request entity too large');
+                return false;
+            }
+            return mathjsPost(body, request.headers['content-type'] ?? '', response, evaluator, wrongAnswers());
+        }
+        if (path === '/v1/latest' && request.method === 'GET') {
+            return frankfurterLatest(url, response, wrongAnswers());
+        }
+        send(response, 404, 'text/plain; charset=utf-8', 'Not Found');
+        return false;
+    }
+
+    return async (request, response) => {
         if (! isOwnHost(request.headers.host, port)) {
             // not logged: it isn't a request of the agent's, or of npm test's, which the log counts
             request.resume();
             return send(response, 403, 'text/plain; charset=utf-8', `Forbidden: this server answers requests for 127.0.0.1:${ port } and localhost:${ port }`);
         }
         const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-        appendFileSync(log, `${ JSON.stringify({ at: new Date().toISOString(), method: request.method, path: request.url, probe: request.headers[PROBE_HEADER] !== undefined }) }\n`);
-        const path = url.pathname.replace(/\/$/, '');
-        if (path === '/v4' && request.method === 'GET') {
-            return mathjsGet(url, response, evaluator);
-        }
-        if (path === '/v4' && request.method === 'POST') {
-            const body = await bodyOf(request);
-            return body === undefined
-                ? send(response, 413, HTML, 'Error: request entity too large')
-                : mathjsPost(body, request.headers['content-type'] ?? '', response, evaluator);
-        }
-        if (path === '/v1/latest' && request.method === 'GET') {
-            return frankfurterLatest(url, response);
-        }
-        send(response, 404, 'text/plain; charset=utf-8', 'Not Found');
-    }
-
-    return async (request, response) => {
+        let wrong: AnsweredWrongly = false;
         try {
-            await answer(request, response);
+            wrong = await answer(request, response, url);
         }
         catch (error) {
             console.error(error);
@@ -209,7 +235,16 @@ export function createHandler({ port, log, evaluator }: HandlerOptions): (reques
                 response.end();
             }
         }
+        finally {
+            // logged once it's answered, to say whether it was answered wrongly, whatever came of answering it
+            appendFileSync(log, `${ JSON.stringify({ at: new Date().toISOString(), method: request.method, path: request.url, probe: request.headers[PROBE_HEADER] !== undefined, ...wrong ? { wrong } : {} }) }\n`);
+        }
     };
+}
+
+function option(name: string): string | undefined {
+    const index = process.argv.indexOf(name);
+    return index === -1 ? undefined : process.argv[index + 1];
 }
 
 function argument(name: string): string {
@@ -223,7 +258,8 @@ function argument(name: string): string {
 if (import.meta.main) {
     const port = Number(argument('--port'));
     const evaluator = createEvaluator();
-    const handle = createHandler({ port, log: argument('--log'), evaluator });
+    const wrongAnswersFile = option('--wrong-answers');
+    const handle = createHandler({ port, log: argument('--log'), evaluator, wrongAnswers: wrongAnswersFile ? () => WrongAnswers.readFrom(wrongAnswersFile) : WrongAnswers.none });
     const server = createServer((request, response) => void handle(request, response));
     // the harness stops the server with SIGTERM: stop the process that evaluates too, which would otherwise run on, unlimited
     for (const signal of [ 'SIGTERM', 'SIGINT' ] as const) {

@@ -85,7 +85,8 @@ export interface PerformedRun extends Finished {
     readonly changed: boolean;
     /**
      * What the pattern rules score of the run: the files its diff added lines to, and the project's as it started, read
-     * from the harness's repository as soon as the diff is made, before anything else runs in the working copy
+     * from the harness's repository as soon as the diff is made, before anything else runs in the working copy; and the
+     * files its case's done patterns look in, as the run left them
      */
     readonly change: Change;
 }
@@ -170,7 +171,7 @@ export class AgentRuns {
             const diff = redact(repository.diffSince(directory, start), credentials);
             filesystem.writeFile(files.diff, diff);
             changed = diff.trim() !== '';
-            change = repository.changeSince(directory, start, diff);
+            change = repository.changeSince(directory, start, diff, found.donePaths());
         }
         catch (error) {
             if (finished instanceof Error) {

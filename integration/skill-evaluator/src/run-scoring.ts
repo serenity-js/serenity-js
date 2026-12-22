@@ -5,7 +5,7 @@ import { basename } from 'node:path';
 
 import type { PerformedRun } from './agent-runs.ts';
 import { adapterOf, type Agent } from './agents/index.ts';
-import type { ApiServerUrls, ServerRequest } from './api-server.ts';
+import type { ApiServer, ApiServerUrls, ServerRequest } from './api-server.ts';
 import type { CaseProjects, CheckCommand, CheckResult } from './case-references.ts';
 import { type FailureEvidence, failureOf, findingsOf, said } from './failures.ts';
 import type { Filesystem } from './filesystem.ts';
@@ -19,7 +19,6 @@ import { modelProblem } from './runs.ts';
 import type { SkillDirectories } from './skill-directories.ts';
 import type { Case, Project } from './specs.ts';
 import type { Trace } from './streams.ts';
-import type { WorkingCopy } from './working-copy-paths.ts';
 
 /**
  * What stops every run, not only the one being scored: the local API server no longer answering, which every later
@@ -54,8 +53,8 @@ export interface RunScoringDependencies {
     unshippedOf: (found: Case) => readonly string[];
 }
 
-/** The local API server, as a run's scoring uses it: its URLs, which the probes are made of, its port, and the requests it logged */
-export interface ScoringServer {
+/** The local API server, as a run's scoring uses it: its URLs, which the probes are made of, its port, the requests it logged, and answering wrongly, for a case's done checks */
+export interface ScoringServer extends Pick<ApiServer, 'answeringWrongly'> {
     urls: ApiServerUrls;
     /** The port it listens on, which a connection that failed names */
     port: number;
@@ -90,18 +89,17 @@ export class RunScoring {
             throw new StopsTheEvaluation(`run ${ planned.id }: ${ model.stop }`);
         }
 
-        const before = server.requests().length;
-        const { tsc, test } = this.withoutCredentials(await this.checked(planned, found, project, performed.workingCopy, files, server.urls), files, credentials);
-        const checks = server.requests().slice(before).filter(request => ! request.probe).length;
+        const { tsc, test, againstWrongAnswers, testRequests: checks } = this.withoutCredentials(await this.checked(planned, found, project, performed, files, server), files, credentials);
 
         // what the run's files say went wrong around it, and which of it stopped the run, as whose problem it was
         const findings = findingsOf(this.evidenceOf(performed, files.agentLog, test, checks, server.port));
         const unreadableSaid = trace ? undefined : `${ unreadable }; see ${ basename(files.agentLog) }`;
         const failure = failureOf({ findings, exitCode: performed.exitCode, timedOut: performed.timedOut, attemptedToolCalls: trace?.attemptedToolCalls, unreadable: unreadableSaid });
 
+        const done = this.doneOf(found, performed, againstWrongAnswers);
         const record: RunRecord = {
             id: planned.id, agent: planned.agent, case: planned.case, repeat: planned.repeat,
-            outcome: outcomeOf({ tsc, test, failure, changed: performed.changed }),
+            outcome: outcomeOf({ tsc, test, failure, changed: performed.changed, done: done.passed }),
             failure: failure?.why ?? null,
             findings,
             agentExitCode: performed.exitCode, timedOut: performed.timedOut, durationMs: performed.durationMs,
@@ -120,6 +118,7 @@ export class RunScoring {
             loading: this.loadingOf(found, trace),
             verdicts: rules.flatMap(rule => rule.patterns ? [ { rule: rule.name, verdict: rule.patterns.verdictOn(performed.change) } ] : [])
                 .map(({ rule, verdict }) => ({ rule, verdict: verdict.verdict.name, evidence: verdict.evidence.map(line => redact(line, credentials)) })),
+            done: { wrongAnswers: done.wrongAnswers, patterns: done.patterns.map(pattern => ({ ...pattern, evidence: pattern.evidence.map(line => redact(line, credentials)) })) },
             environment: {
                 agent: [ ...performed.environment ],
                 checksSandboxed: tsc.sandboxed === true && test.sandboxed === true,
@@ -133,15 +132,15 @@ export class RunScoring {
     }
 
     /** The checks' results, and their logs, without the `credentials` the evaluator passed, which the checks are not given, but the project's code could print */
-    private withoutCredentials(checked: { tsc: CheckResult, test: CheckResult }, files: { tscLog: string, testLog: string }, credentials: readonly string[]): { tsc: CheckResult, test: CheckResult } {
+    private withoutCredentials<T extends { tsc: CheckResult, test: CheckResult }>(checked: T, files: { tscLog: string, testLog: string, testWrongLog: string }, credentials: readonly string[]): T {
         const { filesystem } = this.dependencies;
-        for (const file of [ files.tscLog, files.testLog ]) {
+        for (const file of [ files.tscLog, files.testLog, files.testWrongLog ]) {
             const written = filesystem.readFile(file);
             if (written !== undefined && redact(written, credentials) !== written) {
                 filesystem.writeFile(file, redact(written, credentials));
             }
         }
-        return { tsc: { ...checked.tsc, log: redact(checked.tsc.log, credentials) }, test: { ...checked.test, log: redact(checked.test.log, credentials) } };
+        return { ...checked, tsc: { ...checked.tsc, log: redact(checked.tsc.log, credentials) }, test: { ...checked.test, log: redact(checked.test.log, credentials) } };
     }
 
     /** What the run's files say, as findingsOf reads them: the agent's log, by its name, next to result.json, rather than by a path that names whoever ran the evaluation */
@@ -215,22 +214,88 @@ export class RunScoring {
      * tsc, then npm test, in the run's working copy, with the project's directories emptied first, so that nothing the
      * agent's own test runs left there can make a scenario pass. It refuses a directory of the project's that leads out of
      * the working copy. When npm test fails, the harness probes the APIs the case calls
-     * on the local API server, which stops the evaluation when one doesn't answer.
+     * on the local API server, which stops the evaluation when one doesn't answer. When both pass, and the case has
+     * wrong answers, it runs npm test again, with the server giving them.
      */
-    private async checked(planned: PlannedRun, found: Case, project: Project, workingCopy: WorkingCopy, files: { tscLog: string, testLog: string }, urls: ApiServerUrls): Promise<{ tsc: CheckResult, test: CheckResult }> {
+    private async checked(planned: PlannedRun, found: Case, project: Project, performed: PerformedRun, files: { tscLog: string, testLog: string, testWrongLog: string }, server: ScoringServer): Promise<{ tsc: CheckResult, test: CheckResult, testRequests: number, againstWrongAnswers: AgainstWrongAnswers }> {
         const { projects, filesystem, checks, probe, testTimeoutMinutes } = this.dependencies;
+        const { workingCopy } = performed;
         const directories = project.definition.directories ?? {};
-        for (const each of projects.directoriesIn(workingCopy, project)) {
-            each.emptyWith(path => filesystem.remove(path));
-        }
+        const empty = () => projects.directoriesIn(workingCopy, project).forEach(each => each.emptyWith(path => filesystem.remove(path)));
+        empty();
         const directory = workingCopy.root;
         const options = (logFile: string) => ({ cwd: directory, logFile, timeoutMinutes: testTimeoutMinutes, directories });
+        const before = server.requests().length;
         const tsc = checks('npx', [ 'tsc', '--noEmit' ], options(files.tscLog));
         const test = checks('npm', [ 'test' ], options(files.testLog));
-        const down = test.exitCode === 0 ? [] : await probe(probesFor(found.definition.apis, urls));
+        const testRequests = server.requests().slice(before).filter(request => ! request.probe).length;
+        const down = test.exitCode === 0 ? [] : await probe(probesFor(found.definition.apis, server.urls));
         if (down.length > 0) {
             throw new StopsTheEvaluation(`run ${ planned.id }: the local API server doesn't answer: ${ down.join(', ') }`);
         }
-        return { tsc, test };
+        if (found.wrongAnswers.length === 0) {
+            return { tsc, test, testRequests, againstWrongAnswers: AgainstWrongAnswers.notRun('the case has no wrong answers') };
+        }
+        const notRun = [
+            { skipped: tsc.exitCode !== 0, why: "its type check failed, so its tests weren't run against the wrong answer" },
+            { skipped: test.exitCode !== 0, why: "its tests failed, so they weren't run against the wrong answer" },
+            { skipped: ! performed.changed, why: "it changed nothing, so its tests weren't run against the wrong answer" },
+        ].find(({ skipped }) => skipped);
+        if (notRun) {
+            return { tsc, test, testRequests, againstWrongAnswers: AgainstWrongAnswers.notRun(notRun.why) };
+        }
+        // emptied again, so that nothing the first npm test left can make a scenario pass, or fail
+        empty();
+        const beforeWrong = server.requests().length;
+        const again = await server.answeringWrongly(found.wrongAnswers, () => checks('npm', [ 'test' ], options(files.testWrongLog)));
+        const answeredWrongly = server.requests().slice(beforeWrong).filter(request => request.wrong).length;
+        return { tsc, test, testRequests, againstWrongAnswers: AgainstWrongAnswers.ran(again.exitCode, answeredWrongly) };
+    }
+
+    /**
+     * What the case's done checks say of a run: its tests' verdict against the wrong answers, each done pattern's
+     * verdict on what it left, and whether the run is done: its tests failed against the wrong answers, if they ran,
+     * and every pattern passes
+     */
+    private doneOf(found: Case, performed: PerformedRun, againstWrongAnswers: AgainstWrongAnswers): { wrongAnswers: RunRecord['done']['wrongAnswers'], patterns: RunRecord['done']['patterns'], passed: boolean } {
+        const patterns = found.doneChecks.map(pattern => {
+            const { verdict, evidence } = pattern.verdictOn(performed.change);
+            return { description: pattern.description, verdict: verdict.name, evidence: [ ...evidence ] };
+        });
+        const wrongAnswers = againstWrongAnswers.toJSON();
+        return { wrongAnswers, patterns, passed: wrongAnswers.verdict !== 'fail' && patterns.every(({ verdict }) => verdict === 'pass') };
+    }
+}
+
+/** How a run's tests did against a case's wrong answers, which they must fail for the run to be correct */
+class AgainstWrongAnswers {
+
+    /** The tests weren't run against the wrong answers, for `why`: the case has none, or the run didn't get that far */
+    static notRun(why: string): AgainstWrongAnswers {
+        return new AgainstWrongAnswers({ verdict: 'n/a', why, exitCode: null, answeredWrongly: 0 });
+    }
+
+    /** The tests ran against them, exited with `exitCode`, and the server answered `answeredWrongly` requests wrongly */
+    static ran(exitCode: number, answeredWrongly: number): AgainstWrongAnswers {
+        if (exitCode === 0) {
+            const why = answeredWrongly === 0
+                ? 'its tests still passed, though they never asked the API for the wrong answer: the server gave none'
+                : `its tests still passed when the server gave the wrong answer ${ answeredWrongly } time${ answeredWrongly === 1 ? '' : 's' }`;
+            return new AgainstWrongAnswers({ verdict: 'fail', why, exitCode, answeredWrongly });
+        }
+        // a failure the server's wrong answer didn't cause says nothing of whether the tests notice one
+        return answeredWrongly === 0
+            ? new AgainstWrongAnswers({ verdict: 'fail', why: "its tests failed, but the server gave no wrong answer, so the failure isn't them noticing one", exitCode, answeredWrongly })
+            : new AgainstWrongAnswers({ verdict: 'pass', why: 'its tests failed against the wrong answer', exitCode, answeredWrongly });
+    }
+
+    private readonly record: RunRecord['done']['wrongAnswers'];
+
+    private constructor(record: RunRecord['done']['wrongAnswers']) {
+        this.record = record;
+    }
+
+    toJSON(): RunRecord['done']['wrongAnswers'] {
+        return this.record;
     }
 }

@@ -58,6 +58,13 @@ ways it has gone wrong, each with what keeps it from going wrong again.
   they couldn't reach the local API server, as a block of it, or a failed connection to its port. It reports a run whose
   agent didn't run them, or ran only tests that call no API, rather than scoring either as if it had worked, or blaming
   its environment
+- **Passing tsc and npm test doesn't make a run correct**: an agent that deletes a scenario's assertion leaves tests
+  that pass. A case's `case.json` says what else it needs: `wrongAnswers`, which the local API server gives to a second
+  `npm test` that must fail, and `done` patterns, which check what the run left in its files or its diff, `unchanged`, the paths it must
+  leave as they started, even when it only deleted from them, or `noDoneChecks`, with the reason it has none. `check-references` checks them against each reference, so a done check
+  that the reference doesn't meet, or an `unchanged` path it changes, or a wrong answer the project's own scenarios fail, fails the case before any agent
+  runs. A new done check is written to accept every reasonable solution, and checks the result, not the names or the
+  structure the reference happens to have. They're in `done.ts`, and the readme's "Done checks" says how to write them
 - **A run that couldn't run is told by whose problem it was, from what its files say, and isn't ignored.** An untouched
   project passes tsc and its tests, so a run the evaluator's set-up stopped, such as one whose agent's service rejected
   its credential, or whose `npm test` couldn't reach the local API server, or one whose sandbox refused the agent's tests

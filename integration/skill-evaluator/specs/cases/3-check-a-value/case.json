@@ -17,5 +17,22 @@
   ],
   "apis": [
     "mathjs"
+  ],
+  "done": [
+    {
+      "description": "the scenario compares the second result with the first",
+      "in": [
+        "spec"
+      ],
+      "scope": "diff",
+      "expect": "some",
+      "rule": {
+        "kind": "call_expression",
+        "has": {
+          "field": "function",
+          "regex": "(^|\\.)is(Less|Greater)Than$"
+        }
+      }
+    }
   ]
 }

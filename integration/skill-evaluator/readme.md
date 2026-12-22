@@ -6,8 +6,8 @@ that check it in an agent's code.
 
 Today it checks a specs directory and the reference solutions of its cases, and runs Kiro CLI and GitHub Copilot CLI on
 the cases, with the skills the packages ship and without them, saving what each run left, and scoring each run: whether
-its code compiles and passes the project's tests, which skill files its agent read, and what the pattern rules say of
-its change, and summing the runs up, agent by agent, in each condition, and comparing the two.
+its code compiles and passes the project's tests, does what the case asks, which skill files its agent read, and what
+the pattern rules say of its change, and summing the runs up, agent by agent, in each condition, and comparing the two.
 
 The harness started as an evaluation of how a package should split its skills, which chose one skill per package for
 `@serenity-js/core`, in [serenity-js/serenity-js#3628](https://github.com/serenity-js/serenity-js/pull/3628).
@@ -82,8 +82,9 @@ pnpm run eval validate specs
 when there's any. A specs directory holds:
 
 - `cases/<case>/`: `prompt.md`, the request; `case.json`, with its `kind`, its `project`, the `rules` it exercises, the
-  `skills` files an agent has to read, as `<package>/<skill>/<path>`, and the `apis` its scenarios call; and
-  `expected/`, its reference solution, with at most one `// wrong:` marker
+  `skills` files an agent has to read, as `<package>/<skill>/<path>`, the `apis` its scenarios call, and what makes a
+  run correct besides its tests passing: `wrongAnswers`, `done` patterns, `unchanged` paths, or `noDoneChecks`, which
+  says why it has none; and `expected/`, its reference solution, with at most one `// wrong:` marker
 - `projects/<project>/`: `project.json`, with the `template`'s repository and commit, and optionally the `replacements`,
   `directories` and `ignored` paths; and optionally `fixture/`, which is copied over the template. The harness writes
   the replacements' files and empties the directories itself, outside the checks' sandbox, so each must be a relative
@@ -165,9 +166,91 @@ or reference files lead outside its working copy, or to the working copy itself,
 saying where. The specs must pass `validate` first, and their projects must all start from the same template and
 commit, which `--template` is a clone of.
 
+A case that says what makes a run correct besides its tests passing, in its `case.json`, has that checked too, as
+[Done checks](#done-checks) describe: its reference passes its `done` patterns and leaves its `unchanged` paths as they
+started, and its `npm test` fails against its `wrongAnswers`. Those are checked around the first two, in this order:
+
+1. With `wrongAnswers`, the project's own `npm test`, before the reference is written, passes against them, so they
+   change nothing but the one answer the case is about, and the project's other scenarios still pass. A case whose
+   `wrongAnswers` fail the project's own scenarios fails the check, since no run could pass it
+2. With `done` patterns or `unchanged` paths, the reference's change, as a run's diff would show it, passes each of them,
+   and changes, adds and deletes no file under the `unchanged` paths
+3. With `wrongAnswers`, the reference's `npm test` fails against them, and the local API server did answer a request
+   wrongly while it ran, so its failure is the scenario noticing the wrong answer and no other problem
+
 Its logs go in `<out>/check-references/cases/<case>/`, the lockfile npm generated the first time it prepared the
 project in `<out>/check-references/package-lock.json`, which a check with the same `--out` installs again, and its
-working copies in `<work>/references/<case>/`.
+working copies in `<work>/references/<case>/`. A case's `test.baseline.log` and `test.answers.log` are the
+`npm test` runs against its wrong answers, of the project and of the reference.
+
+## Done checks
+
+A run whose code compiles and passes its tests is correct only when it does what the case asks, which neither says: an
+agent that deletes the scenario's assertion, or checks the wrong thing, leaves tests that pass. A case says what else
+makes a run correct, in its `case.json`, in one of three ways, or more, and a case that has none says why, in
+`noDoneChecks`:
+
+```json
+"wrongAnswers": [
+  { "api": "mathjs", "result": "12.7 cm", "answer": "12.8 cm" },
+  { "api": "frankfurter", "base": "EUR", "symbol": "USD", "answer": -1 }
+],
+"done": [
+  {
+    "description": "no scenario name, report description or code in the tests says expression",
+    "in": [ "spec", "src" ],
+    "expect": "none",
+    "text": "expression",
+    "ignoreCase": true
+  }
+],
+"unchanged": [ "system-under-test" ],
+"noDoneChecks": "why the case has none"
+```
+
+**Wrong answers** are for a case whose scenario checks a value the API answers. Once a run's `npm test` has passed, the
+harness runs it again, with the local API server answering one request wrongly: the math.js API's answer whose right
+answer is `result`, however the request that asks for it is phrased, such as the answer to `5 inch to cm`, or to
+`5 inches to cm`, or one expression of a list; or the Frankfurter API's rate of `symbol` for `base`. Every other answer
+is as it was, so the project's other scenarios still pass. A run whose tests pass against the wrong answer says they pass
+when the API gives a wrong one, so the run is `incorrect`. The verdict is in `result.json`'s `done.wrongAnswers`, with the
+exit code of that `npm test` and how many requests the server answered wrongly, and the output is in `test.wrong.log`. A
+run whose tests failed, but whose server gave no wrong answer, isn't shown to be correct either: the failure isn't them
+noticing one. A case can't use wrong answers when its project's own scenarios see the answer too, as case 3's do, since
+the scenario it extends checks both results exactly, or when no API gives the value, as in case 9, whose service runs
+inside the project.
+
+**Done patterns** are for a case whose result is in the code: what the finished change must contain, `expect: "some"`,
+or must no longer contain, `expect: "none"`. Each has:
+
+- `description`: what it asks, as the run's results say it
+- `in`: the files, or directories, of the project it looks in, relative to its top
+- `scope`: `files`, by default, for the files the project is left with, or `diff`, for the lines the change added, which
+  is what `"expect": "some"` needs to ask that the change added something the project didn't already have
+- `text`, a regular expression its lines are matched against, with `ignoreCase`; or `rule`, with its `constraints` and
+  `utils`, an ast-grep rule, as a rule's `rule.yml` has them, which looks in the TypeScript files
+
+A pattern checks what the run left, not how it got there, so it accepts every reasonable solution: it says what a
+solution can't do without, such as a README that says Node.js 22, or a scenario that sends no request itself, and not
+which names, files or structure a solution has. A case's patterns all have to pass. Each is saved in `result.json`'s
+`done.patterns`, with the first lines that failed it, or that it found. `validate` refuses a pattern with both or
+neither of `text` and `rule`, a regular expression or a rule that can't be used, and a path that isn't inside the project.
+
+**Unchanged paths** are for a case whose project has code the run is asked to use, not to change, such as the
+calculation jobs service of cases 5 and 9, which runs inside the project's tests, so there's no API answer to get wrong,
+and which an agent could make pass by editing it. `unchanged` lists the files and directories of the project, relative
+to its top, that a run must leave as they started. A run that changed, added or deleted any file under them, including
+one it only removed lines from, changed the mode of, or moved, is `incorrect`, and its verdict, in `done.patterns`, says
+which, as `changed <path>`, `added <path>` or `deleted <path>`. A `done` pattern can't say this: with `"scope": "diff"`
+it sees the lines a change added, which a deletion adds none of, and with `files` it sees the project as the run left
+it, not as it started. `validate` refuses a path that isn't inside the project, is the project itself, or isn't
+written normalised, and the list can't be empty. It also refuses a path the project doesn't have after its fixture and
+replacements, which a typo is, and one under, or containing, a path a run's changes leave out, such as `node_modules`.
+It has no template, so a file only the template has, and no replacement changes, is refused too: put it in the
+fixture to leave it as it started.
+
+Case 6 has none of these: removing duplication changes no behaviour, and what makes the result right is how it's
+written, which its rules score.
 
 ## Running the agents
 
@@ -340,11 +423,15 @@ unless the pin is `auto`, stops the evaluation: the rest of the runs aren't star
 and what went wrong with those it tried. The results directory keeps what the runs before it left, and a new evaluation
 needs another `--out`. Then `run` empties the project's `directories` in the working copy, so nothing the agent's own
 test runs left there can make a scenario pass, and runs `npx tsc --noEmit` and `npm test` there, sandboxed and without
-credentials, as `check-references` runs them, with their output in `tsc.log` and `test.log`. When `npm test` fails, the
+credentials, as `check-references` runs them, with their output in `tsc.log` and `test.log`. When both pass, and the case
+has `wrongAnswers`, it empties the directories again and runs `npm test` once more, with the local API server giving
+them, with its output in `test.wrong.log`. When `npm test` fails, the
 harness probes the APIs the case names, on the local API server, and when one doesn't answer, the evaluation stops, as
 it does for another model, since every later run's tests would fail with it.
 
-A run is `correct` when both pass, and `incorrect` otherwise, but for a `no-change`, and the runs that couldn't run.
+A run is `correct` when both pass, and its case's [done checks](#done-checks) are met: its `npm test` fails against the
+wrong answers, each done pattern passes on what it left, and it left its unchanged paths as they started. It is `incorrect` otherwise, but for a `no-change`, and the
+runs that couldn't run.
 Those are decided first, whatever the checks say, since an untouched project passes them, and only from what the run's
 files say, by whose problem it was:
 
@@ -464,6 +551,11 @@ stand-in instead, `server/server.ts`, a plain Node.js HTTP server on `127.0.0.1`
 - **The Frankfurter API v1**: `GET /v1/latest?base=&symbols=` answers in Frankfurter's format, with fixed rates and
   a fixed date, so the scenarios' results don't change from one run to the next
 
+While a case's wrong answers are set, the server answers the requests they name with the wrong answer, and logs them with
+`"wrong": true`, which is how the harness knows its tests were given one. The harness sets them in a file next to the
+server's log, `wrong-answers.json`, which the server reads on each request, and removes it afterwards, so the server's
+other answers, and everything it answers while there's no file, are the right ones. See [Done checks](#done-checks).
+
 A `POST /v4` without `expr` gets a 400 and `api.mathjs.org`'s error, as `text/html`, with a hint about the content
 type for an empty object or list only. One that isn't a JSON object or list sent as `application/json` gets a 400 and
 the error page of `api.mathjs.org`'s Express app. An error in a handler gets a 500, so one request can't stop the
@@ -513,7 +605,7 @@ their skills:
 ├── summary.json  summary.md
 └── runs/<id>/
     ├── result.json      the run
-    └── stream.jsonl  agent.log  diff.patch  shell.json  reply.md  tsc.log  test.log
+    └── stream.jsonl  agent.log  diff.patch  shell.json  reply.md  tsc.log  test.log  test.wrong.log
 ```
 
 `src/results/schemas.ts` defines each file as a zod schema, and every field is required: a value only some runs have is
@@ -521,7 +613,9 @@ a list, or `null` with a meaning, such as `usage.tokens` for an agent that repor
 outcome and its checks' exit codes; its `trace`, what the agent's stream says it did, with the skill files it read; its
 `usage`, in the units its agent reports; its `loading`, a verdict over the skill files the case needs that the packages
 ship, with those they don't in `loading.unshipped`, n/a where the case needs none, where they ship none of them, or
-where the stream couldn't be read, and so has no `trace`; and its `verdicts`, rule by rule. A run's `failure` says why it
+where the stream couldn't be read, and so has no `trace`; its `verdicts`, rule by rule; and its `done`, the verdict of
+its tests against the case's wrong answers, n/a for a case without any or a run whose tests didn't get that far, and
+that of each of its done patterns. A run's `failure` says why it
 couldn't run, and its `findings` list what its files say went wrong around it, by cause, with the evidence and the file it
 came from, even in a run that was scored, which the comparison's failures to look into are made of. The scenarios' APIs
 are the local API server's, which stops the evaluation when it doesn't answer, so every run's `testAttempts` is 1 and its

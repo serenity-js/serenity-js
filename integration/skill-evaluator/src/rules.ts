@@ -29,6 +29,15 @@ export interface ChangedFile extends SourceFile {
     addedLines: Set<number>;
 }
 
+/** How a change touched a file of the project: it changed it, in any way, such as its mode, it added it, or it deleted it */
+export type HowTouched = 'changed' | 'added' | 'deleted';
+
+/** A file a change touched, whether or not it added a line to it */
+export interface TouchedFile {
+    path: string;
+    how: HowTouched;
+}
+
 /** Where a violation doesn't count, because the project already did the same before the change */
 export type FollowsTheProject = 'file' | 'project';
 
@@ -36,30 +45,43 @@ const FOLLOWS_THE_PROJECT: readonly FollowsTheProject[] = [ 'file', 'project' ];
 
 const isTypeScript = (file: SourceFile) => file.path.endsWith('.ts');
 
-/** What a run, or an example, changed: the files it added lines to, as it left them, and the project's files before it. */
+/**
+ * What a run, or an example, changed: the files it added lines to, as it left them, and the project's files before it.
+ * For a case's done patterns, which look at files of any kind, and at those the change left alone, it also has `after`,
+ * and for the paths a case leaves unchanged, every file it touched, `touched`.
+ */
 export class Change {
 
-    static of(files: readonly ChangedFile[], before: readonly SourceFile[] = []): Change {
-        return new Change(files, before);
+    static of(files: readonly ChangedFile[], before: readonly SourceFile[] = [], after: readonly ChangedFile[] = [], touched: readonly TouchedFile[] = []): Change {
+        return new Change(files, before, after, touched);
     }
 
     /** A file that's new, every line of it, in a project that had nothing before: a single-file example */
     static ofNewFile(path: string, content: string): Change {
         const lines = content.split('\n').length - (content.endsWith('\n') ? 1 : 0);
-        return new Change([ { path, content, addedLines: new Set(Array.from({ length: lines }, (_, index) => index + 1)) } ], []);
+        return new Change([ { path, content, addedLines: new Set(Array.from({ length: lines }, (_, index) => index + 1)) } ], [], [], [ { path, how: 'added' } ]);
     }
 
     readonly files: readonly ChangedFile[];
     readonly before: readonly SourceFile[];
+    /**
+     * The files the project is left with that a case's done patterns look in, of any kind, with the lines the change
+     * added to each, none for a file it left alone; empty for a change that wasn't asked for them
+     */
+    readonly after: readonly ChangedFile[];
+    /** Every file the change changed, added or deleted, by path, of any kind, including those it only removed lines from or deleted */
+    readonly touched: readonly TouchedFile[];
 
-    private constructor(files: readonly ChangedFile[], before: readonly SourceFile[]) {
+    private constructor(files: readonly ChangedFile[], before: readonly SourceFile[], after: readonly ChangedFile[], touched: readonly TouchedFile[]) {
         this.files = files;
         this.before = before;
+        this.after = after;
+        this.touched = touched;
     }
 }
 
 /** Something a pattern found, in a file of a change */
-class Finding {
+export class Finding {
 
     readonly file: SourceFile;
     readonly node: SgNode;
