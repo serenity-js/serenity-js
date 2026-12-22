@@ -53,6 +53,7 @@ export class PatchRequest extends HTTPRequest {
      *
      * @param data
      *  Data to be sent to the `resourceUri`
+     *  Any value other than `undefined`, including `0`, `''`, `false` and `null`, is sent as the body.
      */
     with(data: Answerable<any>): PatchRequest {
         return new PatchRequest(this.resourceUri, data, this.config);

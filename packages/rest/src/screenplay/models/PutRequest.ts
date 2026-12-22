@@ -63,6 +63,7 @@ export class PutRequest extends HTTPRequest {
      *
      * @param data
      *  Data to be sent to the `resourceUri`
+     *  Any value other than `undefined`, including `0`, `''`, `false` and `null`, is sent as the body.
      */
     with(data: Answerable<any>): PutRequest {
         return new PutRequest(this.resourceUri, data, this.config);

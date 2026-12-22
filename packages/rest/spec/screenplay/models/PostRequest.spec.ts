@@ -1,5 +1,6 @@
 import { actorCalled, engage, q, Question } from '@serenity-js/core';
 import { beforeEach, describe, it } from 'mocha';
+import { given } from 'mocha-testdata';
 
 import { PostRequest } from '../../../src/index.js';
 import { actors } from '../../actors.js';
@@ -33,6 +34,36 @@ describe('PostRequest', () => {
             url: '/products/2',
             data: { name: 'apple' },
         });
+    });
+
+    given([
+        { description: '0',     body: 0 },
+        { description: `''`,    body: '' },
+        { description: 'false', body: false },
+        { description: 'null',  body: null },
+    ]).
+    it('sends a falsy request body', async ({ body }) => {
+        const result = await actorCalled('Apisitt').answer(
+            PostRequest.to('/products/2').with(body)
+        );
+
+        expect(result).to.have.property('data', body);
+    });
+
+    it('sends a falsy request body provided by a question', async () => {
+        const result = await actorCalled('Apisitt').answer(
+            PostRequest.to('/products/2').with(Question.about('body', actor => 0))
+        );
+
+        expect(result).to.have.property('data', 0);
+    });
+
+    it('sends no request body when none is provided', async () => {
+        const result = await actorCalled('Apisitt').answer(
+            PostRequest.to('/products/2')
+        );
+
+        expect(result).to.not.have.property('data');
     });
 
     it('allows for additional request properties to be specified', async () => {

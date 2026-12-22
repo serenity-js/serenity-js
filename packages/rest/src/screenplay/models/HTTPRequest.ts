@@ -16,7 +16,8 @@ export abstract class HTTPRequest extends Question<Promise<AxiosRequestConfig>> 
      *  URL to which the request should be sent
      *
      * @param [data]
-     *  Request body to be sent as part of the Put, Post or Patch request
+     *  Request body to be sent as part of the Put, Post or Patch request.
+     *  Any falsy value, such as `0`, `''`, `false` or `null`, is sent as the body; only `undefined` means no body.
      *
      * @param {Answerable<WithAnswerableProperties<AxiosRequestConfig>>} [config]
      *  Axios request configuration, which can be used to override the defaults
@@ -37,7 +38,7 @@ export abstract class HTTPRequest extends Question<Promise<AxiosRequestConfig>> 
         return Promise.all([
             this.resourceUri ? actor.answer(this.resourceUri)   : Promise.resolve(void 0),
             this.config      ? actor.answer(this.config)        : Promise.resolve({}),
-            this.data        ? actor.answer(this.data)          : Promise.resolve(void 0),
+            this.data !== undefined ? actor.answer(this.data) : Promise.resolve(void 0),
         ]).
         then(([url, config, data]) =>
 
@@ -51,7 +52,7 @@ export abstract class HTTPRequest extends Question<Promise<AxiosRequestConfig>> 
         then(config =>
 
             Object.keys(config).reduce((acc, key) => {
-                if (config[key] !== null && config[key] !== undefined ) {
+                if (config[key] !== undefined && (config[key] !== null || key === 'data')) {
                     acc[key] = config[key];
                 }
                 return acc;
