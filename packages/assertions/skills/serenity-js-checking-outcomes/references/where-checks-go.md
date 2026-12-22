@@ -82,6 +82,29 @@ requirement it describes. Use it when the check protects a precondition, and lea
 the scenario is about, such as one that checks that a request is refused with a 403: that's an outcome, and it
 belongs in the scenario.
 
+## Protect a precondition with TestCompromisedError
+
+When a scenario can only say anything about the system if something else works, such as an API that has to be
+available, check that first, in a task, and fail with `TestCompromisedError`. A report that says the scenario was
+*compromised* tells the reader the API can't be tested, where a failed outcome would claim the API is wrong:
+
+```typescript
+import { Ensure, equals } from '@serenity-js/assertions'
+import { type Interaction, type QuestionAdapter, Task, TestCompromisedError, the } from '@serenity-js/core'
+
+declare const SendStatusRequest: () => Interaction
+declare const ResponseStatus: () => QuestionAdapter<number>
+
+export const CheckTheApiIsAvailable = () =>
+    Task.where(the`#actor checks the API is available`,
+        SendStatusRequest(),
+        Ensure.that(ResponseStatus(), equals(200))
+            .otherwiseFailWith(TestCompromisedError, "The API is not available, so it can't be tested"),
+    )
+```
+
+The scenario, or the hook that runs before it, performs the task before the steps that depend on the API.
+
 ## Don't use another assertion library
 
 Check with `Ensure`, and no other assertion library alongside it: not Chai's `expect`, Node.js's `assert`, or the
@@ -92,5 +115,7 @@ compared in the activity's own words, and can't be waited on with `Ensure.eventu
   an `expect(total)…` is a check the report doesn't know about.
 - **Don't catch an `AssertionError` or wrap a check in `try`.** A check that fails should fail the scenario. To branch
   on the state of the system, use `Check.whether`, which `serenity-js-screenplay` covers.
-- **Where the project's existing scenarios use another library,** leave them as they are unless you've been asked
-  to change them. Write the checks you add with `Ensure`, and say in your reply that the project mixes the two.
+- **Where the project's existing scenarios use another library,** leave them as they are, and write the checks you add
+  with `Ensure`. Say in your reply that the project mixes the two. When you're asked to refactor those scenarios,
+  replace their checks with the Serenity/JS equivalents: `Ensure.that` with an expectation, or `Ensure.eventually`
+  where the check waits.

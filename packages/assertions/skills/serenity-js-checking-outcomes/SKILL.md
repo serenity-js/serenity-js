@@ -52,9 +52,10 @@ What each file covers:
 
 These rules are summaries: read the files above first, because each one explains how to apply them:
 
-- Check with `Ensure.that`, and with `Ensure.eventually` only for an outcome that arrives later, in the task that
-  causes it, as
-  [ensure-that-and-eventually.md](references/ensure-that-and-eventually.md#check-what-is-already-there-with-ensurethat)
+- Check with `Ensure.that`, and with `Ensure.eventually` only for an outcome that arrives later: in the task that
+  causes the outcome, so the steps after it can rely on it, or in the scenario, for an outcome no task is
+  responsible for, as
+  [ensure-that-and-eventually.md](references/ensure-that-and-eventually.md#check-what-arrives-later-with-ensureeventually)
   explains
 - Give a wait for an outcome less time than the test runner's timeout leaves, as
   [ensure-that-and-eventually.md](references/ensure-that-and-eventually.md#keep-the-wait-inside-the-test-runners-timeout)
@@ -69,8 +70,12 @@ These rules are summaries: read the files above first, because each one explains
   [custom-expectations.md](references/custom-expectations.md#define-an-expectation-for-a-comparison-thats-missing)
   explains
 - Write one `Ensure` for each outcome, at the business level, in the scenario, with the check of the transport in
-  the task that sends the request, and no other assertion library, as
-  [where-checks-go.md](references/where-checks-go.md#write-one-ensure-for-each-outcome) explains
+  the task that sends the request, and a check of a precondition failing with `TestCompromisedError`, as
+  [where-checks-go.md](references/where-checks-go.md#protect-a-precondition-with-testcompromisederror) explains
+- Write new checks with `Ensure`, and no other assertion library. Leave the project's existing checks from another
+  library as they are, and say so in your reply, unless you're asked to refactor those scenarios: then replace them
+  with their Serenity/JS equivalents, as
+  [where-checks-go.md](references/where-checks-go.md#dont-use-another-assertion-library) explains
 
 ## How the building blocks fit together
 

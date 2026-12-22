@@ -62,7 +62,8 @@ export const ShipOrder = () =>
   the task repeat the wait.
 - **A scenario uses `Ensure.eventually` for an outcome no task is responsible for,** or one that follows a task that
   has already waited for its own: a block the bank's back office applies some time after the task that reported the
-  card lost has finished.
+  card lost has finished. The same goes for a task that navigates to another page, which can't know when the
+  destination is ready, as `serenity-js-screenplay` explains.
 - **It waits and checks in one step.** Don't write a `Wait.until` followed by an `Ensure.that` of the same
   outcome: `Ensure.eventually` does both, and a failure reports what was expected and what the system gave last.
 - **It asks again after 0, 200, 400, 800 milliseconds and so on,** doubling the delay, so a check that's met
