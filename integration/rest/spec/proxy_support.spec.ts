@@ -41,6 +41,17 @@ function server(request, response) {
     }));
 }
 
+/**
+ * process.env stores every value as a string, so assigning `undefined` would store "undefined"
+ */
+function restoreEnvironment(name: string, originalValue: string | undefined): void {
+    if (originalValue === undefined) {
+        delete process.env[name];
+    } else {
+        process.env[name] = originalValue;
+    }
+}
+
 interface LocalServers {
     proxyPort: number;
     serverUrl: string;
@@ -99,8 +110,8 @@ describe('Serenity/JS REST', function () {
         });
 
         afterEach(async () => {
-            process.env.HTTP_PROXY = originalHttpProxy;
-            process.env.no_proxy = originalNoProxy;
+            restoreEnvironment('HTTP_PROXY', originalHttpProxy);
+            restoreEnvironment('no_proxy', originalNoProxy);
 
             await actorCalled('Serverin').attemptsTo(StopLocalServer.ifRunning());
             await actorCalled('Proxima').attemptsTo(StopLocalServer.ifRunning());
