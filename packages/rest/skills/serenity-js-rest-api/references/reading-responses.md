@@ -23,11 +23,13 @@ await actorCalled('Apisitt').attemptsTo(
 )
 ```
 
-Write header names in lower case, as Node.js delivers them: `LastResponse.header('content-type')`.
+Write header names in lower case, as Node.js delivers them: `LastResponse.header('content-type')`. A header the
+response doesn't have, or one written in other letters, answers `undefined`, which a check reports as a mismatch, not
+as a missing header.
 
 `LastResponse.status()` answers a number, and `LastResponse.header()` a string. `LastResponse.body()` answers what the
-API sent: Axios parses a JSON body into an object, an array, a string, a number or `null`, and any other body
-arrives as text. A question about the response of a request nobody has sent yet fails with a message that says to
+API sent. Axios parses a body that is valid JSON, whatever its content type, into an object, an array, a number, a
+boolean or `null`, so an API that answers `4` as `text/html` gives the number `4`; any other body arrives as text. A question about the response of a request nobody has sent yet fails with a message that says to
 send a request first.
 
 ## Describe the body with an interface
