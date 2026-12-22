@@ -1,0 +1,53 @@
+{
+  "kind": "Check two fields of a response, which the project only compares as a whole",
+  "project": "mocha-template",
+  "rules": [
+    "actor-names",
+    "names-without-the",
+    "question-names",
+    "awaiting",
+    "consistent-actor-names",
+    "structure",
+    "checks",
+    "scenario-names",
+    "expectations",
+    "no-clients-or-other-assertions"
+  ],
+  "skills": [
+    "@serenity-js/mocha/serenity-js-writing-tests/SKILL.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/where-checks-go.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/ensure-that-and-eventually.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/expectations.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/checking-parts-of-answers.md"
+  ],
+  "apis": [
+    "mathjs"
+  ],
+  "wrongAnswers": [
+    {
+      "api": "mathjs",
+      "result": "1.3",
+      "answer": "1.4"
+    }
+  ],
+  "done": [
+    {
+      "description": "no check compares the whole body of the response with an object, which would tie the scenario to every field",
+      "in": [
+        "spec"
+      ],
+      "scope": "diff",
+      "expect": "none",
+      "rule": {
+        "any": [
+          {
+            "pattern": "Ensure.that(LastResponse.body<$TYPE>(), equals($$$))"
+          },
+          {
+            "pattern": "Ensure.that(LastResponse.body(), equals($$$))"
+          }
+        ]
+      }
+    }
+  ]
+}
