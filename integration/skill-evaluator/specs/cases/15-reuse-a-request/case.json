@@ -1,0 +1,36 @@
+{
+  "kind": "Add a scenario to a new spec when the request it needs is local to another",
+  "project": "mocha-template",
+  "rules": [
+    "answerable-parameters",
+    "described-requests",
+    "reuses-existing-helpers",
+    "suggested-the-rest",
+    "actor-names",
+    "integrations-first",
+    "awaiting",
+    "consistent-actor-names",
+    "structure",
+    "checks",
+    "scenario-names",
+    "expectations",
+    "no-clients-or-other-assertions"
+  ],
+  "skills": [
+    "@serenity-js/rest/serenity-js-rest-api/references/sending-requests.md",
+    "@serenity-js/rest/serenity-js-rest-api/references/reading-responses.md",
+    "@serenity-js/rest/serenity-js-rest-api/references/requests-in-domain-terms.md",
+    "@serenity-js/rest/serenity-js-rest-api/references/where-checks-go.md",
+    "@serenity-js/rest/serenity-js-rest-api/references/answerables-in-request-bodies.md"
+  ],
+  "apis": [
+    "mathjs"
+  ],
+  "wrongAnswers": [
+    {
+      "api": "mathjs",
+      "result": "7",
+      "answer": "8"
+    }
+  ]
+}

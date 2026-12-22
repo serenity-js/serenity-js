@@ -12,7 +12,7 @@ import { basicsOf, networkOf, toolsOf } from './run-environment.ts';
 import { type ProjectName, Work } from './work.ts';
 
 /** The packages that ship skills, whose skills/ a project without skills has deleted from its node_modules. */
-export const PACKAGES_WITH_SKILLS = [ 'core', 'mocha' ] as const;
+export const PACKAGES_WITH_SKILLS = [ 'core', 'mocha', 'rest' ] as const;
 
 /** The skills/ directories the packages that ship skills have in `root`, the monorepo, those it has */
 export function shippedSkillDirectories(root: string): string[] {

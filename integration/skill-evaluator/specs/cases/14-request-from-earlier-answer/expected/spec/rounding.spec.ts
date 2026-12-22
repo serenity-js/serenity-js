@@ -1,0 +1,17 @@
+import 'mocha';
+
+import { Ensure, equals } from '@serenity-js/assertions';
+import { actorCalled } from '@serenity-js/core';
+import { GetRequest, LastResponse, Send } from '@serenity-js/rest';
+
+import { RoundedValue, RoundToSignificantDigits } from '../src/rounding';
+
+describe('Rounding', () => {
+
+    it('rounds the result of an earlier calculation to the given number of significant digits', () =>
+        actorCalled('Apisitt').attemptsTo(
+            Send.a(GetRequest.to('/v4').using({ params: { expr: '6 / 4' } })),
+            RoundToSignificantDigits(LastResponse.body<number>(), 1),
+            Ensure.that(RoundedValue(), equals('2')),    // wrong: '2' => '3'
+        ));
+});
