@@ -1,7 +1,8 @@
 import type { Answerable, AnswersQuestions, UsesAbilities, WithAnswerableProperties } from '@serenity-js/core';
-import { Question } from '@serenity-js/core';
+import { LogicError, Question } from '@serenity-js/core';
 import { d } from '@serenity-js/core/io';
 import type { AxiosRequestConfig } from 'axios';
+import { isRecord } from 'tiny-types/lib/objects/isRecord.js';
 
 /**
  * HTTP Request sent by the [`Actor`](https://serenity-js.org/api/core/class/Actor/)
@@ -18,6 +19,9 @@ export abstract class HTTPRequest extends Question<Promise<AxiosRequestConfig>> 
      * @param [data]
      *  Request body to be sent as part of the Put, Post or Patch request.
      *  Any falsy value, such as `0`, `''`, `false` or `null`, is sent as the body; only `undefined` means no body.
+     *  When the body is an object or an array, any [`Answerable`](https://serenity-js.org/api/core/#Answerable)
+     *  nested in it, at any depth, is resolved before the request is sent.
+     *  Other values, such as `Buffer`, `FormData`, `URLSearchParams` or streams, are sent as they are.
      *
      * @param {Answerable<WithAnswerableProperties<AxiosRequestConfig>>} [config]
      *  Axios request configuration, which can be used to override the defaults
@@ -38,7 +42,7 @@ export abstract class HTTPRequest extends Question<Promise<AxiosRequestConfig>> 
         return Promise.all([
             this.resourceUri ? actor.answer(this.resourceUri)   : Promise.resolve(void 0),
             this.config      ? actor.answer(this.config)        : Promise.resolve({}),
-            this.data !== undefined ? actor.answer(this.data) : Promise.resolve(void 0),
+            this.data !== undefined ? recursivelyAnswer(actor, this.data) : Promise.resolve(void 0),
         ]).
         then(([url, config, data]) =>
 
@@ -78,4 +82,38 @@ export abstract class HTTPRequest extends Question<Promise<AxiosRequestConfig>> 
 
         return `${ ~vowels.indexOf(method[0]) ? 'an' : 'a' } ${ method } request`;
     }
+}
+
+/**
+ * Answers the `answerable`, and then any answerables nested at any depth
+ * in the plain objects and arrays it resolves to.
+ * Any other values, such as Buffer, FormData, URLSearchParams or streams, are left as they are.
+ *
+ * @param actor
+ * @param answerable
+ * @param ancestors
+ *  The objects and arrays being resolved that contain the `answerable`, used to detect cyclic references
+ */
+async function recursivelyAnswer(actor: AnswersQuestions & UsesAbilities, answerable: Answerable<any>, ancestors: ReadonlySet<unknown> = new Set()): Promise<any> {
+    const answer = await actor.answer(answerable);
+
+    if (! (Array.isArray(answer) || isRecord(answer))) {
+        return answer;
+    }
+
+    if (ancestors.has(answer)) {
+        throw new LogicError(`The request body contains cyclic references`);
+    }
+
+    const path = new Set(ancestors).add(answer);
+
+    if (Array.isArray(answer)) {
+        return Promise.all(answer.map(item => recursivelyAnswer(actor, item, path)));
+    }
+
+    return Object.fromEntries(
+        await Promise.all(
+            Object.entries(answer).map(async ([ key, value ]) => [ key, await recursivelyAnswer(actor, value, path) ])
+        )
+    );
 }
