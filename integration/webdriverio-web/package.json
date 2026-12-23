@@ -26,7 +26,8 @@
     "start": "web-specs-start",
     "test:acceptance:run": "failsafe test:acceptance:run:default test:acceptance:run:type-only-imports",
     "test:acceptance:run:default": "cross-env-shell c8 --reports-dir=\"./target/coverage/\" wdio wdio.conf.ts",
-    "test:acceptance:run:type-only-imports": "wdio type-only-imports/wdio.conf.ts"
+    "test:acceptance:run:type-only-imports": "wdio type-only-imports/wdio.conf.ts",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.spec.json"
   },
   "repository": {
     "type": "git",

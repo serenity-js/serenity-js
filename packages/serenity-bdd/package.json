@@ -40,7 +40,8 @@
     "test:no-coverage": "mocha",
     "compile": "rimraf lib && tsc --project tsconfig.build.json",
     "postcompile": "npm run populate-cache",
-    "populate-cache": "node ./bin/serenity-bdd update --ignoreSSL --cacheDir './cache'"
+    "populate-cache": "node ./bin/serenity-bdd update --ignoreSSL --cacheDir './cache'",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.json"
   },
   "repository": {
     "type": "git",

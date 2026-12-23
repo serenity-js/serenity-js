@@ -306,7 +306,8 @@
     "compile:clean": "rimraf lib esm",
     "compile:esm": "tsc --project tsconfig-esm.build.json",
     "compile:cjs-package": "node -e \"require('fs').mkdirSync('lib', { recursive: true }); require('fs').writeFileSync('lib/package.json', '{ \\\"type\\\": \\\"commonjs\\\" }')\"",
-    "compile:cjs": "tsc --project tsconfig-cjs.build.json"
+    "compile:cjs": "tsc --project tsconfig-cjs.build.json",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.spec.json"
   },
   "dependencies": {
     "@paralleldrive/cuid2": "2.3.1",

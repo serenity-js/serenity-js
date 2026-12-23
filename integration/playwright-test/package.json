@@ -15,7 +15,8 @@
   },
   "scripts": {
     "clean": "rimraf target",
-    "test": "xvfb-maybe mocha --config .mocharc.yml"
+    "test": "xvfb-maybe mocha --config .mocharc.yml",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.spec.json"
   },
   "repository": {
     "type": "git",

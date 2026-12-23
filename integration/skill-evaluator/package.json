@@ -18,7 +18,8 @@
     "clean": "rimraf target",
     "test": "tsc --noEmit && vitest run --reporter=default --reporter=json --outputFile.json=target/vitest.json",
     "check-skipped": "node bin/check-skipped-specs.ts target/vitest.json",
-    "eval": "node src/cli.ts"
+    "eval": "node src/cli.ts",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.json"
   },
   "repository": {
     "type": "git",

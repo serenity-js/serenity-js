@@ -15,7 +15,8 @@
   },
   "scripts": {
     "clean": "rimraf target",
-    "test": "c8 mocha"
+    "test": "c8 mocha",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.spec.json"
   },
   "repository": {
     "type": "git",
