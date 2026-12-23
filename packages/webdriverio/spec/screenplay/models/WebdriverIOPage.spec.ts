@@ -1,7 +1,8 @@
 import { expect } from '@integration/testing-tools';
 import { CorrelationId } from '@serenity-js/core/model';
 import type { CookieData, ModalDialogHandler } from '@serenity-js/web';
-import { beforeEach, describe, it } from 'mocha';
+import { beforeEach, describe } from 'mocha';
+import { given } from 'mocha-testdata';
 import * as sinon from 'sinon';
 
 import type { WebdriverIOBrowsingSession } from '../../../src/screenplay/models/WebdriverIOBrowsingSession.js';
@@ -33,29 +34,36 @@ describe('WebdriverIOPage', () => {
             );
         }
 
-        const sameSiteValues: Array<CookieData['sameSite']> = [ 'Lax', 'Strict', 'None' ];
+        given([
+            { description: 'Lax',       sameSite: 'Lax'     },
+            { description: 'Strict',    sameSite: 'Strict'  },
+            { description: 'None',      sameSite: 'None'    },
+        ] as Array<{ description: string, sameSite: CookieData['sameSite'] }>).
+        it('sends sameSite capitalised when using WebDriver Classic', async ({ sameSite }) => {
+            await pageWith({ isBidi: false }).setCookie({ name: 'favourite', value: 'chocolate', sameSite });
 
-        sameSiteValues.forEach(sameSite => {
-
-            it(`keeps sameSite "${ sameSite }" capitalised when using WebDriver Classic`, async () => {
-                await pageWith({ isBidi: false }).setCookie({ name: 'favourite', value: 'chocolate', sameSite });
-
-                expect(setCookies.firstCall.args[0].sameSite).to.equal(sameSite);
-            });
-
-            it(`converts sameSite "${ sameSite }" to lower case when using WebDriver BiDi`, async () => {
-                await pageWith({ isBidi: true }).setCookie({ name: 'favourite', value: 'chocolate', sameSite });
-
-                expect(setCookies.firstCall.args[0].sameSite).to.equal(sameSite.toLowerCase());
-            });
+            expect(setCookies.firstCall.args[0].sameSite).to.equal(sameSite);
         });
 
-        [ true, false ].forEach(isBidi => {
-            it(`leaves sameSite undefined when it's not specified and isBidi is ${ isBidi }`, async () => {
-                await pageWith({ isBidi }).setCookie({ name: 'favourite', value: 'chocolate' });
+        given([
+            { description: 'Lax',       sameSite: 'Lax',    expected: 'lax'     },
+            { description: 'Strict',    sameSite: 'Strict', expected: 'strict'  },
+            { description: 'None',      sameSite: 'None',   expected: 'none'    },
+        ] as Array<{ description: string, sameSite: CookieData['sameSite'], expected: string }>).
+        it('sends sameSite in lower case when using WebDriver BiDi', async ({ sameSite, expected }) => {
+            await pageWith({ isBidi: true }).setCookie({ name: 'favourite', value: 'chocolate', sameSite });
 
-                expect(setCookies.firstCall.args[0].sameSite).to.equal(undefined);
-            });
+            expect(setCookies.firstCall.args[0].sameSite).to.equal(expected);
+        });
+
+        given([
+            { description: 'WebDriver Classic', isBidi: false   },
+            { description: 'WebDriver BiDi',    isBidi: true    },
+        ]).
+        it('leaves sameSite undefined when the cookie does not specify it', async ({ isBidi }) => {
+            await pageWith({ isBidi }).setCookie({ name: 'favourite', value: 'chocolate' });
+
+            expect(setCookies.firstCall.args[0].sameSite).to.equal(undefined);
         });
     });
 });
