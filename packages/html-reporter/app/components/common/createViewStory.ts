@@ -6,16 +6,17 @@ const html = htm.bind(h);
 
 const noop = (): void => { /* no-op */ };
 
-export function createViewStory<ViewComponent extends (props: { onNavigate: (path: string) => void; onOpenSidebar: () => void }) => ReturnType<typeof html>>(
-    View: ViewComponent,
+export function createViewStory<Props extends { onNavigate?: (path: string) => void; onOpenSidebar?: () => void }>(
+    View: (props: Props) => ReturnType<typeof html>,
 ): {
-    Default: (props: Parameters<ViewComponent>[0]) => ReturnType<ViewComponent>;
-    WithNavigation: (props: Parameters<ViewComponent>[0]) => ReturnType<typeof html>;
+    Default: (props: Props) => ReturnType<typeof html>;
+    WithNavigation: (props: Props) => ReturnType<typeof html>;
 } {
-    const Default = ({ onNavigate = noop, onOpenSidebar = noop, ...props }: Parameters<ViewComponent>[0]): ReturnType<ViewComponent> =>
-        View({ onNavigate, onOpenSidebar, ...props }) as ReturnType<ViewComponent>;
+    const Default = ({ onNavigate = noop, onOpenSidebar = noop, ...props }: Props): ReturnType<typeof html> =>
+        // TypeScript can't tell that the props without the two callbacks, plus the two callbacks, make up Props again
+        View({ ...props, onNavigate, onOpenSidebar } as Props);
 
-    function WithNavigation(props: Parameters<ViewComponent>[0]): ReturnType<typeof html> {
+    function WithNavigation(props: Props): ReturnType<typeof html> {
         const [navigatedTo, setNavigatedTo] = useState('');
 
         return html`

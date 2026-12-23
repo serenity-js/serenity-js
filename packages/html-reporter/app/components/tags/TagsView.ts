@@ -15,7 +15,7 @@ import { computeFilterCounts, filterTags, groupTagsByType } from './tagsHelpers.
 
 const html = htm.bind(h);
 
-interface TagsViewProps {
+export interface TagsViewProps {
     tags: ReportTag[];
     onNavigate?: (path: string) => void;
     onOpenSidebar?: () => void;

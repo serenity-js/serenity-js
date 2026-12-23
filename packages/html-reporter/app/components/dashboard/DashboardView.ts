@@ -58,7 +58,7 @@ function IncompleteBanner({ incompleteCount, totalCount }: { incompleteCount: nu
 }
 
 // ===== Dashboard View =====
-interface DashboardViewProps {
+export interface DashboardViewProps {
     summary: ReportSummary;
     history: ReportHistoryEntry[];
     scenarios: ReportScenario[];

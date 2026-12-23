@@ -21,7 +21,7 @@ export class Spy extends Interaction {
     }
 
     constructor(private readonly answerables: Array<Answerable<any>>) {
-        super();
+        super('#actor spies...');
     }
 
     performAs(actor: AnswersQuestions): Promise<void> {

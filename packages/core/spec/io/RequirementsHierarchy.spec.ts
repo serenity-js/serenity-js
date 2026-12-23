@@ -1,13 +1,13 @@
-import { memfs } from 'memfs';
+import type { NestedDirectoryJSON } from 'memfs';
 import { describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
-import type { JSONObject } from 'tiny-types';
 
 import { FileSystem } from '../../src/io/FileSystem.js';
 import { Path } from '../../src/io/Path.js';
 import { RequirementsHierarchy } from '../../src/io/RequirementsHierarchy.js';
 import { CapabilityTag, FeatureTag, ThemeTag } from '../../src/model/tags/index.js';
 import { expect } from '../expect.js';
+import { FakeFS } from '../FakeFS.js';
 
 describe('RequirementsHierarchy', () => {
 
@@ -243,7 +243,7 @@ describe('RequirementsHierarchy', () => {
     });
 });
 
-function fileSystem(fakeDirectoryStructure: JSONObject) {
+function fileSystem(fakeDirectoryStructure: NestedDirectoryJSON) {
     const cwd = Path.from(Object.keys(fakeDirectoryStructure)[0]);
-    return new FileSystem(cwd, memfs(fakeDirectoryStructure).fs);
+    return new FileSystem(cwd, FakeFS.with(fakeDirectoryStructure));
 }

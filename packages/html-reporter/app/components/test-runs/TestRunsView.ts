@@ -8,7 +8,7 @@ import { TestRunRow } from './TestRunRow.js';
 
 const html = htm.bind(h);
 
-interface TestRunsViewProps {
+export interface TestRunsViewProps {
     history: ReportHistoryEntry[];
     onNavigate?: (path: string) => void;
     onOpenSidebar?: () => void;
