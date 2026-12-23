@@ -75,6 +75,60 @@ describe('LastResponse', () => {
         });
     });
 
+    describe('when header names are in a different case', () => {
+
+        beforeEach(() => {
+            mock.onGet(productDetails).reply(200, apple, {
+                'content-type': 'application/json',
+                'x-request-id': 'abc-123',
+                'set-cookie': [ 'a=1', 'b=2' ] as any,
+            });
+        });
+
+        it('finds a header regardless of the case of the name', async () => {
+            await actorCalled('CaseInsensitiveHeaderFinder').attemptsTo(
+                Send.a(GetRequest.to(productDetails)),
+                Ensure.that(LastResponse.header('Content-Type'), equals('application/json')),
+                Ensure.that(LastResponse.header('content-type'), equals('application/json')),
+                Ensure.that(LastResponse.header('CONTENT-TYPE'), equals('application/json')),
+                Ensure.that(LastResponse.header('X-Request-Id'), equals('abc-123')),
+            );
+        });
+
+        it('returns undefined for a header that is not there', async () => {
+            await actorCalled('MissingHeaderFinder').attemptsTo(
+                Send.a(GetRequest.to(productDetails)),
+                Ensure.that(LastResponse.header('X-Missing'), equals(undefined)),
+            );
+        });
+
+        it('lets you index all the headers by a name in any case', async () => {
+            await actorCalled('CaseInsensitiveIndexer').attemptsTo(
+                Send.a(GetRequest.to(productDetails)),
+                Ensure.that(LastResponse.headers()['Content-Type'], equals('application/json')),
+                Ensure.that(LastResponse.headers()['content-type'], equals('application/json')),
+                Ensure.that(LastResponse.headers()['X-REQUEST-ID'], equals('abc-123')),
+            );
+        });
+
+        it('provides header names in title case', async () => {
+            const actor = actorCalled('TitleCaseChecker');
+
+            await actor.attemptsTo(Send.a(GetRequest.to(productDetails)));
+
+            const headersOfResponse = await actor.answer(LastResponse.headers());
+
+            expect(Object.keys(headersOfResponse)).to.deep.equal([ 'Content-Type', 'X-Request-Id', 'Set-Cookie' ]);
+        });
+
+        it('keeps multi-valued headers as they are', async () => {
+            await actorCalled('CookieChecker').attemptsTo(
+                Send.a(GetRequest.to(productDetails)),
+                Ensure.that(LastResponse.header('set-cookie'), equals([ 'a=1', 'b=2' ] as any)),
+            );
+        });
+    });
+
     describe('when working with adapters', () => {
 
         beforeEach(() => {
