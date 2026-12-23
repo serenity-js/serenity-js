@@ -214,8 +214,12 @@ export class WebdriverIOPage extends Page<WebdriverIO.Element> implements Discar
                 expiry:     cookieData.expiry
                     ? cookieData.expiry.toSeconds()
                     : undefined,
-                // see https://w3c.github.io/webdriver-bidi/#type-network-Cookie
-                sameSite:   cookieData?.sameSite?.toLowerCase() as 'lax' | 'strict' | 'none',
+                // WebDriver BiDi expects sameSite in lower case, WebDriver Classic expects it capitalised:
+                // - https://w3c.github.io/webdriver-bidi/#type-network-Cookie
+                // - https://w3c.github.io/webdriver/#dfn-table-for-cookie-conversion
+                sameSite:   (this.browser.isBidi
+                    ? cookieData.sameSite?.toLowerCase()
+                    : cookieData.sameSite) as 'lax' | 'strict' | 'none',
             });
         });
     }
