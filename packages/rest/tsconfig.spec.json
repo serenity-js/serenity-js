@@ -4,7 +4,7 @@
     "baseUrl": ".",
     // axios-mock-adapter's types load axios's CommonJS typings, which TypeScript treats as unrelated to the ESM typings
     // the specs and src/ get, so type-check both against the same ones.
-    // Only for type-checking: tsx, which runs the specs, reads tsconfig.json and would load this file at runtime.
+    // Not in tsconfig.json: tsx, which runs the specs, reads that file, and would apply the mapping at runtime.
     "paths": {
       "axios": [ "./node_modules/axios/index.d.ts" ]
     }
