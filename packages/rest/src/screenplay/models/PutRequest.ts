@@ -63,7 +63,9 @@ export class PutRequest extends HTTPRequest {
      *
      * @param data
      *  Data to be sent to the `resourceUri`
-     *  Any value other than `undefined`, including `0`, `''`, `false` and `null`, is sent as the body.
+     *  Any value other than `undefined`, including `0`, `''`, `false` and `null`, is sent as the body,
+     *  unless the request sets a non-JSON content type in its headers. In that case, a number, boolean or `null`
+     *  is not converted, so send it as a string instead, e.g. `String(5)`.
      *  Answerables nested in a plain object or an array are resolved at any depth;
      *  other values, such as `Buffer`, `FormData`, `URLSearchParams` or streams, are sent as they are.
      */

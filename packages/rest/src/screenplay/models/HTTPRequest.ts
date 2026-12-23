@@ -21,6 +21,8 @@ export abstract class HTTPRequest extends Question<Promise<AxiosRequestConfig>> 
      *  Any falsy value, such as `0`, `''`, `false` or `null`, is sent as the body; only `undefined` means no body.
      *  A number, boolean or `null` is sent as JSON, with the `Content-Type: application/json` header,
      *  unless the request sets its own content type in its `headers`.
+     *  With a non-JSON content type, a number, boolean or `null` is not converted: `5` fails, and `0`, `false` and `null`
+     *  are sent empty. Send such a body as a string instead, e.g. `String(5)`.
      *  A content type set only in the defaults of the `CallAnApi` ability is overridden.
      *  When the body is an object or an array, any [`Answerable`](https://serenity-js.org/api/core/#Answerable)
      *  nested in it, at any depth, is resolved before the request is sent.
