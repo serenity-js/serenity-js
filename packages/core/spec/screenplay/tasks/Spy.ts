@@ -1,5 +1,5 @@
-import type { Answerable, AnswersQuestions} from '../../../src/screenplay';
-import { Interaction } from '../../../src/screenplay';
+import type { Answerable, AnswersQuestions} from '../../../src/screenplay/index.js';
+import { Interaction } from '../../../src/screenplay/index.js';
 
 export class Spy extends Interaction {
     private static callArgs: any[][] = [];

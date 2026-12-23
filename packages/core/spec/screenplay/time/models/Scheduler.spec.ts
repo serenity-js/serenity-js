@@ -1,8 +1,8 @@
 import { describe, it } from 'mocha';
 import * as sinon from 'sinon';
 
-import { Clock, Duration, OperationInterruptedError, Scheduler, TimeoutExpiredError } from '../../../../src';
-import { expect } from '../../../expect';
+import { Clock, Duration, OperationInterruptedError, Scheduler, TimeoutExpiredError } from '../../../../src/index.js';
+import { expect } from '../../../expect.js';
 
 describe('Scheduler', () => {
 

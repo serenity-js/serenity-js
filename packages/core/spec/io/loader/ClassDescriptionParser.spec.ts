@@ -1,9 +1,9 @@
 import { describe } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { ConfigurationError } from '../../../src/errors';
-import { ClassDescriptionParser } from '../../../src/io';
-import { expect } from '../../expect';
+import { ConfigurationError } from '../../../src/errors/index.js';
+import { ClassDescriptionParser } from '../../../src/io/index.js';
+import { expect } from '../../expect.js';
 
 describe('ClassDescriptionParser', () => {
 

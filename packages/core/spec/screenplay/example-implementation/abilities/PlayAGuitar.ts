@@ -1,6 +1,6 @@
-import { Ability } from '../../../../src/screenplay';
-import type { Chord } from '../Chord';
-import type { Guitar } from '../Guitar';
+import { Ability } from '../../../../src/screenplay/index.js';
+import type { Chord } from '../Chord.js';
+import type { Guitar } from '../Guitar.js';
 
 export class PlayAGuitar extends Ability {
 

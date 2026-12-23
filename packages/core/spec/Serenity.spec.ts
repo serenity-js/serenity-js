@@ -1,19 +1,19 @@
 import { describe, it } from 'mocha';
 import * as sinon from 'sinon';
 
-import { ConfigurationError } from '../src';
-import type { OutputStream } from '../src/adapter';
-import type { DomainEvent} from '../src/events';
-import { ActivityFinished, ActivityStarts, ActorEntersStage, ActorSpotlighted, TestRunnerDetected } from '../src/events';
-import { Version } from '../src/io';
-import { CorrelationId, Name } from '../src/model';
-import type { Actor } from '../src/screenplay';
-import { Clock, Interaction } from '../src/screenplay';
-import { Serenity } from '../src/Serenity';
-import type { Cast, ListensToDomainEvents, StageCrewMember, StageCrewMemberBuilder } from '../src/stage';
-import { Stage } from '../src/stage';
-import type { StageCrewMemberBuilderDependencies } from '../src/stage/StageCrewMemberBuilderDependencies';
-import { expect } from './expect';
+import type { OutputStream } from '../src/adapter/index.js';
+import type { DomainEvent} from '../src/events/index.js';
+import { ActivityFinished, ActivityStarts, ActorEntersStage, ActorSpotlighted, TestRunnerDetected } from '../src/events/index.js';
+import { ConfigurationError } from '../src/index.js';
+import { Version } from '../src/io/index.js';
+import { CorrelationId, Name } from '../src/model/index.js';
+import type { Actor } from '../src/screenplay/index.js';
+import { Clock, Interaction } from '../src/screenplay/index.js';
+import { Serenity } from '../src/Serenity.js';
+import type { Cast, ListensToDomainEvents, StageCrewMember, StageCrewMemberBuilder } from '../src/stage/index.js';
+import { Stage } from '../src/stage/index.js';
+import type { StageCrewMemberBuilderDependencies } from '../src/stage/StageCrewMemberBuilderDependencies.js';
+import { expect } from './expect.js';
 
 describe('Serenity', () => {
 

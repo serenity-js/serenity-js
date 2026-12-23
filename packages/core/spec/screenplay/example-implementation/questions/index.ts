@@ -1,1 +1,1 @@
-export * from './NumberOfGuitarStringsLeft';
+export * from './NumberOfGuitarStringsLeft.js';

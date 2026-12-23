@@ -3,12 +3,12 @@ import { fileURLToPath } from 'node:url';
 
 import { beforeEach, describe, it } from 'mocha';
 
-import { ConfigurationError } from '../../../src/errors';
-import { ClassDescriptionParser, ClassLoader, ModuleLoader, trimmed } from '../../../src/io';
-import { expect } from '../../expect';
-import type { Example } from './examples/Example';
-import type { ExampleNoArgument } from './examples/ExampleNoArgument';
-import type { ExampleWithFactoryMethod } from './examples/ExampleWithFactoryMethod';
+import { ConfigurationError } from '../../../src/errors/index.js';
+import { ClassDescriptionParser, ClassLoader, ModuleLoader, trimmed } from '../../../src/io/index.js';
+import { expect } from '../../expect.js';
+import type { Example } from './examples/Example.js';
+import type { ExampleNoArgument } from './examples/ExampleNoArgument.js';
+import type { ExampleWithFactoryMethod } from './examples/ExampleWithFactoryMethod.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

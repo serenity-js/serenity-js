@@ -2,23 +2,23 @@ import { beforeEach, describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 import * as sinon from 'sinon';
 
-import { ConfigurationError, TestCompromisedError } from '../../src/errors';
-import { InteractionFinished, InteractionStarts } from '../../src/events';
-import { CorrelationId, ExecutionSuccessful, Name } from '../../src/model';
+import { ConfigurationError, TestCompromisedError } from '../../src/errors/index.js';
+import { InteractionFinished, InteractionStarts } from '../../src/events/index.js';
+import { CorrelationId, ExecutionSuccessful, Name } from '../../src/model/index.js';
 import type {
     AnswersQuestions,
     Initialisable,
-    Question} from '../../src/screenplay';
+    Question} from '../../src/screenplay/index.js';
 import {
     Ability,
     Actor,
     Interaction,
     Timestamp
-} from '../../src/screenplay';
-import { Stage } from '../../src/stage';
-import { expect } from '../expect';
+} from '../../src/screenplay/index.js';
+import { Stage } from '../../src/stage/index.js';
+import { expect } from '../expect.js';
 import type {
-    Guitar} from './example-implementation';
+    Guitar} from './example-implementation/index.js';
 import {
     AcousticGuitar,
     Chords,
@@ -27,7 +27,7 @@ import {
     PlayAChord,
     PlayAGuitar,
     PlayASong
-} from './example-implementation';
+} from './example-implementation/index.js';
 
 const equals = (expected: number) => (actual: Promise<number>) => expect(actual).to.equal(expected);
 

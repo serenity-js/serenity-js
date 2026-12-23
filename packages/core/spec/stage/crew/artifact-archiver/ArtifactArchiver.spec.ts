@@ -1,15 +1,15 @@
 import { beforeEach, describe, it } from 'mocha';
 import * as sinon from 'sinon';
 
-import type { Actor, StageCrewMember } from '../../../../src';
-import { Clock, Duration, ErrorFactory } from '../../../../src';
-import { ArtifactArchived, ArtifactGenerated, DomainEvent } from '../../../../src/events';
-import { FileSystem, Path } from '../../../../src/io';
-import { CorrelationId, JSONData, Name, TestReport } from '../../../../src/model';
-import type { Cast} from '../../../../src/stage';
-import { ArtifactArchiver, Stage, StageManager } from '../../../../src/stage';
-import { expect } from '../../../expect';
-import { photo } from '../samples';
+import { ArtifactArchived, ArtifactGenerated, DomainEvent } from '../../../../src/events/index.js';
+import type { Actor, StageCrewMember } from '../../../../src/index.js';
+import { Clock, Duration, ErrorFactory } from '../../../../src/index.js';
+import { FileSystem, Path } from '../../../../src/io/index.js';
+import { CorrelationId, JSONData, Name, TestReport } from '../../../../src/model/index.js';
+import type { Cast} from '../../../../src/stage/index.js';
+import { ArtifactArchiver, Stage, StageManager } from '../../../../src/stage/index.js';
+import { expect } from '../../../expect.js';
+import { photo } from '../samples.js';
 
 describe('ArtifactArchiver', () => {
 

@@ -2,8 +2,8 @@
 import { describe } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { has } from '../../../src/io';
-import { expect } from '../../expect';
+import { has } from '../../../src/io/index.js';
+import { expect } from '../../expect.js';
 
 describe('has', () => {
 

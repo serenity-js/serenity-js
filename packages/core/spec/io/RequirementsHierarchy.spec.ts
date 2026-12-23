@@ -3,11 +3,11 @@ import { describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 import type { JSONObject } from 'tiny-types';
 
-import { FileSystem } from '../../src/io/FileSystem';
-import { Path } from '../../src/io/Path';
-import { RequirementsHierarchy } from '../../src/io/RequirementsHierarchy';
-import { CapabilityTag, FeatureTag, ThemeTag } from '../../src/model/tags';
-import { expect } from '../expect';
+import { FileSystem } from '../../src/io/FileSystem.js';
+import { Path } from '../../src/io/Path.js';
+import { RequirementsHierarchy } from '../../src/io/RequirementsHierarchy.js';
+import { CapabilityTag, FeatureTag, ThemeTag } from '../../src/model/tags/index.js';
+import { expect } from '../expect.js';
 
 describe('RequirementsHierarchy', () => {
 

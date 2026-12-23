@@ -1,7 +1,7 @@
 import { describe, it } from 'mocha';
 
-import { Config } from '../../src/io';
-import { expect } from '../expect';
+import { Config } from '../../src/io/index.js';
+import { expect } from '../expect.js';
 
 describe('Config', () => {
 

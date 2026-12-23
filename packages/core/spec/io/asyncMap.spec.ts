@@ -1,7 +1,7 @@
 import { describe, it } from 'mocha';
 
-import { asyncMap } from '../../src/io';
-import { expect } from '../expect';
+import { asyncMap } from '../../src/io/index.js';
+import { expect } from '../expect.js';
 
 describe('asyncMap', () => {
 

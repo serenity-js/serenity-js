@@ -3,11 +3,11 @@ import { beforeEach, describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 import * as sinon from 'sinon';
 
-import { ErrorFactory, ImplementationPendingError } from '../../src/errors';
-import { Actor, type Answerable, Clock, Duration, Interaction, Masked, Question, Task, the } from '../../src/screenplay';
-import { Stage, StageManager } from '../../src/stage';
-import { Extras } from '../../src/stage/Extras';
-import { expect } from '../expect';
+import { ErrorFactory, ImplementationPendingError } from '../../src/errors/index.js';
+import { Actor, type Answerable, Clock, Duration, Interaction, Masked, Question, Task, the } from '../../src/screenplay/index.js';
+import { Extras } from '../../src/stage/Extras.js';
+import { Stage, StageManager } from '../../src/stage/index.js';
+import { expect } from '../expect.js';
 
 const p = <T>(value: T) =>
     Promise.resolve(value);

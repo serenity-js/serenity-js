@@ -1,7 +1,7 @@
 import { describe, it } from 'mocha';
 
-import { Description, Name, ScenarioParameters } from '../../src/model';
-import { expect } from '../expect';
+import { Description, Name, ScenarioParameters } from '../../src/model/index.js';
+import { expect } from '../expect.js';
 
 describe('ScenarioParameters', () => {
 

@@ -1,8 +1,8 @@
 import { beforeEach, describe, it } from 'mocha';
 
-import type { Actor } from '../../../src';
-import { actorCalled, Masked } from '../../../src';
-import { expect } from '../../expect';
+import type { Actor } from '../../../src/index.js';
+import { actorCalled, Masked } from '../../../src/index.js';
+import { expect } from '../../expect.js';
 
 describe('Masked', () => {
 

@@ -1,7 +1,7 @@
 import { describe, it } from 'mocha';
 
-import { trimmed } from '../../src/io';
-import { expect } from '../expect';
+import { trimmed } from '../../src/io/index.js';
+import { expect } from '../expect.js';
 
 class Example {
     toString(): string {

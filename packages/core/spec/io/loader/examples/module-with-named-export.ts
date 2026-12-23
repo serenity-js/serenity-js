@@ -1,1 +1,1 @@
-export { ExampleNoArgument } from './ExampleNoArgument';
+export { ExampleNoArgument } from './ExampleNoArgument.js';

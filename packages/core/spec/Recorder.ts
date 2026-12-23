@@ -1,5 +1,5 @@
-import type { DomainEvent } from '../src/events';
-import type { Stage, StageCrewMember } from '../src/stage';
+import type { DomainEvent } from '../src/events/index.js';
+import type { Stage, StageCrewMember } from '../src/stage/index.js';
 
 export class Recorder implements StageCrewMember {
 

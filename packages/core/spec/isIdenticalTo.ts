@@ -1,4 +1,4 @@
-import { d, Expectation } from '../src';
+import { d, Expectation } from '../src/index.js';
 
 export const isIdenticalTo = Expectation.define(
     'isIdenticalTo',

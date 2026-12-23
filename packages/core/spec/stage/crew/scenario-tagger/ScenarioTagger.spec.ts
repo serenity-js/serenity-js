@@ -1,13 +1,13 @@
 import { describe, it } from 'mocha';
 import * as sinon from 'sinon';
 
-import type { Cast } from '../../../../src';
-import { Clock, Duration, ErrorFactory, Stage, StageManager, Timestamp } from '../../../../src';
-import { SceneStarts, SceneTagged } from '../../../../src/events';
-import { FileSystemLocation, Path } from '../../../../src/io';
-import { ArbitraryTag, Category, CorrelationId, Name, ScenarioDetails } from '../../../../src/model';
-import { ScenarioTagger } from '../../../../src/stage/crew/scenario-tagger/ScenarioTagger';
-import { expect } from '../../../expect';
+import { SceneStarts, SceneTagged } from '../../../../src/events/index.js';
+import type { Cast } from '../../../../src/index.js';
+import { Clock, Duration, ErrorFactory, Stage, StageManager, Timestamp } from '../../../../src/index.js';
+import { FileSystemLocation, Path } from '../../../../src/io/index.js';
+import { ArbitraryTag, Category, CorrelationId, Name, ScenarioDetails } from '../../../../src/model/index.js';
+import { ScenarioTagger } from '../../../../src/stage/crew/scenario-tagger/ScenarioTagger.js';
+import { expect } from '../../../expect.js';
 
 describe('ScenarioTagger', () => {
 

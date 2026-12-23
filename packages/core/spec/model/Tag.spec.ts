@@ -1,8 +1,8 @@
 import { describe } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { ArbitraryTag, BrowserTag, CapabilityTag, FeatureTag, IssueTag, ManualTag, Tag, Tags, ThemeTag } from '../../src/model';
-import { expect } from '../expect';
+import { ArbitraryTag, BrowserTag, CapabilityTag, FeatureTag, IssueTag, ManualTag, Tag, Tags, ThemeTag } from '../../src/model/index.js';
+import { expect } from '../expect.js';
 
 describe('Tag', () => {
 

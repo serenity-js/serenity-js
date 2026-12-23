@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, it } from 'mocha';
 import * as sinon from 'sinon';
 
-import { AsyncOperationAttempted, AsyncOperationCompleted, AsyncOperationFailed, DomainEvent } from '../../src/events';
-import { CorrelationId, Description, Name } from '../../src/model';
-import { Clock, Duration } from '../../src/screenplay';
-import { StageManager } from '../../src/stage';
-import { expect } from '../expect';
-import { Recorder } from '../Recorder';
+import { AsyncOperationAttempted, AsyncOperationCompleted, AsyncOperationFailed, DomainEvent } from '../../src/events/index.js';
+import { CorrelationId, Description, Name } from '../../src/model/index.js';
+import { Clock, Duration } from '../../src/screenplay/index.js';
+import { StageManager } from '../../src/stage/index.js';
+import { expect } from '../expect.js';
+import { Recorder } from '../Recorder.js';
 
 describe('StageManager', () => {
 
