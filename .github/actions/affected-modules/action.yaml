@@ -1,0 +1,27 @@
+name: 'Affected modules'
+description: >
+  Lists the modules under packages/, integration/ and examples/ that the change being built affects: on pull_request,
+  those changed since the tip of the base branch; on push, since the commit the branch pointed to before the push.
+  Every module counts as affected when there's nothing to compare with. Check out the repository with fetch-depth 2
+  first, so the merge commit of a pull request has its parents.
+
+outputs:
+  modules:
+    description: 'JSON, e.g. { "packages": [ "core" ], "integration": [ "skill-evaluator" ], "examples": [] }'
+    value: ${{ steps.affected.outputs.modules }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: '24.x'
+
+    - name: List the affected modules
+      id: affected
+      shell: bash
+      run: |
+        modules=$(node bin/affected-modules.mts --github)
+        echo "$modules"
+        echo "modules=$modules" >> "$GITHUB_OUTPUT"

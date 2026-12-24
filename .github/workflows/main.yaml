@@ -18,6 +18,21 @@ permissions:
 
 jobs:
 
+  affected-modules:
+    name: 'Affected modules'
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    outputs:
+      modules: ${{ steps.affected.outputs.modules }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+      - name: List the affected modules
+        id: affected
+        uses: ./.github/actions/affected-modules
+
   lint:
     name: 'Lint'
     if: github.event_name != 'workflow_dispatch'
@@ -379,16 +394,16 @@ jobs:
   test-integration-skill-evaluator:
     name: 'Integration: skill-evaluator, ${{ matrix.os }}'
     needs:
+      - affected-modules
       - lint
       - compile
-    # On both systems, outside the Playwright container, whose root user can read a directory no one may, as one of
-    # the specs needs it not to. The specs under "sandboxed > under sandbox-exec" need macOS's sandbox-exec, so only
-    # macOS runs them, and Linux runs every other spec
+    # Outside the Playwright container, whose root user can read a directory no one may, as one of the specs needs it
+    # not to. The specs under "sandboxed > under sandbox-exec" need macOS's sandbox-exec, so only macOS runs them, and
+    # Linux runs every other spec. macOS runners are slower to start and sometimes cancelled, so the macOS job only
+    # runs when the change affects the skill-evaluator
     strategy:
       matrix:
-        os:
-          - ubuntu-26.04
-          - macos-latest
+        os: ${{ fromJSON(contains(fromJSON(needs.affected-modules.outputs.modules).integration, 'skill-evaluator') && '["ubuntu-26.04","macos-latest"]' || '["ubuntu-26.04"]') }}
       fail-fast: false
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20

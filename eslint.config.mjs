@@ -23,9 +23,9 @@ export default tseslint.config(
         ],
     },
 
-    // Base configuration for all TypeScript files
+    // Base configuration for all TypeScript files, and the repository tools that Node.js runs as ES modules
     {
-        files: ['**/*.ts', '**/*.tsx'],
+        files: ['**/*.ts', '**/*.tsx', 'bin/**/*.mts'],
         linterOptions: {
             reportUnusedDisableDirectives: 'warn',
         },
