@@ -1,7 +1,7 @@
 import { describe } from 'mocha';
 
-import { Clock, Duration, OperationInterruptedError, ScheduleWork } from '../../../../src';
-import { expect } from '../../../expect';
+import { Clock, Duration, OperationInterruptedError, ScheduleWork } from '../../../../src/index.js';
+import { expect } from '../../../expect.js';
 
 describe('ScheduleWork', () => {
 

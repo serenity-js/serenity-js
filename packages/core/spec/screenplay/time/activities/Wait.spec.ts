@@ -2,11 +2,11 @@
 import { describe, it } from 'mocha';
 import { equal } from 'tiny-types/lib/objects/equal.js';
 
-import type { Answerable} from '../../../../src';
-import { Ability, AssertionError, Cast, Duration, Expectation, Interaction, List, NoOpDiffFormatter, Question, Serenity, Timestamp, Wait } from '../../../../src';
-import { trimmed } from '../../../../src/io';
-import { expect } from '../../../expect';
-import { Ensure } from '../../Ensure';
+import type { Answerable} from '../../../../src/index.js';
+import { Ability, AssertionError, Cast, Duration, Expectation, Interaction, List, NoOpDiffFormatter, Question, Serenity, Timestamp, Wait } from '../../../../src/index.js';
+import { trimmed } from '../../../../src/io/index.js';
+import { expect } from '../../../expect.js';
+import { Ensure } from '../../Ensure.js';
 
 describe('Wait', () => {
 

@@ -1,4 +1,4 @@
-import { Chord } from './Chord';
+import { Chord } from './Chord.js';
 
 export class Chords {
     public static AMajor    = new Chord('A', 0, 0, 2, 2, 2, 0);

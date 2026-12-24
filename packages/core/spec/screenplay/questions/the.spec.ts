@@ -2,8 +2,8 @@
 import { beforeEach, describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { type Actor, Cast, Masked, Question, type QuestionAdapter, Serenity, Task, the } from '../../../src';
-import { expect } from '../../expect';
+import { type Actor, Cast, Masked, Question, type QuestionAdapter, Serenity, Task, the } from '../../../src/index.js';
+import { expect } from '../../expect.js';
 
 function p<T>(value: T): Promise<T> {
     return Promise.resolve(value);

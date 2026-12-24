@@ -1,5 +1,5 @@
-import { Question } from '../../../../src/screenplay';
-import { PlayAGuitar } from '../abilities';
+import { Question } from '../../../../src/screenplay/index.js';
+import { PlayAGuitar } from '../abilities/index.js';
 
 export const NumberOfGuitarStringsLeft = (): Question<Promise<number>> =>
     Question.about<number>('number of guitar strings left',

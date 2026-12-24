@@ -3,8 +3,8 @@ import { inspect } from 'node:util';
 import { describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { Duration, Timestamp } from '../../../../src';
-import { expect } from '../../../expect';
+import { Duration, Timestamp } from '../../../../src/index.js';
+import { expect } from '../../../expect.js';
 
 describe('Timestamp', () => {
 

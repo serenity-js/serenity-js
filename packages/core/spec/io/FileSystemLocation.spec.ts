@@ -2,8 +2,8 @@ import { describe } from 'mocha';
 import { given } from 'mocha-testdata';
 import type { JSONObject } from 'tiny-types';
 
-import { FileSystemLocation, Path } from '../../src/io';
-import { expect } from '../expect';
+import { FileSystemLocation, Path } from '../../src/io/index.js';
+import { expect } from '../expect.js';
 
 describe ('FileSystemLocation', () => {
 

@@ -1,5 +1,5 @@
 import type { Chart } from 'chart.js/auto';
-import type { MutableRef } from 'preact/hooks';
+import type { RefObject } from 'preact';
 import { useCallback, useState } from 'preact/hooks';
 
 export interface PanState {
@@ -8,7 +8,7 @@ export interface PanState {
     configurePan: (chart: Chart, historyLength: number, isMobile: boolean) => void;
 }
 
-export function usePanState(canvasRef: MutableRef<HTMLCanvasElement | null>): PanState {
+export function usePanState(canvasRef: RefObject<HTMLCanvasElement | null>): PanState {
     const [canPanLeft, setCanPanLeft] = useState(false);
     const [canPanRight, setCanPanRight] = useState(false);
 

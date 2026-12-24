@@ -3,14 +3,14 @@ import { beforeEach, describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 import * as sinon from 'sinon';
 
-import { ErrorFactory } from '../../src/errors';
-import type { ArtifactGenerated } from '../../src/events';
-import { JSONData, Name } from '../../src/model';
-import type { Answerable} from '../../src/screenplay';
-import { Actor, Clock, Duration, Interaction, Masked, Question, Task, the } from '../../src/screenplay';
-import { Stage, StageManager } from '../../src/stage';
-import { Extras } from '../../src/stage/Extras';
-import { expect } from '../expect';
+import { ErrorFactory } from '../../src/errors/index.js';
+import type { ArtifactGenerated } from '../../src/events/index.js';
+import { JSONData, Name } from '../../src/model/index.js';
+import type { Answerable} from '../../src/screenplay/index.js';
+import { Actor, Clock, Duration, Interaction, Masked, Question, Task, the } from '../../src/screenplay/index.js';
+import { Extras } from '../../src/stage/Extras.js';
+import { Stage, StageManager } from '../../src/stage/index.js';
+import { expect } from '../expect.js';
 
 const p = <T>(value: T) =>
     Promise.resolve(value);

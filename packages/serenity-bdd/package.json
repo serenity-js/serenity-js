@@ -40,7 +40,8 @@
     "test:no-coverage": "mocha",
     "compile": "rimraf lib && tsc --project tsconfig.build.json",
     "postcompile": "npm run populate-cache",
-    "populate-cache": "node ./bin/serenity-bdd update --ignoreSSL --cacheDir './cache'"
+    "populate-cache": "node ./bin/serenity-bdd update --ignoreSSL --cacheDir './cache'",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.json"
   },
   "repository": {
     "type": "git",
@@ -60,7 +61,7 @@
     "ansi-regex": "6.6.0",
     "axios": "1.22.0",
     "chalk": "4.1.2",
-    "find-java-home": "2.0.0",
+    "find-java-home": "2.0.1",
     "progress": "2.0.3",
     "tiny-types": "2.1.0",
     "which": "7.0.0",

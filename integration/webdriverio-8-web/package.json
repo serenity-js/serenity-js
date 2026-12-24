@@ -24,7 +24,8 @@
     "test": "cross-env PORT=8080 failsafe clean test:acceptance",
     "test:acceptance": "start-server-and-test start 'http://localhost:8080' test:acceptance:run",
     "start": "web-specs-start",
-    "test:acceptance:run": "cross-env-shell c8 --reports-dir=\"./target/coverage/$PROTOCOL\" wdio wdio.conf.ts"
+    "test:acceptance:run": "cross-env-shell c8 --reports-dir=\"./target/coverage/$PROTOCOL\" wdio wdio.conf.ts",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.spec.json"
   },
   "repository": {
     "type": "git",

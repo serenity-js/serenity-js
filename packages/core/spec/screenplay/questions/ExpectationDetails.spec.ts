@@ -1,8 +1,8 @@
 
 import { describe, it } from 'mocha';
 
-import { ExpectationDetails, Unanswered } from '../../../src';
-import { expect } from '../../expect';
+import { ExpectationDetails, Unanswered } from '../../../src/index.js';
+import { expect } from '../../expect.js';
 
 describe('ExpectationDetails', () => {
 

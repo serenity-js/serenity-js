@@ -21,7 +21,8 @@
     "internal"
   ],
   "scripts": {
-    "compile": "rimraf lib && tsc --project tsconfig.json"
+    "compile": "rimraf lib && tsc --project tsconfig.json",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.json"
   },
   "repository": {
     "type": "git",

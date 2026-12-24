@@ -39,6 +39,7 @@
     "compile:@serenity-js": "lerna run compile --scope @serenity-js/*",
     "compile:@integration": "lerna run compile --scope @integration/*",
     "compile:@examples": "lerna run compile --scope @examples/*",
+    "typecheck:specs": "lerna run typecheck:specs --no-bail",
     "test": "lerna run test --scope @serenity-js/*",
     "test:no-coverage": "lerna run test:no-coverage --scope @serenity-js/*",
     "integration-test:all": "lerna run test --concurrency 1 --scope @integration/*",
@@ -125,7 +126,7 @@
     "mocha-testdata": "1.2.0",
     "nx": "24.1.1",
     "playwright": "1.66.1",
-    "rimraf": "6.1.5",
+    "rimraf": "6.1.6",
     "semver": "7.8.6",
     "sinon": "18.0.1",
     "sinon-chai": "3.7.0",
@@ -146,5 +147,5 @@
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || ^26.0.0"
   },
-  "packageManager": "pnpm@12.29.0"
+  "packageManager": "pnpm@12.30.1"
 }

@@ -178,6 +178,7 @@ This applies even when you "just compiled" — the pipeline exists to catch what
 2. **New code has tests** — every new function, class, or behaviour change has a corresponding spec
 3. **ESLint passes** — `npx eslint <changed-files>` reports no errors
 4. **Build succeeds** — `make COMPILE_SCOPE=libs compile` completes without errors
+5. **Specs type-check** — `make typecheck-specs` reports no errors (run `pnpm typecheck:specs` in a package to check only its specs)
 
 See the Pre-Commit Checklist below for the full list.
 
@@ -254,6 +255,7 @@ If the output is empty, the last commit is already pushed — **do not amend**. 
 - [ ] All unit tests pass (`pnpm test` in the package)
 - [ ] Integration tests pass if applicable (`make INTEGRATION_SCOPE=<module> integration-test`)
 - [ ] ESLint passes on all modified files (`npx eslint <files>`)
+- [ ] Specs type-check (`make typecheck-specs`, after `make COMPILE_SCOPE=libs compile`)
 - [ ] No implementation code exists without corresponding tests
 
 ## Agent Working Style

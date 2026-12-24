@@ -18,7 +18,8 @@
     "clean": "rimraf target",
     "test": "tsc --noEmit && vitest run --reporter=default --reporter=json --outputFile.json=target/vitest.json",
     "check-skipped": "node bin/check-skipped-specs.ts target/vitest.json",
-    "eval": "node src/cli.ts"
+    "eval": "node src/cli.ts",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.json"
   },
   "repository": {
     "type": "git",
@@ -31,12 +32,12 @@
     "node": "^22.22.2 || ^24.15.0 || ^26.0.0"
   },
   "dependencies": {
-    "@ast-grep/napi": "0.51.3",
+    "@ast-grep/napi": "0.51.4",
     "fast-glob": "3.3.3",
     "mathjs": "15.3.0",
     "yaml": "2.9.1",
-    "yargs": "18.2.0",
-    "zod": "4.6.6"
+    "yargs": "18.2.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@serenity-js/assertions": "workspace:*",
@@ -46,7 +47,7 @@
     "@serenity-js/mocha": "workspace:*",
     "@serenity-js/rest": "workspace:*",
     "@types/yargs": "17.0.35",
-    "rimraf": "6.1.4",
+    "rimraf": "6.1.6",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }

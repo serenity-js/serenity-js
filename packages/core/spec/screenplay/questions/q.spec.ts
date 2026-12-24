@@ -1,10 +1,10 @@
 import { beforeEach, describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { q, Question, Serenity } from '../../../src';
-import type { Actor } from '../../../src/screenplay';
-import type { Cast } from '../../../src/stage';
-import { expect } from '../../expect';
+import { q, Question, Serenity } from '../../../src/index.js';
+import type { Actor } from '../../../src/screenplay/index.js';
+import type { Cast } from '../../../src/stage/index.js';
+import { expect } from '../../expect.js';
 
 describe('q', () => {
 

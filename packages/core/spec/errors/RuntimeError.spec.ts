@@ -2,8 +2,8 @@ import { fileURLToPath } from 'node:url';
 
 import { beforeEach, describe, it } from 'mocha';
 
-import { RuntimeError } from '../../src/errors';
-import { expect } from '../expect';
+import { RuntimeError } from '../../src/errors/index.js';
+import { expect } from '../expect.js';
 
 const __filename = fileURLToPath(import.meta.url);
 

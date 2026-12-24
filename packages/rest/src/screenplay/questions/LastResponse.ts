@@ -161,7 +161,11 @@ export class LastResponse {
     }
 
     /**
-     * Retrieves a header of the [last response](https://serenity-js.org/api/rest/class/LastResponse/), identified by `name`
+     * Retrieves a header of the [last response](https://serenity-js.org/api/rest/class/LastResponse/), identified by `name`.
+     *
+     * HTTP header names are case-insensitive, so `LastResponse.header('Content-Type')`
+     * and `LastResponse.header('content-type')` retrieve the same header.
+     * Headers with multiple values, such as `Set-Cookie`, are returned as an array.
      *
      * ## Asserting on a header
      *
@@ -182,12 +186,16 @@ export class LastResponse {
      */
     static header(name: string): QuestionAdapter<string> {
         return Question.about<string>(`the '${ name }' header of the last response`, async actor => {
-            return CallAnApi.as(actor).mapLastResponse(response => response.headers[name]);
+            return CallAnApi.as(actor).mapLastResponse(response => findHeader(response.headers, name));
         });
     }
 
     /**
      * Retrieves all the headers of the [last response](https://serenity-js.org/api/rest/class/LastResponse/).
+     *
+     * Header names are in title case, such as `Content-Type` or `X-Request-Id`,
+     * and can be looked up using a name in any case: `LastResponse.headers()['content-type']`
+     * returns the same value as `LastResponse.headers()['Content-Type']`.
      *
      * ## Asserting on a header
      *
@@ -206,7 +214,31 @@ export class LastResponse {
      */
     static headers(): QuestionAdapter<RawAxiosResponseHeaders> {
         return Question.about<RawAxiosResponseHeaders>(`the headers or the last response`, async actor => {
-            return CallAnApi.as(actor).mapLastResponse(response => response.headers as RawAxiosResponseHeaders);
+            return CallAnApi.as(actor).mapLastResponse(response => caseInsensitive(response.headers as RawAxiosResponseHeaders));
         });
     }
+}
+
+function findHeader(headers: RawAxiosResponseHeaders, name: string): any {
+    const expected = name.toLowerCase();
+    const found = Object.keys(headers ?? {}).find(key => key.toLowerCase() === expected);
+
+    return found === undefined
+        ? undefined
+        : headers[found];
+}
+
+function caseInsensitive(headers: RawAxiosResponseHeaders): RawAxiosResponseHeaders {
+    return new Proxy(headers, {
+        get(target, property, receiver) {
+            return typeof property === 'string' && ! Reflect.has(target, property)
+                ? findHeader(target, property) ?? Reflect.get(target, property, receiver)
+                : Reflect.get(target, property, receiver);
+        },
+
+        has(target, property) {
+            return Reflect.has(target, property)
+                || (typeof property === 'string' && findHeader(target, property) !== undefined);
+        },
+    });
 }

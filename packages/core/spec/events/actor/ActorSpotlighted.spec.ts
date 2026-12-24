@@ -1,9 +1,9 @@
 import { describe, it } from 'mocha';
 
-import { ActorSpotlighted } from '../../../src/events';
-import { CorrelationId } from '../../../src/model';
-import { Timestamp } from '../../../src/screenplay';
-import { expect } from '../../expect';
+import { ActorSpotlighted } from '../../../src/events/index.js';
+import { CorrelationId } from '../../../src/model/index.js';
+import { Timestamp } from '../../../src/screenplay/index.js';
+import { expect } from '../../expect.js';
 
 describe('ActorSpotlighted', () => {
 

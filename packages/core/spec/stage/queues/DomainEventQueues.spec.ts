@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, it } from 'mocha';
 import * as sinon from 'sinon';
 import { TinyType } from 'tiny-types';
 
-import { LogicError } from '../../../src/errors';
-import type { DomainEvent } from '../../../src/events';
-import { SceneFinished, SceneSequenceDetected, SceneStarts, SceneTagged } from '../../../src/events';
-import { FileSystemLocation, Path } from '../../../src/io';
-import { Category, CorrelationId, ExecutionSuccessful, FeatureTag, Name, ScenarioDetails } from '../../../src/model';
-import type { DomainEventQueue } from '../../../src/stage';
-import { DomainEventQueues } from '../../../src/stage';
-import { expect } from '../../expect';
+import { LogicError } from '../../../src/errors/index.js';
+import type { DomainEvent } from '../../../src/events/index.js';
+import { SceneFinished, SceneSequenceDetected, SceneStarts, SceneTagged } from '../../../src/events/index.js';
+import { FileSystemLocation, Path } from '../../../src/io/index.js';
+import { Category, CorrelationId, ExecutionSuccessful, FeatureTag, Name, ScenarioDetails } from '../../../src/model/index.js';
+import type { DomainEventQueue } from '../../../src/stage/index.js';
+import { DomainEventQueues } from '../../../src/stage/index.js';
+import { expect } from '../../expect.js';
 
 describe('DomainEventQueues', () => {
 

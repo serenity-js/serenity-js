@@ -2,9 +2,9 @@
 import { describe } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { ImplementationPendingError, TestCompromisedError } from '../../src/errors';
+import { ImplementationPendingError, TestCompromisedError } from '../../src/errors/index.js';
 import type {
-    ProblemIndication} from '../../src/model';
+    ProblemIndication} from '../../src/model/index.js';
 import {
     ExecutionCompromised,
     ExecutionFailedWithAssertionError,
@@ -14,8 +14,8 @@ import {
     ExecutionSuccessful,
     ImplementationPending,
     Outcome
-} from '../../src/model';
-import { expect } from '../expect';
+} from '../../src/model/index.js';
+import { expect } from '../expect.js';
 
 describe('Outcome', () => {
 

@@ -11,6 +11,7 @@ import { Agent } from 'agent-base';
 import {
     type AxiosDefaults,
     type AxiosError,
+    AxiosHeaders,
     type AxiosInstance,
     type AxiosRequestConfig,
     type AxiosResponse,
@@ -458,12 +459,14 @@ export class CallAnApi extends Ability {
 
         try {
             url = this.resolveUrl(config);
-            this.lastResponse = await this.axiosInstance.request({
+            const response = await this.axiosInstance.request({
                 ...config,
                 url,
             });
 
-            return this.lastResponse;
+            this.lastResponse = withTitleCaseHeaders(response);
+
+            return response;
         } catch (error) {
             const description = `${config.method.toUpperCase()} ${url || config.url}`;
 
@@ -477,7 +480,7 @@ export class CallAnApi extends Ability {
                 case !(error as AxiosError).response:
                     throw new TestCompromisedError(`The API call has failed: ${description}`, error);
                 default:
-                    this.lastResponse = error.response;
+                    this.lastResponse = withTitleCaseHeaders(error.response);
 
                     return error.response;
             }
@@ -595,4 +598,27 @@ function recursivelyRemove(matchers: Array<(value: any) => boolean>, value: any)
     }
 
     return value;
+}
+
+/**
+ * Node.js provides header names in lower case, such as `content-type`.
+ * This function returns a copy of the response with the header names in title case, such as `Content-Type`.
+ *
+ * @param response
+ */
+function withTitleCaseHeaders(response: AxiosResponse): AxiosResponse {
+    const headers = new AxiosHeaders(
+        Object.fromEntries(
+            Object.entries(response.headers ?? {}).map(([ name, value ]) => [ titleCase(name), value ])
+        ),
+    );
+
+    return { ...response, headers } as AxiosResponse;
+}
+
+function titleCase(headerName: string): string {
+    return headerName
+        .split('-')
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .join('-');
 }

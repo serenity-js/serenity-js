@@ -1,8 +1,8 @@
 import { describe, it } from 'mocha';
 
-import { FileSystem, Path } from '../../src/io';
-import { expect } from '../expect';
-import { FakeFS } from '../FakeFS';
+import { FileSystem, Path } from '../../src/io/index.js';
+import { expect } from '../expect.js';
+import { FakeFS } from '../FakeFS.js';
 
 describe ('FileSystem', () => {
 

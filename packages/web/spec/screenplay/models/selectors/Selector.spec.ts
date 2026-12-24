@@ -1,7 +1,7 @@
 import { expect } from '@integration/testing-tools';
 import { describe, it } from 'mocha';
 
-import { Selector } from '../../../../src';
+import { Selector } from '../../../../src/index.js';
 
 describe('Selector', () => {
 

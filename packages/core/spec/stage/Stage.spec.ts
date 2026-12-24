@@ -1,15 +1,15 @@
 import { beforeEach, describe, it } from 'mocha';
 import * as sinon from 'sinon';
 
-import { ConfigurationError, ErrorFactory, LogicError } from '../../src/errors';
-import { SceneFinished, SceneFinishes, SceneStarts, TestRunFinished, TestRunFinishes } from '../../src/events';
-import { FileSystemLocation, Path, trimmed } from '../../src/io';
-import { ActivityDetails, Category, CorrelationId, ExecutionSuccessful, Name, ScenarioDetails } from '../../src/model';
-import type { Actor, Discardable} from '../../src/screenplay';
-import { Ability, Clock, Duration } from '../../src/screenplay';
-import type { Cast} from '../../src/stage';
-import { Stage, StageManager } from '../../src/stage';
-import { expect } from '../expect';
+import { ConfigurationError, ErrorFactory, LogicError } from '../../src/errors/index.js';
+import { SceneFinished, SceneFinishes, SceneStarts, TestRunFinished, TestRunFinishes } from '../../src/events/index.js';
+import { FileSystemLocation, Path, trimmed } from '../../src/io/index.js';
+import { ActivityDetails, Category, CorrelationId, ExecutionSuccessful, Name, ScenarioDetails } from '../../src/model/index.js';
+import type { Actor, Discardable} from '../../src/screenplay/index.js';
+import { Ability, Clock, Duration } from '../../src/screenplay/index.js';
+import type { Cast} from '../../src/stage/index.js';
+import { Stage, StageManager } from '../../src/stage/index.js';
+import { expect } from '../expect.js';
 
 describe('Stage', () => {
 

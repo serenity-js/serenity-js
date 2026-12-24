@@ -26,7 +26,8 @@ pnpm run check-skipped --may-skip 'sandboxed > under sandbox-exec' --may-skip 'n
 
 A change is done when the type check, the specs and the lint pass. The specs that run commands under `sandbox-exec`
 are skipped on Linux and inside another sandbox, such as a coding agent's, which also skips the specs `needing a port`, so a change to the checks' sandbox also
-needs the macOS job of `test-integration-skill-evaluator`, in `.github/workflows/main.yaml`. The harness packs the
+needs the macOS job of `test-integration-skill-evaluator`, in `.github/workflows/main.yaml`. That job only runs when the
+change touches `integration/skill-evaluator/`, as `bin/affected-modules.mts` works out. The harness packs the
 packages it depends on, so compile them first, with `make COMPILE_SCOPE=libs compile`: one spec packs
 `@serenity-js/core`.
 

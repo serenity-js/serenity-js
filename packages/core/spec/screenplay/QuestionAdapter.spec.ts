@@ -1,9 +1,9 @@
 import { describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import type { Actor, QuestionAdapter } from '../../src';
-import { actorCalled, Interaction, Question } from '../../src';
-import { expect } from '../expect';
+import type { Actor, QuestionAdapter } from '../../src/index.js';
+import { actorCalled, Interaction, Question } from '../../src/index.js';
+import { expect } from '../expect.js';
 
 function p<T>(value?: T): Promise<T> {
     return Promise.resolve(value);

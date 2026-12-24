@@ -1,11 +1,11 @@
 import { describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { type Ability, type Actor, Question } from '../../src';
-import { Cast, LogicError, Notepad, notes, Serenity, TakeNotes } from '../../src';
-import { trimmed } from '../../src/io';
-import { expect } from '../expect';
-import { Ensure } from './Ensure';
+import { type Ability, type Actor, Question } from '../../src/index.js';
+import { Cast, LogicError, Notepad, notes, Serenity, TakeNotes } from '../../src/index.js';
+import { trimmed } from '../../src/io/index.js';
+import { expect } from '../expect.js';
+import { Ensure } from './Ensure.js';
 
 describe('Notepad', () => {
 

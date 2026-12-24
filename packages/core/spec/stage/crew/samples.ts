@@ -1,5 +1,5 @@
-import { FileSystemLocation, Path } from '../../../src/io';
-import { Category, Name, Photo, ScenarioDetails } from '../../../src/model';
+import { FileSystemLocation, Path } from '../../../src/io/index.js';
+import { Category, Name, Photo, ScenarioDetails } from '../../../src/model/index.js';
 
 export const defaultCardScenario = new ScenarioDetails(
     new Name('Paying with a default card'),

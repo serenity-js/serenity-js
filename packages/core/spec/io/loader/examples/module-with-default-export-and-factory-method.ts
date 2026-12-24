@@ -1,1 +1,1 @@
-export { ExampleWithFactoryMethod as default } from './ExampleWithFactoryMethod';
+export { ExampleWithFactoryMethod as default } from './ExampleWithFactoryMethod.js';

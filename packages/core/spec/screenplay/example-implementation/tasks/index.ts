@@ -1,1 +1,1 @@
-export * from './PlayASong';
+export * from './PlayASong.js';

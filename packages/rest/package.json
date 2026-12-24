@@ -60,7 +60,8 @@
     "compile:clean": "rimraf lib esm",
     "compile:esm": "tsc --project tsconfig-esm.build.json",
     "compile:cjs-package": "node -e \"require('fs').mkdirSync('lib', { recursive: true }); require('fs').writeFileSync('lib/package.json', '{ \\\"type\\\": \\\"commonjs\\\" }')\"",
-    "compile:cjs": "tsc --project tsconfig-cjs.build.json"
+    "compile:cjs": "tsc --project tsconfig-cjs.build.json",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.spec.json"
   },
   "repository": {
     "type": "git",
@@ -79,7 +80,7 @@
     "axios": "1.22.0",
     "http-proxy-agent": "7.0.2",
     "https-proxy-agent": "7.0.6",
-    "lru-cache": "11.6.0",
+    "lru-cache": "11.6.4",
     "tiny-types": "2.1.0"
   },
   "devDependencies": {

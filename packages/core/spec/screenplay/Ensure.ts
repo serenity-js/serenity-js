@@ -1,6 +1,6 @@
 import { equal } from 'tiny-types/lib/objects/equal.js';
 
-import { type Answerable, AssertionError, Interaction, the } from '../../src';
+import { type Answerable, AssertionError, Interaction, the } from '../../src/index.js';
 
 export const Ensure = {
     same: <T>(actual: Answerable<T>, expected: T): Interaction =>

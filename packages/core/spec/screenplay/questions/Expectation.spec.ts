@@ -2,9 +2,9 @@
 import { describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { actorCalled, Expectation, ExpectationMet, ExpectationNotMet, Question } from '../../../src';
-import { expect } from '../../expect';
-import { isIdenticalTo } from '../../isIdenticalTo';
+import { actorCalled, Expectation, ExpectationMet, ExpectationNotMet, Question } from '../../../src/index.js';
+import { expect } from '../../expect.js';
+import { isIdenticalTo } from '../../isIdenticalTo.js';
 
 describe('Expectation', () => {
 

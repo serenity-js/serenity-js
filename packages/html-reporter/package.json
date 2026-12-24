@@ -73,7 +73,8 @@
     "compile:clean": "rimraf lib esm",
     "compile:esm": "tsc --project tsconfig-esm.build.json",
     "compile:cjs-package": "node -e \"require('fs').mkdirSync('lib', { recursive: true }); require('fs').writeFileSync('lib/package.json', '{ \\\"type\\\": \\\"commonjs\\\" }')\"",
-    "compile:cjs": "tsc --project tsconfig-cjs.build.json"
+    "compile:cjs": "tsc --project tsconfig-cjs.build.json",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.spec.json"
   },
   "repository": {
     "type": "git",
@@ -109,7 +110,7 @@
     "@serenity-js/playwright": "workspace:*",
     "@serenity-js/playwright-test": "workspace:*",
     "@serenity-js/web": "workspace:*",
-    "@tanstack/virtual-core": "3.21.0",
+    "@tanstack/virtual-core": "3.22.2",
     "c8": "12.0.0",
     "chart.js": "4.6.3",
     "chartjs-plugin-zoom": "3.0.2",

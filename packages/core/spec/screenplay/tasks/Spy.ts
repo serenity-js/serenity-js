@@ -1,5 +1,5 @@
-import type { Answerable, AnswersQuestions} from '../../../src/screenplay';
-import { Interaction } from '../../../src/screenplay';
+import type { Answerable, AnswersQuestions} from '../../../src/screenplay/index.js';
+import { Interaction } from '../../../src/screenplay/index.js';
 
 export class Spy extends Interaction {
     private static callArgs: any[][] = [];
@@ -21,7 +21,7 @@ export class Spy extends Interaction {
     }
 
     constructor(private readonly answerables: Array<Answerable<any>>) {
-        super();
+        super('#actor spies...');
     }
 
     performAs(actor: AnswersQuestions): Promise<void> {

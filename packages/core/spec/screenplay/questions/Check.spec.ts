@@ -2,10 +2,10 @@
 import { beforeEach, describe, it } from 'mocha';
 import * as sinon from 'sinon';
 
-import type { Actor} from '../../../src';
-import { actorCalled, Check, Interaction } from '../../../src';
-import { expect } from '../../expect';
-import { isIdenticalTo } from '../../isIdenticalTo';
+import type { Actor} from '../../../src/index.js';
+import { actorCalled, Check, Interaction } from '../../../src/index.js';
+import { expect } from '../../expect.js';
+import { isIdenticalTo } from '../../isIdenticalTo.js';
 
 describe('Check', () => {
 
