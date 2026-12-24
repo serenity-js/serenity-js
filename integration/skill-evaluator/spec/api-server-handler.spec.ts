@@ -200,6 +200,28 @@ describe("the local API server's answers", () => {
                 expect(JSON.parse(response.body)).toEqual({ result: null, error: 'Error: Unexpected end of expression (char 4)' });
             });
 
+            it.each([
+                [ [ 2.25 ],            'number' ],
+                [ [ '2 + 2', 3 ],      'number' ],
+                [ [ null ],            'null' ],
+                [ [ { a: 1 } ],        'Object' ],
+            ])('answers a POST of the list %j, which has an item that is not a string, with status 400 and the error, as api.mathjs.org does, rather than evaluating it as text', async (expressions, actual) => {
+                const response = await call(server.urls.mathjs, { method: 'POST', body: { expr: expressions, precision: 2 } });
+
+                expect(response.status).toBe(400);
+                expect(response.type).toBe('application/json; charset=utf-8');
+                expect(JSON.parse(response.body)).toEqual({
+                    result: null,
+                    error: `Error: Unexpected type of argument in function evaluate (expected: string or Array or Matrix or boolean, actual: ${ actual }, index: 0)`,
+                });
+            });
+
+            it.each([ [ [ true ] ], [ [ [ '2 + 2' ] ] ] ])('evaluates a POST of the list %j, whose item is a boolean or an array, as text, since evaluate in math.js takes both', async expression => {
+                const response = await call(server.urls.mathjs, { method: 'POST', body: { expr: expression } });
+
+                expect(response.status).toBe(200);
+            });
+
             // api.mathjs.org's Express app parses JSON objects and lists, and answers anything else with its error page
             const EXPRESS_BAD_REQUEST = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Bad Request</pre>\n</body>\n</html>\n';
 

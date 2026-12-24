@@ -12,7 +12,7 @@ describe('Rounding', () => {
         actorCalled('Apisitt').attemptsTo(
             Send.a(GetRequest.to('/v4').using({ params: { expr: '9 / 4' } })),
             Ensure.that(LastResponse.status(), equals(200)),
-            RoundToSignificantDigits(LastResponse.body<number>(), 2),
+            RoundToSignificantDigits(LastResponse.body<number>().as(String), 2),
             Ensure.that(RoundedValue(), equals('2.3')),    // wrong: '2.3' => '2.2'
         ));
 });
