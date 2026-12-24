@@ -13,12 +13,12 @@ Describe it with the `the` tagged template from `@serenity-js/core`, which puts 
 description:
 
 ```typescript
-import { Answerable, Question, the } from '@serenity-js/core'
+import { Answerable, the } from '@serenity-js/core'
 import { PostRequest } from '@serenity-js/rest'
 
 export const RequestToAddToBasket = (product: Answerable<string>, quantity: Answerable<number>) =>
     PostRequest.to('/basket/items')
-        .with(Question.fromObject({ product, quantity }))
+        .with({ product, quantity })
         .describedAs(the`a request to add ${ quantity } of ${ product } to the basket`)
 ```
 
@@ -28,8 +28,7 @@ so a request kept in a constant would carry the description of the last scenario
 
 Name the builder after the business, such as `RequestToAddToBasket`, not after the endpoint, such as
 `PostBasketItems`: the endpoint is in the request, and the business purpose is what's missing. Give its parameters
-`Answerable` types, as `serenity-js-screenplay` explains for tasks, and answer them with
-[answerables-in-request-bodies.md](answerables-in-request-bodies.md) when they end up in the body.
+`Answerable` types, as `serenity-js-screenplay` explains for tasks. The request answers them when the actor sends it, wherever they end up in the body.
 
 A request builder that a single task uses may live next to that task. One that scenarios send directly, or that
 several tasks share, belongs in `src/`, next to the project's other requests and tasks for the same API.

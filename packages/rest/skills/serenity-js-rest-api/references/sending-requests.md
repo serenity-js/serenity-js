@@ -22,7 +22,7 @@ await actorCalled('Apisitt').attemptsTo(
     Send.a(PostRequest.to('/products').with({ name: 'Espresso machine' })),
     Ensure.that(LastResponse.status(), equals(201)),
 
-    Send.a(DeleteRequest.to(LastResponse.header('location'))),
+    Send.a(DeleteRequest.to(LastResponse.header('Location'))),
     Ensure.that(LastResponse.status(), equals(204)),
 )
 ```
@@ -33,8 +33,27 @@ which shows every request `Send` sends with its response. Where a request needs 
 offer, use `.using()`, described below.
 
 A request is a question about the configuration of a call, so any part of it can be a question, as in
-`DeleteRequest.to(LastResponse.header('location'))`: the actor answers it when it sends the request. A request with
-a body built from questions needs [answerables-in-request-bodies.md](answerables-in-request-bodies.md).
+`DeleteRequest.to(LastResponse.header('Location'))`: the actor answers it when it sends the request. A body can hold
+questions too, as the next section explains.
+
+## Send a body
+
+`.with()` takes the body of the request, which can hold `Answerable` values at any depth: a question, such as a value
+the actor noted earlier or read from the last response, in an object, in an array, or in an object inside an array.
+The request answers them when the actor sends it, so a task can pass its `Answerable` parameters on as they are:
+
+```typescript
+import { Answerable } from '@serenity-js/core'
+import { PostRequest } from '@serenity-js/rest'
+
+export const RequestToCalculate = (expression: Answerable<string>, precision: Answerable<number>) =>
+    PostRequest.to('/calculations').with({ expressions: [ expression ], precision })
+```
+
+A body that is a number, a boolean or `null` is sent as JSON, so `.with(5)` sends `5`, and `.with(null)` sends `null`.
+When the request sets a content type that isn't JSON, such as `application/x-www-form-urlencoded` or `text/plain`, a
+number, a boolean or `null` isn't converted, so the body must be a string: `.with(String(5))`.
+A `Buffer`, `FormData`, `URLSearchParams` and a stream are sent as they are.
 
 ## Give actors `CallAnApi` in the Cast
 
@@ -115,7 +134,8 @@ export const RequestToSearchProducts = (term: string) =>
     GetRequest.to('/products').using({ params: { q: term, limit: 10 } })
 ```
 
-Prefer `params` to building the query string by hand, as it escapes the values. For a header every request needs,
+Prefer `params` to building the query string by hand, as it escapes the values. Header names are case-insensitive:
+write them in title case, as in `{ headers: { 'Content-Type': 'text/plain' } }`. For a header every request needs,
 such as an authorisation token, use `ChangeApiConfig.setHeader(name, value)` once, in a task that logs the actor in,
 instead of repeating it in each request.
 
@@ -124,7 +144,7 @@ instead of repeating it in each request.
 `Send` doesn't fail when the API answers with an error status such as 404 or 500: the response becomes the
 `LastResponse`, and the actor carries on. A scenario that doesn't check the status goes on to read the body of an error
 response, and fails somewhere further down, with a message about the body rather than the request. Check the status
-of the response, as [where-checks-go.md](where-checks-go.md) explains.
+of the response before its body, as [where-checks-go.md](where-checks-go.md) explains.
 
 What does fail a `Send` is a call that gets no response: a timeout, a network error or a refused connection. The error
 names the request's method and URL.

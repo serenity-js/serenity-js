@@ -18,14 +18,14 @@ import { GetRequest, LastResponse, Send } from '@serenity-js/rest'
 await actorCalled('Apisitt').attemptsTo(
     Send.a(GetRequest.to('/products/7')),
     Ensure.that(LastResponse.status(), equals(200)),
-    Ensure.that(LastResponse.header('content-type'), includes('application/json')),
+    Ensure.that(LastResponse.header('Content-Type'), includes('application/json')),
     Ensure.that(LastResponse.body<{ name: string }>().name, equals('Espresso machine')),
 )
 ```
 
-Write header names in lower case, as Node.js delivers them: `LastResponse.header('content-type')`. A header the
-response doesn't have, or one written in other letters, answers `undefined`, which a check reports as a mismatch, not
-as a missing header.
+Header names are case-insensitive, so `LastResponse.header('Content-Type')` and `LastResponse.header('content-type')`
+read the same header. Write them in title case, as the HTTP specifications do. A header the response doesn't have
+answers `undefined`, which a check reports as a mismatch, not as a missing header.
 
 `LastResponse.status()` answers a number, and `LastResponse.header()` a string. `LastResponse.body()` answers what the
 API sent. Axios parses a body that is valid JSON, whatever its content type, into an object, an array, a number, a

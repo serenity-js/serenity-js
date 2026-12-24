@@ -12,7 +12,7 @@ describe('Precision', () => {
         actorCalled('Apisitt').attemptsTo(
             Send.a(PostRequest.to('/v4').with({ expr: [ '1 / 3' ], precision: 3 })),
             Ensure.that(LastResponse.status(), equals(200)),
-            Ensure.that(LastResponse.header('content-type'), includes('application/json')),
+            Ensure.that(LastResponse.header('Content-Type'), includes('application/json')),
             Ensure.that(LastResponse.body<{ result: string[], error: string | null }>().error, equals(null)),
             Ensure.that(LastResponse.body<{ result: string[], error: string | null }>().result.length, equals(1)),
             Ensure.that(LastResponse.body<{ result: string[], error: string | null }>().result[0], equals('0.333')),
@@ -22,7 +22,7 @@ describe('Precision', () => {
         actorCalled('Apisitt').attemptsTo(
             Send.a(PostRequest.to('/v4').with({ expr: [ '10 / 2' ], precision: 3 })),
             Ensure.that(LastResponse.status(), equals(200)),
-            Ensure.that(LastResponse.header('content-type'), includes('application/json')),
+            Ensure.that(LastResponse.header('Content-Type'), includes('application/json')),
             Ensure.that(LastResponse.body<{ result: string[], error: string | null }>().error, equals(null)),
             Ensure.that(LastResponse.body<{ result: string[], error: string | null }>().result.length, equals(1)),
             Ensure.that(LastResponse.body<{ result: string[], error: string | null }>().result[0], equals('5')),
@@ -32,7 +32,7 @@ describe('Precision', () => {
         actorCalled('Apisitt').attemptsTo(
             Send.a(PostRequest.to('/v4').with({ expr: [ '2 ^ 64' ], precision: 3 })),
             Ensure.that(LastResponse.status(), equals(200)),
-            Ensure.that(LastResponse.header('content-type'), includes('application/json')),
+            Ensure.that(LastResponse.header('Content-Type'), includes('application/json')),
             Ensure.that(LastResponse.body<{ result: string[], error: string | null }>().error, equals(null)),
             Ensure.that(LastResponse.body<{ result: string[], error: string | null }>().result.length, equals(1)),
             Ensure.that(LastResponse.body<{ result: string[], error: string | null }>().result[0], equals('1.84e+19')),
