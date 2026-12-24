@@ -30,6 +30,8 @@ const MATHJS: Case[] = [
     { method: 'GET', path: '/v4/?expr=2+%2B' }, get('[1, 2][5]'),
     post({ expr: [ '2 + 2', '5 - 3' ] }), post({ expr: [ '1 / 3' ], precision: 3 }), post({ expr: [ '10 / 4', '3 * 3' ] }),
     post({ expr: '2 + 2' }), post({ expr: '2 +' }), post({ expr: '[1, 2][5]' }),
+    // a list with an item that isn't a string
+    post({ expr: [ 2.25 ], precision: 2 }),
     // without expr, or with a body that isn't a JSON object
     post({}), post({ precision: 3 }), post(null), post(42), post('2 + 2'), post([ '2 + 2' ]), post([]),
     postRaw('{"expr": "2 + 2"', 'application/json'), postRaw('expr=2%2B2', 'application/x-www-form-urlencoded'),
