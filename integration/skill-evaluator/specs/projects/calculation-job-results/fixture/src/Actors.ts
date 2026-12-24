@@ -5,12 +5,28 @@ import { ensure, isNotBlank } from 'tiny-types';
 import { CalculationJobs } from '../system-under-test/CalculationJobs';
 import { RunCalculationJobs } from './calculation-jobs';
 
+export interface ActorsConfiguration {
+    baseApiUrl: string;
+
+    /** The directory the calculation jobs service picks job files up from; optional, since JOBS_DIR may be unset, which the constructor refuses */
+    jobsDirectory?: string;
+
+    /** The directory the calculation jobs service writes results to; optional, since RESULTS_DIR may be unset, which the constructor refuses */
+    resultsDirectory?: string;
+}
+
 export class Actors implements Cast {
+    private readonly baseApiUrl: string;
     private readonly jobs: CalculationJobs;
 
-    constructor(private readonly baseApiUrl: string) {
-        ensure('apiUrl', baseApiUrl, isNotBlank());
-        this.jobs = new CalculationJobs(process.env.JOBS_DIR ?? '', process.env.RESULTS_DIR ?? '');
+    constructor(configuration: ActorsConfiguration) {
+        this.baseApiUrl = ensure('apiUrl', configuration.baseApiUrl, isNotBlank());
+
+        // ensure returns the value it checked, so the directories are strings from here on, with no cast
+        const jobsDirectory = ensure('JOBS_DIR', configuration.jobsDirectory, isNotBlank());
+        const resultsDirectory = ensure('RESULTS_DIR', configuration.resultsDirectory, isNotBlank());
+
+        this.jobs = new CalculationJobs(jobsDirectory, resultsDirectory);
     }
 
     prepare(actor: Actor): Actor {

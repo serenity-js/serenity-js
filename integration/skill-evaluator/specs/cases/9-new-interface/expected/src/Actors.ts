@@ -6,20 +6,44 @@ import { CalculationJobs } from '../system-under-test/CalculationJobs';
 import { RunCalculationJobs } from './calculation-jobs';
 import { UseJobFiles } from './job-files';
 
+export interface ActorsConfiguration {
+    baseApiUrl: string;
+
+    /** The directory the calculation jobs service picks job files up from; optional, since JOBS_DIR may be unset, which the constructor refuses */
+    jobsDirectory?: string;
+
+    /** The directory the calculation jobs service writes results to; optional, since RESULTS_DIR may be unset, which the constructor refuses */
+    resultsDirectory?: string;
+}
+
 export class Actors implements Cast {
+    private readonly baseApiUrl: string;
+    private readonly jobsDirectory: string;
+    private readonly resultsDirectory: string;
     private readonly jobs: CalculationJobs;
 
-    constructor(private readonly baseApiUrl: string) {
-        ensure('apiUrl', baseApiUrl, isNotBlank());
-        this.jobs = new CalculationJobs(process.env.JOBS_DIR ?? '', process.env.RESULTS_DIR ?? '');
+    constructor(configuration: ActorsConfiguration) {
+        this.baseApiUrl = ensure('apiUrl', configuration.baseApiUrl, isNotBlank());
+
+        // ensure returns the value it checked, so the directories are strings from here on, with no cast
+        this.jobsDirectory = ensure('JOBS_DIR', configuration.jobsDirectory, isNotBlank());
+        this.resultsDirectory = ensure('RESULTS_DIR', configuration.resultsDirectory, isNotBlank());
+
+        this.jobs = new CalculationJobs(this.jobsDirectory, this.resultsDirectory);
     }
 
     prepare(actor: Actor): Actor {
-        return actor.whoCan(
+        actor.whoCan(
             CallAnApi.at(this.baseApiUrl),
             RunCalculationJobs.using(this.jobs),
-            UseJobFiles.in(process.env.JOBS_DIR ?? '', process.env.RESULTS_DIR ?? ''),
             TakeNotes.usingAnEmptyNotepad()
         );
+
+        // Jobson is the actor who submits job files, so only Jobson gets to write to the jobs directory and read the results
+        if (actor.name === 'Jobson') {
+            actor.whoCan(UseJobFiles.in(this.jobsDirectory, this.resultsDirectory));
+        }
+
+        return actor;
     }
 }
