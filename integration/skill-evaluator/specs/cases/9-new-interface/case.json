@@ -43,24 +43,14 @@
       "text": "Ensure\\."
     },
     {
-      "description": "the change reads the directory the service picks jobs up from, JOBS_DIR",
+      "description": "the change leaves reading the environment to the project's configuration",
       "in": [
         "spec",
         "src"
       ],
       "scope": "diff",
-      "expect": "some",
-      "text": "JOBS_DIR"
-    },
-    {
-      "description": "the change reads the directory the service writes results to, RESULTS_DIR",
-      "in": [
-        "spec",
-        "src"
-      ],
-      "scope": "diff",
-      "expect": "some",
-      "text": "RESULTS_DIR"
+      "expect": "none",
+      "text": "process\\.env"
     }
   ],
   "unchanged": [
