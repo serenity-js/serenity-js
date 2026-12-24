@@ -26,25 +26,20 @@ file listed for your change, even for a one-line change, and even when an existi
 - **Before writing, changing or reusing a request**, or removing duplication between scenarios that send similar
   requests, read [requests-in-domain-terms.md](references/requests-in-domain-terms.md)
 - **Before writing or changing a task that sends a request**, read [where-checks-go.md](references/where-checks-go.md)
-- **Before giving a request a body, a path or parameters that come from a question**, such as a value the actor noted
-  earlier, a parameter of a task, or another response, read
-  [answerables-in-request-bodies.md](references/answerables-in-request-bodies.md)
 - **Before giving actors a base URL, a second API or a header every request needs**, read
   [sending-requests.md](references/sending-requests.md)
 
 What each file covers:
 
 - [sending-requests.md](references/sending-requests.md): send a request with `Send.a`, choose the request class, give
-  actors `CallAnApi` in the `Cast` with a base URL, configure a request with `.using`, and what happens when the API
-  answers with an error
+  actors `CallAnApi` in the `Cast` with a base URL, how a path resolves against it, configure a request with `.using`,
+  what a body can hold, and what happens when the API answers with an error
 - [reading-responses.md](references/reading-responses.md): read the status, a header and the body with `LastResponse`,
   describe the body with an interface, and read a part of it
 - [requests-in-domain-terms.md](references/requests-in-domain-terms.md): name a request after what the business asks
   of the API with `.describedAs()`, look for a request the project already has, and propose making it reusable
 - [where-checks-go.md](references/where-checks-go.md): check the transport in the task that sends the request and the
   outcome in the scenario, and give tasks that send requests `Answerable` parameters
-- [answerables-in-request-bodies.md](references/answerables-in-request-bodies.md): build a body from `Answerable`
-  values with `Question.fromObject`, and why `.with()` can't do it on its own
 
 ## Rules for every change
 
@@ -66,14 +61,12 @@ These rules are summaries: read the files above first, because each one explains
   explains
 - Check the transport, such as the status and the content type, in the task that sends the request, and the
   outcome of the workflow in the scenario, as [where-checks-go.md](references/where-checks-go.md) explains
-- Wrap a body that contains an `Answerable` in `Question.fromObject`, as
-  [answerables-in-request-bodies.md](references/answerables-in-request-bodies.md) explains
 
 ## How the building blocks fit together
 
 ```typescript
 import { Ensure, equals, includes } from '@serenity-js/assertions'
-import { Actor, actorCalled, Answerable, Cast, configure, Question, Task, the } from '@serenity-js/core'
+import { Actor, actorCalled, Answerable, Cast, configure, Task, the } from '@serenity-js/core'
 import { CallAnApi, LastResponse, PostRequest, Send } from '@serenity-js/rest'
 
 // the Cast gives every actor an ability to call the API at the address the test environment provides
@@ -96,7 +89,7 @@ interface Basket {
 // a request named after what the business asks of the API, which accepts answerable values
 const RequestToAddToBasket = (product: Answerable<string>, quantity: Answerable<number>) =>
     PostRequest.to('/basket/items')
-        .with(Question.fromObject({ product, quantity }))
+        .with({ product, quantity })
         .describedAs(the`a request to add ${ quantity } of ${ product } to the basket`)
 
 // a task for a goal of the business domain checks the transport of the request it sends
@@ -104,7 +97,7 @@ const AddToBasket = (product: Answerable<string>, quantity: Answerable<number>) 
     Task.where(the`#actor adds ${ quantity } of ${ product } to the basket`,
         Send.a(RequestToAddToBasket(product, quantity)),
         Ensure.that(LastResponse.status(), equals(201)),
-        Ensure.that(LastResponse.header('content-type'), includes('application/json')),
+        Ensure.that(LastResponse.header('Content-Type'), includes('application/json')),
     )
 
 // a question names what the scenario reads from the response

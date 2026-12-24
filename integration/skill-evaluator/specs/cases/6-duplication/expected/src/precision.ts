@@ -1,5 +1,5 @@
 import { Ensure, equals, includes } from '@serenity-js/assertions';
-import { Answerable, Question, Task, the } from '@serenity-js/core';
+import { Answerable, Task, the } from '@serenity-js/core';
 import { LastResponse, PostRequest, Send } from '@serenity-js/rest';
 
 interface CalculatedExpressions {
@@ -11,9 +11,9 @@ interface CalculatedExpressions {
 export const Calculator = {
     calculateToSignificantDigits: (expression: Answerable<string>, precision: Answerable<number>) =>
         Task.where(the`#actor calculates ${ expression } to ${ precision } significant digits`,
-            Send.a(PostRequest.to('/v4').with(Question.fromObject({ expr: [ expression ], precision }))),
+            Send.a(PostRequest.to('/v4').with({ expr: [ expression ], precision })),
             Ensure.that(LastResponse.status(), equals(200)),
-            Ensure.that(LastResponse.header('content-type'), includes('application/json')),
+            Ensure.that(LastResponse.header('Content-Type'), includes('application/json')),
             Ensure.that(Calculator.error(), equals(null)),
             Ensure.that(Calculator.results().length, equals(1)),
         ),

@@ -2,7 +2,7 @@
 import 'mocha';
 
 import { Ensure, equals } from '@serenity-js/assertions';
-import { actorCalled, Answerable, Question, the } from '@serenity-js/core';
+import { actorCalled, Answerable, the } from '@serenity-js/core';
 import { GetRequest, LastResponse, PostRequest, Send } from '@serenity-js/rest';
 
 describe('Math-js API', () => {
@@ -11,7 +11,7 @@ describe('Math-js API', () => {
 
         // you can give domain meaning to your API requests by introducing
         const RequestToCalculateFormula = (formula: Answerable<string>) =>
-            GetRequest.to('/v4').using(Question.fromObject({ params: { expr: formula } }))
+            GetRequest.to('/v4').using({ params: { expr: formula } })
                 .describedAs(the`a request to calculate ${ formula }`)
 
         it('supports calculating a single formula', () =>
@@ -24,7 +24,7 @@ describe('Math-js API', () => {
     describe('POST /v4', () => {
 
         const RequestToCalculateFormulas = (formulas: Answerable<string[]>, precision?: Answerable<number>) =>
-            PostRequest.to(`/v4`).with(Question.fromObject({ expr: formulas, precision }))
+            PostRequest.to(`/v4`).with({ expr: formulas, precision })
                 .describedAs(the`a request to calculate ${ formulas }`)
 
         interface CalculatedFormulas {

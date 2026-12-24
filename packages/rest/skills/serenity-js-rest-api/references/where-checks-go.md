@@ -13,16 +13,16 @@ later step that reads its body:
 
 ```typescript
 import { Ensure, equals, includes } from '@serenity-js/assertions'
-import { Answerable, Question, Task, the } from '@serenity-js/core'
+import { Answerable, Task, the } from '@serenity-js/core'
 import { LastResponse, PostRequest, Send } from '@serenity-js/rest'
 
 export const PlaceAnOrder = (product: Answerable<string>, quantity: Answerable<number>) =>
     Task.where(the`#actor places an order for ${ quantity } of ${ product }`,
         Send.a(
-            PostRequest.to('/orders').with(Question.fromObject({ product, quantity }))
+            PostRequest.to('/orders').with({ product, quantity })
         ),
         Ensure.that(LastResponse.status(), equals(201)),
-        Ensure.that(LastResponse.header('content-type'), includes('application/json')),
+        Ensure.that(LastResponse.header('Content-Type'), includes('application/json')),
     )
 ```
 
@@ -95,5 +95,5 @@ await actorCalled('Alice, the shopper').attemptsTo(
 ```
 
 Pass the parameters on to the request, as `orderId` is above, and let the request answer them when the actor sends
-it. Where a parameter ends up in a body, use [answerables-in-request-bodies.md](answerables-in-request-bodies.md).
+it. A parameter can end up anywhere in a body, as [sending-requests.md](sending-requests.md#send-a-body) explains.
 `serenity-js-screenplay` explains `Answerable` parameters in general.
