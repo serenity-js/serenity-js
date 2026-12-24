@@ -10,9 +10,9 @@ describe('Rounding', () => {
 
     it('rounds the result of an earlier calculation to the given number of significant digits', () =>
         actorCalled('Apisitt').attemptsTo(
-            Send.a(GetRequest.to('/v4').using({ params: { expr: '6 / 4' } })),
+            Send.a(GetRequest.to('/v4').using({ params: { expr: '9 / 4' } })),
             Ensure.that(LastResponse.status(), equals(200)),
-            RoundToSignificantDigits(LastResponse.body<number>(), 1),
-            Ensure.that(RoundedValue(), equals('2')),    // wrong: '2' => '3'
+            RoundToSignificantDigits(LastResponse.body<number>(), 2),
+            Ensure.that(RoundedValue(), equals('2.3')),    // wrong: '2.3' => '2.2'
         ));
 });
