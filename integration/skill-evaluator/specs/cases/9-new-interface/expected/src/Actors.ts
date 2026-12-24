@@ -1,6 +1,6 @@
 import { Actor, Cast, TakeNotes } from '@serenity-js/core';
 import { CallAnApi } from '@serenity-js/rest';
-import { ensure, isNotBlank, isString } from 'tiny-types';
+import { ensure, isNotBlank } from 'tiny-types';
 
 import { CalculationJobs } from '../system-under-test/CalculationJobs';
 import { RunCalculationJobs } from './calculation-jobs';
@@ -23,11 +23,11 @@ export class Actors implements Cast {
     private readonly jobs: CalculationJobs;
 
     constructor(configuration: ActorsConfiguration) {
-        this.baseApiUrl = ensure('apiUrl', configuration.baseApiUrl, isNotBlank());
+        this.baseApiUrl = ensure('baseApiUrl', configuration.baseApiUrl, isNotBlank());
 
-        // A missing or blank directory is refused when the Cast is created, rather than when a scenario first uses it
-        this.jobsDirectory = ensure('jobsDirectory', configuration.jobsDirectory, isString(), isNotBlank());
-        this.resultsDirectory = ensure('resultsDirectory', configuration.resultsDirectory, isString(), isNotBlank());
+        // isNotBlank() alone refuses a missing, non-string or empty directory when the Cast is created, rather than when a scenario first uses it
+        this.jobsDirectory = ensure('jobsDirectory', configuration.jobsDirectory, isNotBlank());
+        this.resultsDirectory = ensure('resultsDirectory', configuration.resultsDirectory, isNotBlank());
 
         this.jobs = new CalculationJobs(this.jobsDirectory, this.resultsDirectory);
     }
