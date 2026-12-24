@@ -5,7 +5,7 @@ import { Ensure, equals } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
 import { LastResponse, PostRequest, Send } from '@serenity-js/rest';
 
-import { CalculateExpression } from '../src/calculations';
+import { Calculator } from '../src/calculations';
 
 describe('Math-js API', () => {
 
@@ -13,8 +13,8 @@ describe('Math-js API', () => {
 
         it('supports calculating a single expression', () =>
             actorCalled('Apisitt').attemptsTo(
-                CalculateExpression('2 + 2'),
-                Ensure.that(LastResponse.body<number>(), equals(4)),    // wrong: equals(4) => equals(5)
+                Calculator.calculate('2 + 2'),
+                Ensure.that(Calculator.lastResult<number>(), equals(4)),    // wrong: equals(4) => equals(5)
             ));
     });
 
