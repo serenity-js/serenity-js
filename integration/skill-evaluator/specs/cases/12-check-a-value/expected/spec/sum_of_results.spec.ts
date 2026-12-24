@@ -14,6 +14,7 @@ describe('Calculating several expressions in one request', () => {
     it('gives results that add up as the expressions do', () =>
         actorCalled('Apisitt').attemptsTo(
             Send.a(PostRequest.to('/v4').with({ expr: [ '10 / 4', '3 * 3' ] })),
+            Ensure.that(LastResponse.status(), equals(200)),
             Ensure.that(SumOfResults(), equals(11.5)),    // wrong: equals(11.5) => equals(12)
         ));
 });

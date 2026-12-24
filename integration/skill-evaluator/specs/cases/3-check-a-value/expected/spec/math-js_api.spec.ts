@@ -18,6 +18,7 @@ describe('Math-js API', () => {
         it('supports calculating a single expression', () =>
             actorCalled('Apisitt').attemptsTo(
                 Send.a(RequestToCalculateExpression('2 + 2')),
+                Ensure.that(LastResponse.status(), equals(200)),
                 Ensure.that(LastResponse.body<number>(), equals(4)),
             ));
     });
@@ -45,6 +46,7 @@ describe('Math-js API', () => {
 
                 Send.a(RequestToCalculateExpressions([ '2 + 2', '5 - 3' ])),
 
+                Ensure.that(LastResponse.status(), equals(200)),
                 // note that LastResponse.body is generic;
                 // you can configure it with an interface specifying the shape of the expected response body
                 Ensure.that(LastResponse.body<CalculatedExpressions>(), equals({

@@ -34,6 +34,7 @@ describe('Math-js API', () => {
 
                 Send.a(RequestToCalculateExpressions([ '2 + 2', '5 - 3' ])),
 
+                Ensure.that(LastResponse.status(), equals(200)),
                 // note that LastResponse.body is generic;
                 // you can configure it with an interface specifying the shape of the expected response body
                 Ensure.that(LastResponse.body<CalculatedExpressions>(), equals({
