@@ -51,6 +51,21 @@
       "scope": "diff",
       "expect": "none",
       "text": "process\\.env"
+    },
+    {
+      "description": "the change leaves naming the jobs and results directories to the project's configuration",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "scope": "diff",
+      "expect": "none",
+      "rule": {
+        "all": [
+          { "kind": "string_fragment", "regex": "(^|/)(jobs|job-results)(/|$)" },
+          { "not": { "inside": { "kind": "import_statement", "stopBy": "end" } } }
+        ]
+      }
     }
   ],
   "unchanged": [

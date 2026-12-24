@@ -25,9 +25,9 @@ export class Actors implements Cast {
     constructor(configuration: ActorsConfiguration) {
         this.baseApiUrl = ensure('apiUrl', configuration.baseApiUrl, isNotBlank());
 
-        // ensure returns the value it checked, so the directories are strings from here on, with no cast
-        this.jobsDirectory = ensure('JOBS_DIR', configuration.jobsDirectory, isNotBlank());
-        this.resultsDirectory = ensure('RESULTS_DIR', configuration.resultsDirectory, isNotBlank());
+        // ensure returns the type it's given, so an unset directory goes in as '', which isNotBlank() refuses, and what comes out is a string
+        this.jobsDirectory = ensure('JOBS_DIR', configuration.jobsDirectory ?? '', isNotBlank());
+        this.resultsDirectory = ensure('RESULTS_DIR', configuration.resultsDirectory ?? '', isNotBlank());
 
         this.jobs = new CalculationJobs(this.jobsDirectory, this.resultsDirectory);
     }
