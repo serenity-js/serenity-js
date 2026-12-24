@@ -1,8 +1,8 @@
 import { describe } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { ValueInspector } from '../../../src/io';
-import { expect } from '../../expect';
+import { ValueInspector } from '../../../src/io/index.js';
+import { expect } from '../../expect.js';
 
 describe('ValueInspector', () => {
 

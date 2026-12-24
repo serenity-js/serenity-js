@@ -27,6 +27,7 @@ make install                                     # Install Corepack (Node 25+ no
 make setup                                       # Install browsers (once, and after Playwright or Chrome updates)
 make COMPILE_SCOPE=libs compile                  # Compile the library packages
 make test                                        # Unit tests of every package, with coverage
+make typecheck-specs                             # Type-check the specs of every package; run after compiling the libraries
 pnpm test                                        # In packages/<name>: that package's unit tests
 make INTEGRATION_SCOPE=<module> integration-test # One integration suite, e.g. playwright-web, cucumber-1
 make lint                                        # ESLint, including the links in the agent guidance
@@ -41,7 +42,7 @@ spec files with `npx mocha 'spec/one.spec.ts'` in the package; before you commit
 1. **Start from behaviour.** Write a failing spec in `packages/<name>/spec/` that describes what the system should
    do, and run it to see it fail. A bug fix starts with a spec that reproduces the bug.
 2. **Implement the minimum** that makes it pass, then refactor while it stays green.
-3. **Verify** with the package's `pnpm test`, `make COMPILE_SCOPE=libs compile`, `npx eslint <changed files>` and
+3. **Verify** with the package's `pnpm test`, `make COMPILE_SCOPE=libs compile`, `make typecheck-specs`, `npx eslint <changed files>` and
    the integration suites your change can affect.
 4. **Commit** with Conventional Commits and a scope from `.cz-allowed-scopes.js`.
 

@@ -53,6 +53,26 @@ jobs:
           artifact-name: 'compiled-libs'
           artifact-path: 'package.json "integration/*/lib/*" "integration/*/esm/*" "packages/*/lib/*" "packages/*/esm/*" "packages/serenity-bdd/cache/*"'
 
+  typecheck-specs:
+    name: 'Type-check specs'
+    if: github.event_name != 'workflow_dispatch'
+    needs:
+      - compile
+    runs-on: ubuntu-26.04
+    container:
+      image: ghcr.io/serenity-js/playwright:v1.66.1-resolute
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Node
+        uses: ./.github/actions/setup-node-container
+      - name: Download compiled libs
+        uses: ./.github/actions/download-compressed-artifact
+        with:
+          artifact-name: 'compiled-libs'
+      - name: Type-check specs
+        run: make typecheck-specs
+
   #
   # Test
   #

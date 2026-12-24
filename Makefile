@@ -33,7 +33,7 @@ COMPILE_SCOPE=all
 # webdriverio-web
 INTEGRATION_SCOPE=all
 
-.PHONY: all install clean lint test compile integration-test verify setup
+.PHONY: all install clean lint test compile typecheck-specs integration-test verify setup
 all: install clean compile
 
 install:
@@ -60,6 +60,9 @@ lint:
 test:
 	pnpm test
 
+typecheck-specs:
+	pnpm typecheck:specs
+
 test-no-coverage:
 	pnpm test:no-coverage
 
@@ -69,4 +72,4 @@ compile:
 integration-test:
 	pnpm integration-test:$(INTEGRATION_SCOPE)
 
-verify: lint compile test integration-test
+verify: lint compile typecheck-specs test integration-test

@@ -132,12 +132,10 @@ describe('ManageALocalServer', () => {
                 prepare(actor: Actor): Actor {
                     return actor.whoCan(
                         ManageALocalServer.runningAHttpsListener(hapiServer.handler({
-                            tls: {
-                                cert:           certificates.cert,
-                                key:            certificates.key,
-                                requestCert:    true,
-                                rejectUnauthorized: false,
-                            },
+                            cert:           certificates.cert,
+                            key:            certificates.key,
+                            requestCert:    true,
+                            rejectUnauthorized: false,
                         })),
                         CallAnApi.using(axios.create({
                             proxy: false,

@@ -1,10 +1,10 @@
 import { describe, it } from 'mocha';
 import * as sinon from 'sinon';
 
-import type { Actor} from '../../../src';
-import { Debug, Question, Serenity } from '../../../src';
-import { Name } from '../../../src/model';
-import { expect } from '../../expect';
+import type { Actor} from '../../../src/index.js';
+import { Debug, Question, Serenity } from '../../../src/index.js';
+import { Name } from '../../../src/model/index.js';
+import { expect } from '../../expect.js';
 
 describe('Debug', () => {
 

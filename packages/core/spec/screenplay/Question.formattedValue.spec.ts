@@ -1,8 +1,8 @@
 import { describe } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { type Actor, Cast, Question, Serenity } from '../../src';
-import { expect } from '../expect';
+import { type Actor, Cast, Question, Serenity } from '../../src/index.js';
+import { expect } from '../expect.js';
 
 describe('Question.formattedValue', () => {
 

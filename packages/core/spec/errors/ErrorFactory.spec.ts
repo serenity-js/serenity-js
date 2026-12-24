@@ -15,9 +15,9 @@ import {
     TimeoutExpiredError,
     Unanswered,
     UnknownError,
-} from '../../src';
-import { trimmed } from '../../src/io';
-import { expect } from '../expect';
+} from '../../src/index.js';
+import { trimmed } from '../../src/io/index.js';
+import { expect } from '../expect.js';
 
 describe('ErrorFactory', () => {
 

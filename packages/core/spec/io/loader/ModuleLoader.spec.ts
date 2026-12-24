@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, it } from 'mocha';
 
-import { ModuleLoader, Version } from '../../../src/io';
-import { expect } from '../../expect';
+import { ModuleLoader, Version } from '../../../src/io/index.js';
+import { expect } from '../../expect.js';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);

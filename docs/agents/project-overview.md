@@ -122,6 +122,7 @@ make compile                                    # Compile all packages
 make COMPILE_SCOPE=libs compile                 # Compile library packages only
 make test                                       # Unit tests with coverage
 make test-no-coverage                           # Unit tests without coverage
+make typecheck-specs                            # Type-check the specs of every package (after compiling the libs)
 make INTEGRATION_SCOPE=playwright-test integration-test  # Specific integration suite
 make lint                                       # ESLint
 make clean                                      # Remove build artifacts

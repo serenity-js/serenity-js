@@ -1,1 +1,1 @@
-export { ExampleWithFactoryMethod } from './ExampleWithFactoryMethod';
+export { ExampleWithFactoryMethod } from './ExampleWithFactoryMethod.js';

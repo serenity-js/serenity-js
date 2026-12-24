@@ -1,1 +1,1 @@
-export * from './PlayAChord';
+export * from './PlayAChord.js';

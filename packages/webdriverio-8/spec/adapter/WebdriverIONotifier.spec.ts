@@ -74,7 +74,7 @@ describe('WebdriverIONotifier', () => {
             afterSuite: configSandbox.spy() as sinon.SinonSpy<[ suite: Frameworks.Suite ], void>,
         }
 
-        reporter = sinon.createStubInstance(EventEmitter);
+        reporter = sinon.createStubInstance<EventEmitter>(EventEmitter);
 
         stage = new Stage(
             Cast.where(actor => actor/* who can do nothing much */),

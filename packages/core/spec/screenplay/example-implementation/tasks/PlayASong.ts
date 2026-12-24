@@ -1,7 +1,7 @@
-import type { PerformsActivities} from '../../../../../core/src/screenplay';
-import { Task } from '../../../../../core/src/screenplay';
-import { PlayAChord } from '../interactions';
-import type { MusicSheet } from '../MusicSheet';
+import type { PerformsActivities} from '../../../../../core/src/screenplay/index.js';
+import { Task } from '../../../../../core/src/screenplay/index.js';
+import { PlayAChord } from '../interactions/index.js';
+import type { MusicSheet } from '../MusicSheet.js';
 
 export class PlayASong extends Task {
     static from(musicSheet: MusicSheet): PlayASong {

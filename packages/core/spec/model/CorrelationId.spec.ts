@@ -1,7 +1,7 @@
 import { describe } from 'mocha';
 
-import { CorrelationId } from '../../src/model';
-import { expect } from '../expect';
+import { CorrelationId } from '../../src/model/index.js';
+import { expect } from '../expect.js';
 
 describe('CorrelationId', () => {
 

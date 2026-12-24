@@ -22,7 +22,8 @@
     "test": "failsafe clean test:acceptance",
     "test:acceptance": "cross-env PORT=8081 start-server-and-test start http://localhost:8081 test:acceptance:run",
     "start": "web-specs-start",
-    "test:acceptance:run": "c8 protractor protractor.conf.js"
+    "test:acceptance:run": "c8 protractor protractor.conf.js",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.spec.json"
   },
   "repository": {
     "type": "git",

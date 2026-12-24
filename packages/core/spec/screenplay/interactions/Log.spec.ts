@@ -1,9 +1,9 @@
 import { describe, it } from 'mocha';
 import * as sinon from 'sinon';
 
-import { Log, Question, Serenity } from '../../../src';
-import { Name } from '../../../src/model';
-import { expect } from '../../expect';
+import { Log, Question, Serenity } from '../../../src/index.js';
+import { Name } from '../../../src/model/index.js';
+import { expect } from '../../expect.js';
 
 describe('Log', () => {
 

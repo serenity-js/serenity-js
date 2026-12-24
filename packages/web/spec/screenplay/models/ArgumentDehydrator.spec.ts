@@ -1,8 +1,8 @@
 import { expect } from '@integration/testing-tools';
 import { describe, it } from 'mocha';
 
-import { ArgumentDehydrator } from '../../../src';
-import { rehydrate } from '../../../src/scripts';
+import { ArgumentDehydrator } from '../../../src/index.js';
+import { rehydrate } from '../../../src/scripts/index.js';
 
 class Complex {
     constructor(public readonly value: string) {

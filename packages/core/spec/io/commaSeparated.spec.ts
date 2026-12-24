@@ -1,8 +1,8 @@
 import { describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { commaSeparated } from '../../src/io';
-import { expect } from '../expect';
+import { commaSeparated } from '../../src/io/index.js';
+import { expect } from '../expect.js';
 
 describe('commaSeparated', () => {
 

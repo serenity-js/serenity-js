@@ -19,7 +19,7 @@ import { VirtualScenarioList } from './VirtualScenarioList.js';
 const html = htm.bind(h);
 
 // ===== Test Scenarios List View =====
-interface ScenariosViewProps {
+export interface ScenariosViewProps {
     scenarios: ReportScenario[];
     history: ReportHistoryEntry[];
     summary: ReportSummary;

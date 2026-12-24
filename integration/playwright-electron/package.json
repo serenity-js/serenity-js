@@ -20,7 +20,8 @@
   "scripts": {
     "clean": "rimraf target",
     "test": "failsafe clean test:acceptance",
-    "test:acceptance": "xvfb-maybe c8 mocha --config .mocharc.yml"
+    "test:acceptance": "xvfb-maybe c8 mocha --config .mocharc.yml",
+    "typecheck:specs": "tsc --noEmit --project tsconfig.json"
   },
   "repository": {
     "type": "git",

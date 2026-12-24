@@ -2,9 +2,9 @@ import { strictEqual } from 'assert';
 import { format } from 'assertion-error-formatter';
 import { describe, it } from 'mocha';
 
-import { AssertionError, TimeoutExpiredError } from '../../src/errors';
-import { ErrorSerialiser } from '../../src/errors';
-import { expect } from '../expect';
+import { AssertionError, TimeoutExpiredError } from '../../src/errors/index.js';
+import { ErrorSerialiser } from '../../src/errors/index.js';
+import { expect } from '../expect.js';
 
 describe ('ErrorSerialiser', () => {
 

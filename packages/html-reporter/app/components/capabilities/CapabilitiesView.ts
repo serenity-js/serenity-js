@@ -15,7 +15,7 @@ import { CapabilityTreePanel } from './CapabilityTreePanel.js';
 
 const html = htm.bind(h);
 
-interface CapabilitiesViewProps {
+export interface CapabilitiesViewProps {
     capabilities?: ReportCapabilityNode;
     onNavigate?: (path: string) => void;
     route?: string;

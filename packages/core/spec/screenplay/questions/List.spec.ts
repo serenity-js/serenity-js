@@ -2,7 +2,7 @@ import { describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 import type { JSONObject } from 'tiny-types';
 
-import type { Actor, Answerable, AnswersQuestions, ChainableMetaQuestion, UsesAbilities } from '../../../src';
+import type { Actor, Answerable, AnswersQuestions, ChainableMetaQuestion, UsesAbilities } from '../../../src/index.js';
 import {
     actorCalled,
     d,
@@ -13,8 +13,8 @@ import {
     LogicError,
     MetaList,
     Question
-} from '../../../src';
-import { expect } from '../../expect';
+} from '../../../src/index.js';
+import { expect } from '../../expect.js';
 
 describe('List', () => {
 

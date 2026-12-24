@@ -1,7 +1,7 @@
-import type { UsesAbilities } from '../../../../../core/src/screenplay';
-import { Interaction } from '../../../../../core/src/screenplay';
-import { PlayAGuitar } from '../abilities';
-import type { Chord } from '../Chord';
+import type { UsesAbilities } from '../../../../../core/src/screenplay/index.js';
+import { Interaction } from '../../../../../core/src/screenplay/index.js';
+import { PlayAGuitar } from '../abilities/index.js';
+import type { Chord } from '../Chord.js';
 
 export class PlayAChord extends Interaction {
     static of(chord: Chord): PlayAChord {

@@ -5,11 +5,11 @@ import { beforeEach, describe, it } from 'mocha';
 import * as sinon from 'sinon';
 import { Writable } from 'stream';
 
-import type { Actor, Cast } from '../../../../src';
-import { Clock, Duration, ErrorFactory, Stage, StageManager, StreamReporter, Timestamp } from '../../../../src';
-import { TestRunFinished } from '../../../../src/events';
-import { ExecutionSuccessful } from '../../../../src/model';
-import { expect } from '../../../expect';
+import { TestRunFinished } from '../../../../src/events/index.js';
+import type { Actor, Cast } from '../../../../src/index.js';
+import { Clock, Duration, ErrorFactory, Stage, StageManager, StreamReporter, Timestamp } from '../../../../src/index.js';
+import { ExecutionSuccessful } from '../../../../src/model/index.js';
+import { expect } from '../../../expect.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

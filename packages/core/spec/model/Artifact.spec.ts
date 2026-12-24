@@ -1,7 +1,7 @@
 import { describe, it } from 'mocha';
 
-import { Artifact, JSONData, Photo } from '../../src/model';
-import { expect } from '../expect';
+import { Artifact, JSONData, Photo } from '../../src/model/index.js';
+import { expect } from '../expect.js';
 
 describe ('Artifact', () => {
     describe('Photo', () => {

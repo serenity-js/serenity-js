@@ -1,7 +1,7 @@
 import { describe, it } from 'mocha';
 
-import { Clock, Duration, Timestamp } from '../../../../src';
-import { expect } from '../../../expect';
+import { Clock, Duration, Timestamp } from '../../../../src/index.js';
+import { expect } from '../../../expect.js';
 
 describe('Clock', () => {
 

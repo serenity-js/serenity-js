@@ -1,5 +1,5 @@
-import type { Chord } from './Chord';
-import type { Guitar } from './Guitar';
+import type { Chord } from './Chord.js';
+import type { Guitar } from './Guitar.js';
 
 export class AcousticGuitar implements Guitar {
     availableStrings(): Promise<string[]> {

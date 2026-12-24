@@ -39,6 +39,7 @@
     "compile:@serenity-js": "lerna run compile --scope @serenity-js/*",
     "compile:@integration": "lerna run compile --scope @integration/*",
     "compile:@examples": "lerna run compile --scope @examples/*",
+    "typecheck:specs": "lerna run typecheck:specs --no-bail",
     "test": "lerna run test --scope @serenity-js/*",
     "test:no-coverage": "lerna run test:no-coverage --scope @serenity-js/*",
     "integration-test:all": "lerna run test --concurrency 1 --scope @integration/*",

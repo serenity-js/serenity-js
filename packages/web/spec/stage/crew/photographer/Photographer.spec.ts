@@ -3,7 +3,7 @@ import { ConfigurationError } from '@serenity-js/core';
 import { describe, it } from 'mocha';
 import { given } from 'mocha-testdata';
 
-import { Photographer, TakePhotosOfFailures, TakePhotosOfInteractions } from '../../../../src';
+import { Photographer, TakePhotosOfFailures, TakePhotosOfInteractions } from '../../../../src/index.js';
 
 describe('Photographer', () => {
 

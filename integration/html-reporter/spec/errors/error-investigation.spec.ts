@@ -1,4 +1,4 @@
-import { Ensure, includes, isLessThan, isPresent, not } from '@serenity-js/assertions';
+import { contain, Ensure, includes, isLessThan, isPresent, not } from '@serenity-js/assertions';
 
 import { describe, it } from '../../src';
 import { failingTest, timeoutTest } from '../../src/scenarios';
@@ -33,7 +33,7 @@ describe('Errors', () => {
 
                 Ensure.that(errorsView.resultCountText(), includes('of')),
                 Ensure.that(errorsView.scenarioCalled(failingTest), isPresent()),
-                Ensure.that(errorsView.scenarioNames(), not(includes(timeoutTest))),
+                Ensure.that(errorsView.scenarioNames(), not(contain(timeoutTest))),
             );
         });
 
