@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.50.1](https://github.com/serenity-js/serenity-js/compare/v3.50.0...v3.50.1) (2026-12-24)
+
+**Note:** Version bump only for package @serenity-js/assertions
+
+
+
+
+
 # [3.50.0](https://github.com/serenity-js/serenity-js/compare/v3.49.3...v3.50.0) (2026-12-21)
 
 ### Bug Fixes

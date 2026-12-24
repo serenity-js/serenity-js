@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.50.1](https://github.com/serenity-js/serenity-js/compare/v3.50.0...v3.50.1) (2026-12-24)
+
+### Bug Fixes
+
+* **webdriverio:** set the sameSite cookie attribute in WebDriver Classic sessions ([f7493c9](https://github.com/serenity-js/serenity-js/commit/f7493c9666e1b532a3d3f0c2c844e8c3064f6238)), closes [#3600](https://github.com/serenity-js/serenity-js/issues/3600)
+
+
 # [3.50.0](https://github.com/serenity-js/serenity-js/compare/v3.49.3...v3.50.0) (2026-12-21)
 
 ### Bug Fixes

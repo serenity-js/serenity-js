@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.50.1](https://github.com/serenity-js/serenity-js/compare/v3.50.0...v3.50.1) (2026-12-24)
+
+### Bug Fixes
+
+* **deps:** update dependency lru-cache to v11.6.4 ([6076450](https://github.com/serenity-js/serenity-js/commit/60764506e08d67cd5aae8ba849f73948f9d15c5a))
+* **rest:** make LastResponse header lookups case-insensitive ([a3a7b88](https://github.com/serenity-js/serenity-js/commit/a3a7b88bdce9e9b6164d0adce3fbfe4e6e441baa))
+* **rest:** resolve answerables nested in a request body ([086f3a6](https://github.com/serenity-js/serenity-js/commit/086f3a609ae37878e7f6c55cadbc8c9b76c11af8))
+* **rest:** send falsy request bodies ([ee609c1](https://github.com/serenity-js/serenity-js/commit/ee609c1f173ca8ecac7d962e9f8da9c19ffdc17c))
+* **rest:** send number, boolean and null request bodies as JSON ([b4f0872](https://github.com/serenity-js/serenity-js/commit/b4f087249226c6c9a34f305da346876f429df3e4))
+
+
 # [3.50.0](https://github.com/serenity-js/serenity-js/compare/v3.49.3...v3.50.0) (2026-12-21)
 
 ### Bug Fixes
