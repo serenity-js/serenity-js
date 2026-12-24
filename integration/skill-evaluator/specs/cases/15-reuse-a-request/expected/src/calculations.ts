@@ -7,11 +7,15 @@ const RequestToCalculateExpressions = (expressions: Answerable<string[]>) =>
         .with({ expr: expressions })
         .describedAs(the`a request to calculate ${ expressions }`);
 
-export const CalculateExpressions = (expressions: Answerable<string[]>) =>
-    Task.where(the`#actor calculates ${ expressions }`,
-        Send.a(RequestToCalculateExpressions(expressions)),
-        Ensure.that(LastResponse.status(), equals(200)),
-    );
+/** Calculates expressions with the math.js API, and answers questions about the results of the last calculation. */
+export const Calculator = {
+    calculateAll: (expressions: Answerable<string[]>) =>
+        Task.where(the`#actor calculates ${ expressions }`,
+            Send.a(RequestToCalculateExpressions(expressions)),
+            Ensure.that(LastResponse.status(), equals(200)),
+        ),
 
-export const Results = () =>
-    LastResponse.body<{ result: string[] }>().result.describedAs('the results');
+    // the POST endpoint answers with the results as text
+    lastResults: () =>
+        LastResponse.body<{ result: string[] }>().result.describedAs('the results of the last calculation'),
+};
