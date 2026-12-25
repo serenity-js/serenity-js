@@ -43,6 +43,38 @@
       "text": "Ensure\\."
     },
     {
+      "description": "the change writes a job file",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "scope": "diff",
+      "expect": "some",
+      "rule": {
+        "kind": "call_expression",
+        "has": {
+          "field": "function",
+          "regex": "(^|\\.)((write|append|copy|output)(File|Json)(Sync)?|createWriteStream)$"
+        }
+      }
+    },
+    {
+      "description": "the change reads a result file",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "scope": "diff",
+      "expect": "some",
+      "rule": {
+        "kind": "call_expression",
+        "has": {
+          "field": "function",
+          "regex": "(^|\\.)(readFile|readFileSync|readJson|readJsonSync|createReadStream|openAsBlob)$"
+        }
+      }
+    },
+    {
       "description": "the change leaves reading the environment to the project's configuration",
       "in": [
         "spec",
@@ -62,8 +94,18 @@
       "expect": "none",
       "rule": {
         "all": [
-          { "kind": "string_fragment", "regex": "(^|/)(jobs|job-results)(/|$)" },
-          { "not": { "inside": { "kind": "import_statement", "stopBy": "end" } } }
+          {
+            "kind": "string_fragment",
+            "regex": "(^|/)(jobs|job-results)(/|$)"
+          },
+          {
+            "not": {
+              "inside": {
+                "kind": "import_statement",
+                "stopBy": "end"
+              }
+            }
+          }
         ]
       }
     }

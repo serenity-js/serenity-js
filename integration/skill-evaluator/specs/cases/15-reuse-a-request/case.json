@@ -31,5 +31,97 @@
       "result": "7",
       "answer": "8"
     }
+  ],
+  "done": [
+    {
+      "description": "the scenario is in spec/batch_calculations.spec.ts",
+      "in": [
+        "spec/batch_calculations.spec.ts"
+      ],
+      "scope": "diff",
+      "expect": "some",
+      "text": "\\b(it|describe)\\("
+    },
+    {
+      "description": "the scenario calculates 3 + 4 and 6 / 3 in one request",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "scope": "diff",
+      "expect": "some",
+      "rule": {
+        "kind": "array",
+        "all": [
+          {
+            "has": {
+              "all": [
+                {
+                  "any": [
+                    {
+                      "kind": "string"
+                    },
+                    {
+                      "kind": "template_string"
+                    }
+                  ]
+                },
+                {
+                  "regex": "^['\"`]\\s*3\\s*\\+\\s*4\\s*['\"`]$"
+                }
+              ]
+            }
+          },
+          {
+            "has": {
+              "all": [
+                {
+                  "any": [
+                    {
+                      "kind": "string"
+                    },
+                    {
+                      "kind": "template_string"
+                    }
+                  ]
+                },
+                {
+                  "regex": "^['\"`]\\s*6\\s*/\\s*3\\s*['\"`]$"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "description": "the scenario checks the result of 6 / 3",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "scope": "diff",
+      "expect": "some",
+      "rule": {
+        "any": [
+          {
+            "kind": "string_fragment",
+            "regex": "^2$"
+          },
+          {
+            "kind": "number",
+            "regex": "^2$"
+          }
+        ],
+        "inside": {
+          "kind": "call_expression",
+          "has": {
+            "field": "function",
+            "regex": "(^|\\.)(equals|includes|contains?|matches|startsWith|endsWith|isEqualTo|and|or)$"
+          },
+          "stopBy": "end"
+        }
+      }
+    }
   ]
 }
