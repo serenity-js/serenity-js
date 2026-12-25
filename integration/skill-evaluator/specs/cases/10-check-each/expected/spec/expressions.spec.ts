@@ -17,6 +17,7 @@ describe('Expressions', () => {
             List.of(examples).forEach(({ actor, item }) =>
                 actor.attemptsTo(
                     Send.a(GetRequest.to('/v4').using({ params: { expr: item.expression } })),
+                    Ensure.that(LastResponse.status(), equals(200)),
                     Ensure.that(LastResponse.body<number>(), equals(item.result)),
                 )
             ),
