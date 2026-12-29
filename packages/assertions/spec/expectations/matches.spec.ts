@@ -46,6 +46,22 @@ describe('matches', () => {
                 Ensure.that('error 2', not(matches(pattern))),
             )).to.be.rejectedWith(AssertionError, 'Expected "error 2" to not match /error/g');
         });
+
+        given([
+            { description: 'unused', lastIndex: 0 },
+            { description: 'already used', lastIndex: 3 },
+        ]).
+        it('does not change the lastIndex of the original', async ({ lastIndex }: { lastIndex: number }) => {
+            const pattern = /foo/g;
+            pattern.lastIndex = lastIndex;
+
+            await actorCalled('Astrid').attemptsTo(
+                Ensure.that('foo', matches(pattern)),
+                Ensure.that('foo', matches(pattern)),
+            );
+
+            expect(pattern.lastIndex).to.equal(lastIndex);
+        });
     });
 
     it('contributes to a human-readable description', () => {

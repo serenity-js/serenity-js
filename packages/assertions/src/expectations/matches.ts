@@ -21,12 +21,7 @@ import { Expectation } from '@serenity-js/core';
  */
 export const matches = Expectation.define(
     'matches', 'match',
-    (actual: string, expected: RegExp) => {
-        // A global or sticky RegExp remembers where its last match ended, and would start the next search from there
-        if (expected.lastIndex > 0) {
-            expected.lastIndex = 0;
-        }
-
-        return expected.test(actual);
-    },
+    (actual: string, expected: RegExp) =>
+        // Clone, so that lastIndex of a global or sticky RegExp is neither read nor changed
+        new RegExp(expected).test(actual),
 );
