@@ -57,7 +57,7 @@ export function anchorsOf(markdown: string): string[] {
         const slug = slugOf(heading);
         let count = repeats.get(slug) ?? 0;
         let anchor = count === 0 ? slug : `${ slug }-${ count }`;
-        while (count > 0 && used.has(anchor)) {
+        while (used.has(anchor)) {
             anchor = `${ slug }-${ ++count }`;
         }
         repeats.set(slug, count + 1);

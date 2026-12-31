@@ -146,6 +146,7 @@ describe('the sources of rules, the sections of the skills that teach them', () 
 
         it('keep a heading that repeats unique, even when another heading has the number it would get', () => {
             expect(anchorsOf('## Examples\n\n## Examples 1\n\n## Examples\n')).toEqual([ 'examples', 'examples-1', 'examples-2' ]);
+            expect(anchorsOf('## A\n\n## A\n\n## A 1\n')).toEqual([ 'a', 'a-1', 'a-1-1' ]);
         });
 
         it("leave out what's in a fenced block, where a line that starts with # is a comment", () => {
