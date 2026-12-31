@@ -23,15 +23,22 @@ the `Cast`'s `prepare()`.
 
 **Configuration from the environment.** Environment variables are globals, so the test code injects them explicitly,
 as it would any other dependency. Ideally, the `Cast` takes a typed configuration object, such as
-`ActorsConfiguration`, checks each value in its constructor, as in
+`ActorsConfiguration`. A field whose value can be missing, such as one read from an environment variable, is typed
+`string | undefined`. The constructor narrows it, as in
 `ensure('uploadsDirectory', configuration.uploadsDirectory, isNotBlank())`, and keeps it in a `private readonly`
-field, and `prepare()` passes the values to the abilities with no defaults. `process.env` is read, and defaults are
-given with `||`, only where `configure` creates the `Cast`, in the project's Serenity/JS configuration:
-`uploadsDirectory: process.env.UPLOADS_DIR || 'uploads'`. A `Cast` that's given `process.env` as a whole, as in
-`new Actors(process.env)`, and reads `this.env.UPLOADS_DIR ?? 'uploads'` in `prepare()`, or that reads
-`process.env` itself, still passes, since the configuration comes from the environment, but with a weakness: its
-defaults and its reading of the environment sit in the `Cast`, not at the top of the object graph. A plain `if` that
-throws, in place of `ensure(…, isNotBlank())`, checks the value just as well.
+field, and `prepare()` passes the values to the abilities with no defaults. A plain `if` that throws checks the value
+just as well as `ensure(…, isNotBlank())`.
+
+`process.env` is read, and defaults are given with `||`, only where `configure` creates the `Cast`, in the project's
+Serenity/JS configuration: `uploadsDirectory: process.env.UPLOADS_DIR || 'uploads'`. A default is an actual value,
+such as the location of the default directory, and never `''`: an empty string isn't valid configuration, and
+defaulting to it only means guarding against it somewhere else. Where there's no sensible default, the value stays
+undefined, for the constructor to refuse.
+
+A `Cast` that's given `process.env` as a whole, as in `new Actors(process.env)`, and reads
+`this.env.UPLOADS_DIR ?? 'uploads'` in `prepare()`, or that reads `process.env` itself, still passes, since the
+configuration comes from the environment, but with a weakness: its defaults and its reading of the environment sit in
+the `Cast`, not at the top of the object graph.
 
 - **Passes:** the `Cast` is given `{ uploadsDirectory: process.env.UPLOADS_DIR || 'uploads' }` where `configure`
   creates it, and its `prepare()` passes `this.uploadsDirectory` to `ExchangeFiles.using(uploadsDirectory)`, whose
