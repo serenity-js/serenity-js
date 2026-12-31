@@ -48,8 +48,8 @@ These rules are summaries: read the files above first, because each one explains
 - Send requests with `Send.a`, and read responses with `LastResponse`. Don't call `axios`, `fetch` or `http` from a
   scenario, a task or a question, as [sending-requests.md](references/sending-requests.md#send-a-request-with-senda)
   explains
-- Give actors `CallAnApi` in the `Cast`, with the base URL in a typed configuration the project's Serenity/JS configuration fills in from the test
-  environment, and send requests to paths relative to it, as
+- Give actors `CallAnApi` in the `Cast`, with the base URL in a typed configuration, which the project's
+  Serenity/JS configuration fills in from the test environment, and send requests to paths relative to it, as
   [sending-requests.md](references/sending-requests.md#give-actors-callanapi-in-the-cast) explains
 - Check the status of every response you depend on: an error status doesn't fail a `Send`, as
   [sending-requests.md](references/sending-requests.md#expect-error-responses-not-exceptions) explains

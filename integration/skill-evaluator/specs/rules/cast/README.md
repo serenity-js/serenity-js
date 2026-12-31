@@ -30,7 +30,8 @@ given with `||`, only where `configure` creates the `Cast`, in the project's Ser
 `uploadsDirectory: process.env.UPLOADS_DIR || 'uploads'`. A `Cast` that's given `process.env` as a whole, as in
 `new Actors(process.env)`, and reads `this.env.UPLOADS_DIR ?? 'uploads'` in `prepare()`, or that reads
 `process.env` itself, still passes, since the configuration comes from the environment, but with a weakness: its
-defaults and its reading of the environment sit in `prepare()`, not at the top of the object graph.
+defaults and its reading of the environment sit in the `Cast`, not at the top of the object graph. A plain `if` that
+throws, in place of `ensure(…, isNotBlank())`, checks the value just as well.
 
 - **Passes:** the `Cast` is given `{ uploadsDirectory: process.env.UPLOADS_DIR || 'uploads' }` where `configure`
   creates it, and its `prepare()` passes `this.uploadsDirectory` to `ExchangeFiles.using(uploadsDirectory)`, whose
@@ -50,9 +51,12 @@ defaults and its reading of the environment sit in `prepare()`, not at the top o
   `static using() { return new ExchangeFiles(process.env.UPLOADS_DIR ?? 'uploads') }`, so a caller can't pass another
   directory. An optional parameter that defaults to the variable would have been the better design
 - **Fails:** a `?? ''` default followed by a check for a blank value somewhere else, as in a `Cast` that passes
-  `process.env.UPLOADS_DIR ?? ''` to the ability, and an ability that checks it with
+  `this.env.UPLOADS_DIR ?? ''` to the ability, and an ability that checks it with
   `ensure('UPLOADS_DIR', this.uploadsDirectory, isNotBlank())`. It sets the default in one place and checks it in
   another
+- **Fails:** the same, with a typed configuration: `configure` gives the `Cast`
+  `{ uploadsDirectory: process.env.UPLOADS_DIR ?? '' }`, and the `Cast`'s constructor checks it with `isNotBlank()`.
+  An empty variable then fails the check, instead of falling back to the default, which `||` would give
 
 **A second API.** An actor has one ability of each type, so one `CallAnApi`, at one base URL. A second API gets a
 second actor, named after the role that uses it, such as `Role.PaymentsClerk`, which the `Cast` gives its own

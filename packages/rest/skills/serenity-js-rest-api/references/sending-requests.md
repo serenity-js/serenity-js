@@ -85,7 +85,7 @@ export class Actors implements Cast {
 // in the project's Serenity/JS configuration, where the Cast is created
 configure({
     actors: new Actors({
-        baseApiUrl: process.env.SHOP_API_URL || 'http://localhost:3000/api/',
+        baseApiUrl: process.env.SHOP_API_URL || 'http://localhost:3000/',
     }),
 })
 ```
