@@ -48,8 +48,8 @@ These rules are summaries: read the files above first, because each one explains
 - Send requests with `Send.a`, and read responses with `LastResponse`. Don't call `axios`, `fetch` or `http` from a
   scenario, a task or a question, as [sending-requests.md](references/sending-requests.md#send-a-request-with-senda)
   explains
-- Give actors `CallAnApi` in the `Cast`, with a base URL from the test environment, and send requests to paths
-  relative to it, as
+- Give actors `CallAnApi` in the `Cast`, with the base URL in a typed configuration the project's Serenity/JS configuration fills in from the test
+  environment, and send requests to paths relative to it, as
   [sending-requests.md](references/sending-requests.md#give-actors-callanapi-in-the-cast) explains
 - Check the status of every response you depend on: an error status doesn't fail a `Send`, as
   [sending-requests.md](references/sending-requests.md#expect-error-responses-not-exceptions) explains
@@ -68,17 +68,31 @@ These rules are summaries: read the files above first, because each one explains
 import { Ensure, equals, includes } from '@serenity-js/assertions'
 import { Actor, actorCalled, Answerable, Cast, configure, Task, the } from '@serenity-js/core'
 import { CallAnApi, LastResponse, PostRequest, Send } from '@serenity-js/rest'
+import { ensure, isNotBlank } from 'tiny-types'
 
-// the Cast gives every actor an ability to call the API at the address the test environment provides
+// the Cast gives every actor an ability to call the API at the address its configuration provides
+interface ActorsConfiguration {
+    baseApiUrl: string
+}
+
 class Actors implements Cast {
-    constructor(private readonly env: NodeJS.ProcessEnv) {}
+    private readonly baseApiUrl: string
+
+    constructor(configuration: ActorsConfiguration) {
+        this.baseApiUrl = ensure('baseApiUrl', configuration.baseApiUrl, isNotBlank())
+    }
 
     prepare(actor: Actor): Actor {
-        return actor.whoCan(CallAnApi.at(this.env.SHOP_API_URL ?? 'http://localhost:3000/'))
+        return actor.whoCan(CallAnApi.at(this.baseApiUrl))
     }
 }
 
-configure({ actors: new Actors(process.env) })
+// the project's Serenity/JS configuration reads the test environment, and provides the defaults
+configure({
+    actors: new Actors({
+        baseApiUrl: process.env.SHOP_API_URL || 'http://localhost:3000/',
+    }),
+})
 
 // the shape of the part of the response the tests read
 interface Basket {

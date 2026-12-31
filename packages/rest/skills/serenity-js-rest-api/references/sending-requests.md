@@ -58,48 +58,111 @@ A `Buffer`, `FormData`, `URLSearchParams` and a stream are sent as they are.
 ## Give actors `CallAnApi` in the Cast
 
 Actors get their abilities in the `Cast` the project passes to `configure`, not with `whoCan` in a scenario. `CallAnApi.at()`
-takes the base URL of the API, which the test environment provides, so that the same scenarios run against any
-environment:
+takes the base URL of the API. The `Cast` receives it in a typed configuration object, and the project's Serenity/JS
+configuration fills that object in from the test environment, so that the same scenarios run against any environment:
 
 ```typescript
 import { Actor, Cast, configure } from '@serenity-js/core'
 import { CallAnApi } from '@serenity-js/rest'
+import { ensure, isNotBlank } from 'tiny-types'
+
+export interface ActorsConfiguration {
+    baseApiUrl: string
+}
 
 export class Actors implements Cast {
-    constructor(private readonly env: NodeJS.ProcessEnv) {}
+    private readonly baseApiUrl: string
+
+    constructor(configuration: ActorsConfiguration) {
+        this.baseApiUrl = ensure('baseApiUrl', configuration.baseApiUrl, isNotBlank())
+    }
 
     prepare(actor: Actor): Actor {
-        return actor.whoCan(
-            CallAnApi.at(this.env.SHOP_API_URL ?? 'http://localhost:3000/api/'),
-        )
+        return actor.whoCan(CallAnApi.at(this.baseApiUrl))
     }
 }
 
-configure({ actors: new Actors(process.env) })
+// in the project's Serenity/JS configuration, where the Cast is created
+configure({
+    actors: new Actors({
+        baseApiUrl: process.env.SHOP_API_URL || 'http://localhost:3000/api/',
+    }),
+})
 ```
 
-When the project already has a `Cast`, add to it rather than creating another one, and follow how it reads the
-environment.
+`prepare` only uses the values the `Cast` was given. The `process.env` is read, and its defaults are given, only where
+`configure` creates the `Cast`, in the project's Serenity/JS configuration. Use `||` rather than `??`, so that an empty
+variable falls back to the default instead of failing `isNotBlank()`.
 
-An actor has one ability of each type, so one `CallAnApi`, at one base URL. **A second API gets a second actor**,
-named after the role that uses it, such as a payments clerk, whose `CallAnApi` points at an address read from an
-environment variable of its own. The `Cast` tells the actors apart by name:
+`@serenity-js/core` doesn't re-export `ensure` or `isNotBlank`. Import them from `tiny-types` only when the project
+depends on it directly. Otherwise, check the value with a plain `if` that throws:
 
 ```typescript
 import { Actor, Cast } from '@serenity-js/core'
 import { CallAnApi } from '@serenity-js/rest'
 
+interface ActorsConfiguration {
+    baseApiUrl: string
+}
+
+class Actors implements Cast {
+    private readonly baseApiUrl: string
+
+    constructor(configuration: ActorsConfiguration) {
+        if (! configuration.baseApiUrl) {
+            throw new Error('baseApiUrl should not be blank')
+        }
+        this.baseApiUrl = configuration.baseApiUrl
+    }
+
+    prepare(actor: Actor): Actor {
+        return actor.whoCan(CallAnApi.at(this.baseApiUrl))
+    }
+}
+```
+
+When the project already has a `Cast`, add to it rather than creating another one, and follow how its configuration
+is created and where it reads the environment.
+
+An actor has one ability of each type, so one `CallAnApi`, at one base URL. **A second API gets a second actor**,
+named after the role that uses it, such as a payments clerk, whose `CallAnApi` points at an address the configuration
+gives it separately. The `Cast` tells the actors apart by name:
+
+```typescript
+import { Actor, Cast, configure } from '@serenity-js/core'
+import { CallAnApi } from '@serenity-js/rest'
+import { ensure, isNotBlank } from 'tiny-types'
+
+export interface ActorsConfiguration {
+    shopApiUrl: string
+    paymentsApiUrl: string
+}
+
 export class Actors implements Cast {
-    constructor(private readonly env: NodeJS.ProcessEnv) {}
+    private readonly shopApiUrl: string
+    private readonly paymentsApiUrl: string
+
+    constructor(configuration: ActorsConfiguration) {
+        this.shopApiUrl = ensure('shopApiUrl', configuration.shopApiUrl, isNotBlank())
+        this.paymentsApiUrl = ensure('paymentsApiUrl', configuration.paymentsApiUrl, isNotBlank())
+    }
 
     prepare(actor: Actor): Actor {
         return actor.whoCan(
             CallAnApi.at(actor.name === 'Pat, the payments clerk'
-                ? this.env.PAYMENTS_API_URL ?? 'http://localhost:3001/'
-                : this.env.SHOP_API_URL ?? 'http://localhost:3000/'),
+                ? this.paymentsApiUrl
+                : this.shopApiUrl),
         )
     }
 }
+
+// the project's Serenity/JS configuration reads one environment variable for each URL
+configure({
+    actors: new Actors({
+        shopApiUrl: process.env.SHOP_API_URL || 'http://localhost:3000/',
+        paymentsApiUrl: process.env.PAYMENTS_API_URL || 'http://localhost:3001/',
+    }),
+})
 ```
 
 Never send a request to the absolute URL of another API from an actor who calls a different one: the request leaves
