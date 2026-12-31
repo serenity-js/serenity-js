@@ -25,10 +25,10 @@ export class Actors implements Cast {
     constructor(configuration: ActorsConfiguration) {
         this.baseApiUrl = ensure('baseApiUrl', configuration.baseApiUrl, isNotBlank());
 
-        // isNotBlank() refuses a missing, non-string or empty directory when the Cast is created, rather than when a scenario first uses it,
-        // and ensure() doesn't narrow the type, so the checked value is cast to the string that isNotBlank() guarantees
-        this.jobsDirectory = ensure('jobsDirectory', configuration.jobsDirectory, isNotBlank()) as string;
-        this.resultsDirectory = ensure('resultsDirectory', configuration.resultsDirectory, isNotBlank()) as string;
+        // refuse a missing or empty directory when the Cast is created, rather than when a scenario first uses it
+        // (a plain check, since the template resolves a tiny-types older than 2.2.0, whose ensure() doesn't narrow the type)
+        this.jobsDirectory = notBlank('jobsDirectory', configuration.jobsDirectory);
+        this.resultsDirectory = notBlank('resultsDirectory', configuration.resultsDirectory);
 
         this.jobs = new CalculationJobs(this.jobsDirectory, this.resultsDirectory);
     }
@@ -47,4 +47,12 @@ export class Actors implements Cast {
 
         return actor;
     }
+}
+
+function notBlank(name: string, value: string | undefined): string {
+    if (! value) {
+        throw new Error(`${ name } should not be blank`);
+    }
+
+    return value;
 }

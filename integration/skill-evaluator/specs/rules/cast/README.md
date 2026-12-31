@@ -25,9 +25,10 @@ the `Cast`'s `prepare()`.
 as it would any other dependency. Ideally, the `Cast` takes a typed configuration object, such as
 `ActorsConfiguration`. A field whose value can be missing, such as one read from an environment variable, is typed
 `string | undefined`. The constructor narrows it, as in
-`ensure('uploadsDirectory', configuration.uploadsDirectory, isNotBlank()) as string`, and keeps it in a `private readonly`
-field, and `prepare()` passes the values to the abilities with no defaults. A plain `if` that throws checks the value
-just as well as `ensure(…, isNotBlank())`.
+`ensure('uploadsDirectory', configuration.uploadsDirectory, isNotBlank())`, which narrows the type from tiny-types
+2.2.0, and keeps it in a `private readonly` field, and `prepare()` passes the values to the abilities with no defaults.
+A plain `if` that throws checks the value just as well, and narrows the type on any version of tiny-types, so it's what
+a project on an older version uses.
 
 `process.env` is read, and defaults are given with `||`, only where `configure` creates the `Cast`, in the project's
 Serenity/JS configuration: `uploadsDirectory: process.env.UPLOADS_DIR || 'uploads'`. A default is an actual value,

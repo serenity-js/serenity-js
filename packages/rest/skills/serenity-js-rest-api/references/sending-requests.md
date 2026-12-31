@@ -103,9 +103,34 @@ somewhere else. When there's no sensible default, leave the value undefined, and
 message that names the field.
 
 `@serenity-js/core` doesn't re-export `ensure` or `isNotBlank`. Import them from `tiny-types` only when the project
-depends on it directly. `ensure` returns the type of the value it was given, so a `string | undefined` field needs
-`as string` after `ensure(…, isNotBlank())`, which refuses anything but a non-empty string. A plain `if` that throws
-narrows the type without a cast:
+depends on it directly, and check which version it depends on. From tiny-types 2.2.0, `ensure` narrows the value it
+returns to what its first three predicates guarantee, so `ensure(…, isNotBlank())` turns a `string | undefined` into a `string`,
+with no cast:
+
+```typescript
+import { Actor, Cast } from '@serenity-js/core'
+import { CallAnApi } from '@serenity-js/rest'
+import { ensure, isNotBlank } from 'tiny-types'
+
+interface ActorsConfiguration {
+    baseApiUrl: string | undefined
+}
+
+class Actors implements Cast {
+    private readonly baseApiUrl: string
+
+    constructor(configuration: ActorsConfiguration) {
+        this.baseApiUrl = ensure('baseApiUrl', configuration.baseApiUrl, isNotBlank())
+    }
+
+    prepare(actor: Actor): Actor {
+        return actor.whoCan(CallAnApi.at(this.baseApiUrl))
+    }
+}
+```
+
+On an older version, `ensure` returns the type it was given, and without tiny-types there's no `ensure` at all. In both
+cases, check the value with a plain `if` that throws, which narrows the type on any version:
 
 ```typescript
 import { Actor, Cast } from '@serenity-js/core'
