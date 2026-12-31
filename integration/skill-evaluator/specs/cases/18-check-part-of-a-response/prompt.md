@@ -1,0 +1,1 @@
+Add a scenario that calculates 4 / 3 to 2 significant digits, in a request that sends it to the API as a list of one expression, and checks that the response reports no error and that the result is 1.3.

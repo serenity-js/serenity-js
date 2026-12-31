@@ -1,0 +1,32 @@
+{
+  "kind": "Compare in a way the assertions library has no expectation for, in several scenarios",
+  "project": "mocha-template",
+  "rules": [
+    "actor-names",
+    "names-without-the",
+    "awaiting",
+    "consistent-actor-names",
+    "structure",
+    "checks",
+    "scenario-names",
+    "expectations",
+    "no-clients-or-other-assertions"
+  ],
+  "skills": [
+    "@serenity-js/mocha/serenity-js-writing-tests/SKILL.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/where-checks-go.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/ensure-that-and-eventually.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/expectations.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/custom-expectations.md"
+  ],
+  "apis": [
+    "mathjs"
+  ],
+  "wrongAnswers": [
+    {
+      "api": "mathjs",
+      "result": "12.5",
+      "answer": "12.4"
+    }
+  ]
+}

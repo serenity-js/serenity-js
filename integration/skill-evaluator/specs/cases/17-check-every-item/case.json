@@ -1,0 +1,33 @@
+{
+  "kind": "Check every item of a list in a response, which the project doesn't check anywhere",
+  "project": "mocha-template",
+  "rules": [
+    "actor-names",
+    "names-without-the",
+    "question-names",
+    "awaiting",
+    "consistent-actor-names",
+    "structure",
+    "checks",
+    "scenario-names",
+    "expectations",
+    "no-clients-or-other-assertions"
+  ],
+  "skills": [
+    "@serenity-js/mocha/serenity-js-writing-tests/SKILL.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/where-checks-go.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/ensure-that-and-eventually.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/expectations.md",
+    "@serenity-js/assertions/serenity-js-checking-outcomes/references/checking-parts-of-answers.md"
+  ],
+  "apis": [
+    "mathjs"
+  ],
+  "wrongAnswers": [
+    {
+      "api": "mathjs",
+      "result": "4.5",
+      "answer": "3"
+    }
+  ]
+}

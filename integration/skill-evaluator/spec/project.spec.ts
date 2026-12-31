@@ -576,10 +576,10 @@ describe('the packages the harness packs, from its own dependencies', { timeout:
     // the packages that ship skills, in this clone: the skills/ of each must be in its tarball, file for file, none left out
     const withSkills = PACKAGES_WITH_SKILLS.filter(name => existsSync(join(workspaceRoot, 'packages', name, 'skills')));
 
-    it("ship the skill files the specs' cases need of @serenity-js/core, as packages/core/skills has them, so the harness finds each in a project", () => {
+    it("ship the skill files the specs' cases need of @serenity-js/assertions and @serenity-js/core, as their skills/ have them, so the harness finds each in a project", () => {
         const template = join(root, 'template');
         mkdirSync(template);
-        writeFileSync(join(template, 'package.json'), JSON.stringify({ name: 'template', dependencies: { '@serenity-js/core': '^3.49.0', '@serenity-js/mocha': '^3.49.0' } }));
+        writeFileSync(join(template, 'package.json'), JSON.stringify({ name: 'template', dependencies: { '@serenity-js/assertions': '^3.49.0', '@serenity-js/core': '^3.49.0', '@serenity-js/mocha': '^3.49.0' } }));
         const git = (...args: string[]) => execFileSync('git', [ '-c', 'user.name=spec', '-c', 'user.email=spec@localhost', '-c', 'commit.gpgsign=false', ...args ], {
             cwd: template, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: root, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
         }).trim();
@@ -589,8 +589,8 @@ describe('the packages the harness packs, from its own dependencies', { timeout:
 
         const { tarballs } = packPackages({ directory: template, commit: git('rev-parse', 'HEAD') }, join(root, 'work'));
 
-        expect(Object.keys(tarballs)).toEqual([ '@serenity-js/core', '@serenity-js/mocha' ]);
-        expect(withSkills, 'a package that ships skills, in this clone').toContain('core');
+        expect(Object.keys(tarballs).sort()).toEqual([ '@serenity-js/assertions', '@serenity-js/core', '@serenity-js/mocha' ]);
+        expect(withSkills, 'the packages that ship skills, in this clone').toEqual(expect.arrayContaining([ 'assertions', 'core' ]));
         for (const name of withSkills) {
             const packed = execFileSync('tar', [ '-tzf', tarballs[`@serenity-js/${ name }`] ], { encoding: 'utf8' }).split('\n').filter(Boolean);
             const sources = join(workspaceRoot, 'packages', name, 'skills');
@@ -598,14 +598,19 @@ describe('the packages the harness packs, from its own dependencies', { timeout:
             expect(packed.filter(file => file.startsWith('package/skills/')).sort(), `the skills of @serenity-js/${ name } in its tarball`)
                 .toEqual(readdirSync(sources, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => `package/skills/${ relative(sources, join(entry.parentPath, entry.name)).split(sep).join('/') }`).sort());
         }
-        const installed = join(root, 'project', 'node_modules', '@serenity-js', 'core');
-        mkdirSync(installed, { recursive: true });
-        execFileSync('tar', [ '-xzf', tarballs['@serenity-js/core'], '--strip-components=1', '-C', installed ]);
+        for (const name of [ 'assertions', 'core' ]) {
+            const installed = join(root, 'project', 'node_modules', '@serenity-js', name);
+            mkdirSync(installed, { recursive: true });
+            execFileSync('tar', [ '-xzf', tarballs[`@serenity-js/${ name }`], '--strip-components=1', '-C', installed ]);
+        }
 
         const needed = [ ...Specs.read(join(evalRoot, 'specs'), gitDirectoryDiff(run)).cases.values() ]
             .flatMap(found => found.definition.skills)
-            .filter(file => file.startsWith('@serenity-js/core/'));
-        const inTheSources = (file: string) => existsSync(join(workspaceRoot, 'packages', 'core', 'skills', file.slice('@serenity-js/core/'.length)));
+            .filter(file => file.startsWith('@serenity-js/core/') || file.startsWith('@serenity-js/assertions/'));
+        const inTheSources = (file: string) => {
+            const [ , name, ...path ] = file.split('/');
+            return existsSync(join(workspaceRoot, 'packages', name, 'skills', path.join('/')));
+        };
 
         expect(needed.length).toBeGreaterThan(0);
         expect(new InstalledSkills(join(root, 'project'), nodeFilesystem()).missingOf(needed)).toEqual([ ...new Set(needed) ].filter(file => ! inTheSources(file)));
