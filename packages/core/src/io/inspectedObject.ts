@@ -2,8 +2,18 @@ import util from 'node:util';
 
 import { ValueInspector } from './reflection/index.js';
 
-export function inspectedObject<T>(value: T, allowFields?: Array<keyof T>): (depth: number, options: util.InspectOptionsStylized, inspect: typeof util.inspect) => string {
-    return function (depth: number, options: util.InspectOptionsStylized, inspect: typeof util.inspect = util.inspect): string {
+/**
+ * The `options` Node.js gives a custom `util.inspect` function: the options of `util.inspect`, and `stylize`.
+ *
+ * `@types/node` calls this type `util.InspectOptionsStylized` up to version 24, and `util.InspectContext` from version 26.
+ * The declarations of `@serenity-js/core` define it here, so that they compile with either.
+ */
+export interface InspectContext extends util.InspectOptions {
+    stylize(text: string, styleType: 'special' | 'number' | 'bigint' | 'boolean' | 'undefined' | 'null' | 'string' | 'symbol' | 'date' | 'regexp' | 'module' | 'name'): string;
+}
+
+export function inspectedObject<T>(value: T, allowFields?: Array<keyof T>): (depth: number, options: InspectContext, inspect: typeof util.inspect) => string {
+    return function (depth: number, options: InspectContext, inspect: typeof util.inspect = util.inspect): string {
         const typeName = options.stylize(ValueInspector.typeOf(value), 'special');
 
         if (depth < 0) {
