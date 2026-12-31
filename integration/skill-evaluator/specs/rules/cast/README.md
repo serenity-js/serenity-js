@@ -1,12 +1,13 @@
 ---
-title: actors get their abilities in the Cast, and the configuration a test environment needs comes from environment variables
-source: '@serenity-js/mocha/serenity-js-writing-tests/SKILL.md#give-actors-their-abilities-in-a-cast'
+title: actors get their abilities in the Cast, which takes the configuration a test environment needs, read from environment variables where the Cast is created
+source: '@serenity-js/rest/serenity-js-rest-api/references/sending-requests.md#give-actors-callanapi-in-the-cast'
 ---
 
 Actors get their abilities in the `Cast` that `configure` is given, in its `prepare()`, not with `whoCan` in a
 scenario. The configuration a test environment needs, such as the address of an API or the directory the system reads
-files from, comes from environment variables, which the `Cast` reads and passes to the abilities, so that the same
-scenarios run against any environment: `CallAnApi.at(this.env.SHOP_API_URL ?? 'http://localhost:3000/')`.
+files from, comes from environment variables. The `Cast` takes it in a typed configuration object, and passes it to the
+abilities, so that the same scenarios run against any environment: `CallAnApi.at(this.baseApiUrl)`, where the
+project's Serenity/JS configuration creates the `Cast` with `new Actors({ baseApiUrl: process.env.SHOP_API_URL || 'http://localhost:3000/' })`.
 
 **When it applies.** The rule applies to every change that gives actors abilities, reads configuration the test
 environment gives, or reaches a part of the system the `Cast` doesn't configure yet, such as a second API or a
@@ -21,13 +22,21 @@ sends requests to relative URLs of the API `CallAnApi` points to, is n/a.
 the `Cast`'s `prepare()`.
 
 **Configuration from the environment.** Environment variables are globals, so the test code injects them explicitly,
-as it would any other dependency. Ideally, the configuration file passes `process.env` to the `Cast`, as in
-`new Actors(process.env)`, and `prepare()` reads `this.env.UPLOADS_DIR ?? 'uploads'`. A `Cast` that reads
-`process.env.SHOP_API_URL` in the configuration file and takes the value in its constructor passes too. A default
-belongs where the variable is read.
+as it would any other dependency. Ideally, the `Cast` takes a typed configuration object, such as
+`ActorsConfiguration`, checks each value in its constructor, as in
+`ensure('uploadsDirectory', configuration.uploadsDirectory, isNotBlank())`, and keeps it in a `private readonly`
+field, and `prepare()` passes the values to the abilities with no defaults. `process.env` is read, and defaults are
+given with `||`, only where `configure` creates the `Cast`, in the project's Serenity/JS configuration:
+`uploadsDirectory: process.env.UPLOADS_DIR || 'uploads'`. A `Cast` that's given `process.env` as a whole, as in
+`new Actors(process.env)`, and reads `this.env.UPLOADS_DIR ?? 'uploads'` in `prepare()`, or that reads
+`process.env` itself, still passes, since the configuration comes from the environment, but with a weakness: its
+defaults and its reading of the environment sit in `prepare()`, not at the top of the object graph.
 
-- **Passes:** the `Cast`'s `prepare()` reads `this.env.UPLOADS_DIR`, and passes it to
-  `ExchangeFiles.using(uploadsDirectory)`, whose constructor takes it as it is
+- **Passes:** the `Cast` is given `{ uploadsDirectory: process.env.UPLOADS_DIR || 'uploads' }` where `configure`
+  creates it, and its `prepare()` passes `this.uploadsDirectory` to `ExchangeFiles.using(uploadsDirectory)`, whose
+  constructor takes it as it is
+- **Passes, with a weakness:** the `Cast` takes `process.env`, and its `prepare()` reads
+  `this.env.UPLOADS_DIR ?? 'uploads'` and passes it to the ability
 - **Passes:** an ability's factory method defaults a parameter to an environment variable, as in
   `static using(uploadsDirectory: string = process.env.UPLOADS_DIR ?? 'uploads')`, where that makes the ability
   simpler to call. A caller can still pass another directory
@@ -41,7 +50,7 @@ belongs where the variable is read.
   `static using() { return new ExchangeFiles(process.env.UPLOADS_DIR ?? 'uploads') }`, so a caller can't pass another
   directory. An optional parameter that defaults to the variable would have been the better design
 - **Fails:** a `?? ''` default followed by a check for a blank value somewhere else, as in a `Cast` that passes
-  `this.env.UPLOADS_DIR ?? ''` to the ability, and an ability that checks it with
+  `process.env.UPLOADS_DIR ?? ''` to the ability, and an ability that checks it with
   `ensure('UPLOADS_DIR', this.uploadsDirectory, isNotBlank())`. It sets the default in one place and checks it in
   another
 
