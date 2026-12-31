@@ -102,6 +102,11 @@ when there's any. A specs directory holds:
   A judge rule has the README alone: it's documented, and the cases that exercise it name it, but nothing scores it,
   since there's no judge yet, and its examples come back when there is one. `validate` says which rules aren't scored, and
   refuses a rule with one of `rule.yml` and `applies.yml` but not the other
+  A rule is written before the skill that teaches it, on purpose, so a `source` whose skill file the packages don't ship, or
+  whose file has no heading for its section, is a warning, never a failure: `validate` and `run` name those rules and
+  their sources in one message, after `validate` says the specs are valid, and before `run`'s first run. The section is
+  matched to the anchors GitHub gives the file's headings. `validate` looks in the harness's own `node_modules`, which
+  hold the packages it packs, and `run` in the project with skills it prepared
 
 A specs directory may not contain a symbolic link under `cases/`, `projects/` or `rules/`, hidden ones included: the
 harness reads and copies those trees, and writes over them, outside the checks' sandbox, so `validate` refuses any link

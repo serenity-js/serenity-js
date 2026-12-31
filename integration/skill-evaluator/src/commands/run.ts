@@ -27,6 +27,7 @@ import { failuresToLookIntoSaid } from '../results/failures-to-look-into.ts';
 import { ResultsDirectory } from '../results/results-directory.ts';
 import type { PlannedRun, RunRecord } from '../results/schemas.ts';
 import { Summary } from '../results/summary.ts';
+import { unshippedSourcesOf } from '../rule-sources.ts';
 import { RunConditions } from '../run-conditions.ts';
 import { RunRepository } from '../run-repository.ts';
 import { RunScoring, StopsTheEvaluation } from '../run-scoring.ts';
@@ -179,6 +180,11 @@ export async function runCases(args: RunArguments, dependencies: RunCasesDepende
         }));
         // only of the condition with skills: the one without has none to read, by design
         if (condition === 'with-skills') {
+            // rules come before the skills that teach them, so a source the packages don't ship is a warning
+            const unshippedSources = unshippedSourcesOf(specs.rules.values(), installed);
+            if (unshippedSources !== undefined) {
+                log(`warning: ${ unshippedSources }`);
+            }
             for (const [ name, { needed, unshipped } ] of skillFiles) {
                 if (needed.length > 0 && unshipped.length === needed.length) {
                     log(`the packages ship none of the skill files ${ name } needs, ${ needed.join(', ') }, so its runs' loading is n/a`);

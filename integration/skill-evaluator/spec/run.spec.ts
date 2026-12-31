@@ -478,6 +478,53 @@ describe('the run command', { timeout: 30_000 }, () => {
         expect(logged).toContain("2 of 2 runs with skills were scored without skill files their cases need, which the packages don't ship: greet-a-visitor (@example/greetings/writing-greetings/SKILL.md): aaaa0001, aaaa0002");
     });
 
+    describe('the sources of the rules', () => {
+
+        /** A run's project whose packages ship the greetings skill, with `content` */
+        const shippingGreetings = (content: string): RunCasesDependencies['prepare'] => (condition, from, lockfile) => {
+            const project = dependencies().prepare(condition, from, lockfile);
+            mkdirSync(join(project, 'node_modules', '@example', 'greetings', 'skills', 'writing-greetings'), { recursive: true });
+            writeFileSync(join(project, 'node_modules', '@example', 'greetings', 'skills', 'writing-greetings', 'SKILL.md'), content);
+            return project;
+        };
+        const warnings = (logged: string[]) => logged.filter(message => message.startsWith('warning: '));
+
+        it("warns, before the runs start, of the sources of rules that the packages don't ship, and goes on to run", async () => {
+            const logged: string[] = [];
+
+            await runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ log: message => logged.push(message) }));
+
+            const warning = "warning: 3 rules name a source the packages don't ship: @example/greetings/writing-greetings/SKILL.md isn't shipped (const-over-let, descriptive-names, strict-equality)";
+            expect(warnings(logged)).toEqual([ warning ]);
+            expect(logged.indexOf(warning)).toBeLessThan(logged.findIndex(message => message.startsWith('1/1 ')));
+            expect(resultsOf().result('aaaa0001')).toBeDefined();
+        });
+
+        it('names the sections the packages ship no heading for, when they ship the file', async () => {
+            const logged: string[] = [];
+
+            await runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ prepare: shippingGreetings('# Declaring values\n\n# Comparing values\n'), log: message => logged.push(message) }));
+
+            expect(warnings(logged)).toEqual([ "warning: 1 rule names a source the packages don't ship: @example/greetings/writing-greetings/SKILL.md has no heading for #naming (descriptive-names)" ]);
+        });
+
+        it('says nothing when the packages ship every file and section the rules cite', async () => {
+            const logged: string[] = [];
+
+            await runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ prepare: shippingGreetings('# Declaring values\n\n# Naming\n\n# Comparing values\n'), log: message => logged.push(message) }));
+
+            expect(warnings(logged)).toEqual([]);
+        });
+
+        it('says it once, with both conditions, from the project with skills, since the project without has none by design', async () => {
+            const logged: string[] = [];
+
+            await runCases({ ...args, agents: [ 'kiro' ], repeats: 1, conditions: [ 'with-skills', 'without-skills' ] }, dependencies({ log: message => logged.push(message) }));
+
+            expect(warnings(logged)).toHaveLength(1);
+        });
+    });
+
     it("says nothing before the runs of a case whose packages ship some of the skill files it needs, scores its loading over those, and names the rest once they're done", async () => {
         const definition = join(specs, 'cases', 'greet-a-visitor', 'case.json');
         writeFileSync(definition, JSON.stringify({ ...JSON.parse(readFileSync(definition, 'utf8')), skills: [ '@example/greetings/writing-greetings/SKILL.md', '@example/greetings/writing-greetings/tone.md' ] }));

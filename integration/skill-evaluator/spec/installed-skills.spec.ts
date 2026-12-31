@@ -36,4 +36,14 @@ describe("the skills a prepared project's packages ship", () => {
 
         expect(installed.missingOf([ 'greetings/writing-greetings/SKILL.md', 'greetings/writing-greetings/SKILL.md' ])).toEqual([ 'greetings/writing-greetings/SKILL.md' ]);
     });
+
+    it('read a skill file the project ships, as it is, and say nothing of one it does not', () => {
+        const memory = new MemoryFilesystem();
+        memory.writeFile(`${ project }/node_modules/@serenity-js/core/skills/serenity-js-screenplay/SKILL.md`, '# Screenplay\n');
+        const installed = new InstalledSkills(project, memory);
+
+        expect(installed.contentsOf('@serenity-js/core/serenity-js-screenplay/SKILL.md')).toBe('# Screenplay\n');
+        expect(installed.contentsOf('@serenity-js/core/serenity-js-screenplay/references/tasks.md')).toBeUndefined();
+        expect(installed.contentsOf('not-a-skill-file')).toBeUndefined();
+    });
 });

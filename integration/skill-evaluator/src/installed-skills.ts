@@ -11,10 +11,10 @@ const SKILL_FILE = /^((?:@[\w.-]+\/)?[\w.-]+)\/([\w.-]+)\/(.+)$/;
 export class InstalledSkills {
 
     private readonly project: string;
-    private readonly filesystem: Pick<Filesystem, 'exists'>;
+    private readonly filesystem: Pick<Filesystem, 'exists' | 'readFile'>;
 
-    /** The skills installed in `project`, a prepared project, read through `filesystem` */
-    constructor(project: string, filesystem: Pick<Filesystem, 'exists'>) {
+    /** The skills installed in `project`, a prepared project, or a harness, whose node_modules hold its packages, read through `filesystem` */
+    constructor(project: string, filesystem: Pick<Filesystem, 'exists' | 'readFile'>) {
         this.project = project;
         this.filesystem = filesystem;
     }
@@ -25,11 +25,20 @@ export class InstalledSkills {
      */
     missingOf(needed: readonly string[]): string[] {
         return [ ...new Set(needed) ].filter(file => {
-            const [ , packageName, skill, path ] = SKILL_FILE.exec(file) ?? [];
-            if (path === undefined) {
-                return true;
-            }
-            return ! this.filesystem.exists(join(this.project, 'node_modules', packageName, 'skills', skill, path));
+            const location = this.locate(file);
+            return location === undefined || ! this.filesystem.exists(location);
         });
+    }
+
+    /** The contents of a skill file, as a case names it, or `undefined` when the project's packages don't ship it */
+    contentsOf(file: string): string | undefined {
+        const location = this.locate(file);
+        return location === undefined ? undefined : this.filesystem.readFile(location);
+    }
+
+    /** Where a skill file is in the project, or `undefined` when `file` isn't named as <package>/<skill>/<path> */
+    private locate(file: string): string | undefined {
+        const [ , packageName, skill, path ] = SKILL_FILE.exec(file) ?? [];
+        return path === undefined ? undefined : join(this.project, 'node_modules', packageName, 'skills', skill, path);
     }
 }
