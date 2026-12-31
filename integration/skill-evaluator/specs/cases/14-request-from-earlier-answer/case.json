@@ -1,0 +1,34 @@
+{
+  "kind": "Send a request whose body is built from an earlier response",
+  "project": "mocha-template",
+  "rules": [
+    "answerable-parameters",
+    "described-requests",
+    "reuses-existing-helpers",
+    "actor-names",
+    "integrations-first",
+    "awaiting",
+    "consistent-actor-names",
+    "structure",
+    "checks",
+    "scenario-names",
+    "expectations",
+    "no-clients-or-other-assertions"
+  ],
+  "skills": [
+    "@serenity-js/rest/serenity-js-rest-api/references/sending-requests.md",
+    "@serenity-js/rest/serenity-js-rest-api/references/reading-responses.md",
+    "@serenity-js/rest/serenity-js-rest-api/references/requests-in-domain-terms.md",
+    "@serenity-js/rest/serenity-js-rest-api/references/where-checks-go.md"
+  ],
+  "apis": [
+    "mathjs"
+  ],
+  "wrongAnswers": [
+    {
+      "api": "mathjs",
+      "result": "2.25",
+      "answer": "3.25"
+    }
+  ]
+}

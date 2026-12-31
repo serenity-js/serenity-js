@@ -1,0 +1,70 @@
+{
+  "kind": "Check that an API refuses a request it can't answer",
+  "project": "mocha-template",
+  "rules": [
+    "actor-names",
+    "integrations-first",
+    "awaiting",
+    "consistent-actor-names",
+    "structure",
+    "checks",
+    "scenario-names",
+    "expectations",
+    "no-clients-or-other-assertions"
+  ],
+  "skills": [
+    "@serenity-js/rest/serenity-js-rest-api/references/sending-requests.md",
+    "@serenity-js/rest/serenity-js-rest-api/references/reading-responses.md",
+    "@serenity-js/rest/serenity-js-rest-api/references/where-checks-go.md"
+  ],
+  "apis": [
+    "mathjs"
+  ],
+  "done": [
+    {
+      "description": "the scenario checks the status of the response",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "scope": "diff",
+      "expect": "some",
+      "rule": {
+        "kind": "call_expression",
+        "has": {
+          "field": "function",
+          "regex": "(^|\\.)status$"
+        }
+      }
+    },
+    {
+      "description": "the scenario checks the response says the expression is missing",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "scope": "diff",
+      "expect": "some",
+      "rule": {
+        "any": [
+          {
+            "kind": "string_fragment",
+            "regex": "(?i)missing"
+          },
+          {
+            "kind": "regex_pattern",
+            "regex": "(?i)missing"
+          }
+        ],
+        "inside": {
+          "kind": "call_expression",
+          "has": {
+            "field": "function",
+            "regex": "(^|\\.)(equals|includes|contains?|matches|startsWith|endsWith|isEqualTo|and|or)$"
+          },
+          "stopBy": "end"
+        }
+      }
+    }
+  ]
+}

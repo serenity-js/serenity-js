@@ -43,24 +43,71 @@
       "text": "Ensure\\."
     },
     {
-      "description": "the change reads the directory the service picks jobs up from, JOBS_DIR",
+      "description": "the change writes a job file",
       "in": [
         "spec",
         "src"
       ],
       "scope": "diff",
       "expect": "some",
-      "text": "JOBS_DIR"
+      "rule": {
+        "kind": "call_expression",
+        "has": {
+          "field": "function",
+          "regex": "(^|\\.)((write|append|copy|output)(File|Json)(Sync)?|createWriteStream)$"
+        }
+      }
     },
     {
-      "description": "the change reads the directory the service writes results to, RESULTS_DIR",
+      "description": "the change reads a result file",
       "in": [
         "spec",
         "src"
       ],
       "scope": "diff",
       "expect": "some",
-      "text": "RESULTS_DIR"
+      "rule": {
+        "kind": "call_expression",
+        "has": {
+          "field": "function",
+          "regex": "(^|\\.)(readFile|readFileSync|readJson|readJsonSync|createReadStream|openAsBlob)$"
+        }
+      }
+    },
+    {
+      "description": "the change leaves reading the environment to the project's configuration",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "scope": "diff",
+      "expect": "none",
+      "text": "process\\.env"
+    },
+    {
+      "description": "the change leaves naming the jobs and results directories to the project's configuration",
+      "in": [
+        "spec",
+        "src"
+      ],
+      "scope": "diff",
+      "expect": "none",
+      "rule": {
+        "all": [
+          {
+            "kind": "string_fragment",
+            "regex": "(^|/)(jobs|job-results)(/|$)"
+          },
+          {
+            "not": {
+              "inside": {
+                "kind": "import_statement",
+                "stopBy": "end"
+              }
+            }
+          }
+        ]
+      }
     }
   ],
   "unchanged": [

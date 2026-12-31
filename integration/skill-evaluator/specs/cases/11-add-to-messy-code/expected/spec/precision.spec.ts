@@ -48,5 +48,6 @@ describe('Precision', () => {
 /*
  * Suggestion, beyond this change: the other three scenarios repeat the same request, and read the same values from the
  * response, in a list of Send and Ensure calls. Calculator.calculateToSignificantDigits, with Calculator questions for
- * the values they read, could replace those lists.
+ * the values they read, could replace those lists. Calculator replaces PostAndCheck in src/precision.ts, which no
+ * scenario uses.
  */

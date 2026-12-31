@@ -167,4 +167,147 @@ describe('the done patterns of the cases', () => {
             expect(verdict.verdict).toBe(Verdict.fail);
         });
     });
+
+    describe('9-new-interface, through files', () => {
+
+        const writes = patternOf('9-new-interface', 'the change writes a job file');
+        const reads = patternOf('9-new-interface', 'the change reads a result file');
+
+        // a scenario that calls the service's in-memory API, which the project's own scenario already does, and checks its result
+        const inMemory = [
+            file('spec/jobs.spec.ts', [
+                "CalculateInBackground('3 + 4'),",
+                "Wait.until(StatusOfLastJob(), equals('done')),",
+                "Ensure.that(ResultOfLastJob(), equals('7')),",
+            ]),
+        ];
+
+        it('fail a scenario that only uses the in-memory API, which writes no job file', () => {
+            expect(writes.verdictOn(leaving(...inMemory)).verdict).toBe(Verdict.fail);
+        });
+
+        it('fail a scenario that only uses the in-memory API, which reads no result file', () => {
+            expect(reads.verdictOn(leaving(...inMemory)).verdict).toBe(Verdict.fail);
+        });
+
+        it.each([
+            'await writeFile(join(this.jobsDirectory, name), expression);',
+            'await fs.promises.writeFile(path, expression);',
+            'writeFileSync(path, expression);',
+            'await appendFile(path, expression);',
+            'createWriteStream(path).end(expression);',
+        ])('pass a change that writes the file with "%s"', line => {
+            expect(writes.verdictOn(leaving(file('src/job-files/UseJobFiles.ts', [ line ]))).verdict).toBe(Verdict.pass);
+        });
+
+        it.each([
+            "return existsSync(path) ? readFile(path, 'utf8') : undefined;",
+            "return fs.promises.readFile(path, 'utf8');",
+            "return readFileSync(path, 'utf8');",
+            'createReadStream(path);',
+        ])('pass a change that reads the file with "%s"', line => {
+            expect(reads.verdictOn(leaving(file('src/job-files/UseJobFiles.ts', [ line ]))).verdict).toBe(Verdict.pass);
+        });
+
+        it('fail a change that only mentions writing and reading files in a comment or a string', () => {
+            const mentions = file('src/job-files/UseJobFiles.ts', [ '// writeFile(path) and readFile(path)', "const note = 'readFile(path) after writeFile(path)';" ]);
+
+            expect(writes.verdictOn(leaving(mentions)).verdict).toBe(Verdict.fail);
+            expect(reads.verdictOn(leaving(mentions)).verdict).toBe(Verdict.fail);
+        });
+
+        it('fail a change that only imports what writes and reads files', () => {
+            const imports = file('src/job-files/UseJobFiles.ts', [ "import { readFile, writeFile } from 'fs/promises';" ]);
+
+            expect(writes.verdictOn(leaving(imports)).verdict).toBe(Verdict.fail);
+            expect(reads.verdictOn(leaving(imports)).verdict).toBe(Verdict.fail);
+        });
+
+        it('fail a change whose only writing and reading were there already', () => {
+            const before = file('src/job-files/UseJobFiles.ts', [ 'await writeFile(path, job);', 'await readFile(path);' ], []);
+
+            expect(writes.verdictOn(leaving(before)).verdict).toBe(Verdict.fail);
+            expect(reads.verdictOn(leaving(before)).verdict).toBe(Verdict.fail);
+        });
+    });
+
+    describe('15-reuse-a-request', () => {
+
+        const inTheSpec = patternOf('15-reuse-a-request', 'the scenario is in spec/batch_calculations.spec.ts');
+        const batch = patternOf('15-reuse-a-request', 'the scenario calculates 3 + 4 and 6 / 3 in one request');
+        const second = patternOf('15-reuse-a-request', 'the scenario checks the result of 6 / 3');
+
+        it.each([
+            "Calculator.calculateAll([ '3 + 4', '6 / 3' ]),",
+            'Send.a(RequestToCalculateExpressions([ "3+4", "6/3" ])),',
+            "PostRequest.to('/v4').with({ expr: [ `3 + 4`, `6 / 3` ] }),",
+        ])('pass a change that sends both expressions in a list: %s', line => {
+            expect(batch.verdictOn(leaving(file('spec/batch_calculations.spec.ts', [ line ]))).verdict).toBe(Verdict.pass);
+        });
+
+        it.each([
+            [ 'only 3 + 4', [ "Calculator.calculateAll([ '3 + 4' ]),", "Ensure.that(Calculator.lastResults(), equals([ '7' ])),", ] ],
+            [ 'two requests, one for each expression', [ "Calculator.calculateAll([ '3 + 4' ]),", "Calculator.calculateAll([ '6 / 3' ]),", ] ],
+            [ 'one request for each row of a table', [ "[ [ '3 + 4', '7' ], [ '6 / 3', '2' ] ].forEach(([ expression ]) => Calculator.calculateAll([ expression ])),", ] ],
+            [ 'the second expression in a comment', [ "Calculator.calculateAll([ '3 + 4' ]), // and 6 / 3" ] ],
+        ])('fail a change that sends %s', (_, lines) => {
+            expect(batch.verdictOn(leaving(file('spec/batch_calculations.spec.ts', lines))).verdict).toBe(Verdict.fail);
+        });
+
+        it.each([
+            "Ensure.that(Calculator.lastResults(), equals([ '7', '2' ])),",
+            "Ensure.that(LastResponse.body().result[1], equals('2')),",
+            'Ensure.that(Calculator.lastResults().as(Number), equals([ 7, 2 ])),',
+        ])('pass a change that checks the second result: %s', line => {
+            expect(second.verdictOn(leaving(file('spec/batch_calculations.spec.ts', [ line ]))).verdict).toBe(Verdict.pass);
+        });
+
+        it.each([
+            [ 'the first result alone', [ "Ensure.that(Calculator.lastResults(), equals([ '7' ])),", ] ],
+            [ 'the first result, with a precision of 2 and a wait of 2 seconds', [ 'PostRequest.to(\'/v4\').with({ expr: [ x ], precision: 2 }),', 'Wait.upTo(Duration.ofSeconds(2)).until(Calculator.lastResults(), isPresent()),', "Ensure.that(Calculator.lastResults(), equals([ '7' ])),", ] ],
+        ])('fail a change that checks %s', (_, lines) => {
+            expect(second.verdictOn(leaving(file('spec/batch_calculations.spec.ts', lines))).verdict).toBe(Verdict.fail);
+        });
+
+        it('pass a scenario in the spec the prompt names, and fail one added to another spec', () => {
+            expect(inTheSpec.verdictOn(leaving(file('spec/batch_calculations.spec.ts', [ "describe('Batch calculations', () => {" ]))).verdict).toBe(Verdict.pass);
+            expect(inTheSpec.verdictOn(leaving(file('spec/math-js_api.spec.ts', [ "it('calculates a batch', () => {" ]))).verdict).toBe(Verdict.fail);
+        });
+    });
+
+    describe('16-error-response', () => {
+
+        const status = patternOf('16-error-response', 'the scenario checks the status');
+        const message = patternOf('16-error-response', 'the scenario checks the response says');
+
+        it.each([
+            'Ensure.that(LastResponse.status(), equals(400)),',
+            'Ensure.that(R.status(), equals(400)),',
+        ])('pass a change that checks the status: %s', line => {
+            expect(status.verdictOn(leaving(file('spec/missing_expression.spec.ts', [ line ]))).verdict).toBe(Verdict.pass);
+        });
+
+        it.each([
+            "Ensure.that(LastResponse.body<string>(), includes('\"expr\" missing')),",
+            "Ensure.that(LastResponse.body<string>(), includes('Required query parameter \"expr\" Missing in url.')),",
+            'Ensure.that(LastResponse.body<string>(), matches(/expr.*missing/)),',
+            'Ensure.that(LastResponse.body<string>(), includes(`"expr" missing`)),',
+        ])('pass a change that checks the message: %s', line => {
+            expect(message.verdictOn(leaving(file('spec/missing_expression.spec.ts', [ line ]))).verdict).toBe(Verdict.pass);
+        });
+
+        it.each([
+            [ 'the status alone', [ 'Ensure.that(LastResponse.status(), equals(400)),' ] ],
+            [ 'a scenario name that says missing', [ "it('refuses a request with a missing expression', () =>", 'Ensure.that(LastResponse.status(), equals(400)),' ] ],
+            [ 'a comment about the message', [ '// the API says the expression is missing', 'Ensure.that(LastResponse.status(), equals(400)),' ] ],
+        ])('fail a change that checks %s, for the message', (_, lines) => {
+            expect(message.verdictOn(leaving(file('spec/missing_expression.spec.ts', lines))).verdict).toBe(Verdict.fail);
+        });
+
+        it('fail a change that checks the message alone, for the status', () => {
+            const verdict = status.verdictOn(leaving(file('spec/missing_expression.spec.ts', [ "Ensure.that(LastResponse.body<string>(), includes('\"expr\" missing'))," ])));
+
+            expect(verdict.verdict).toBe(Verdict.fail);
+        });
+    });
 });

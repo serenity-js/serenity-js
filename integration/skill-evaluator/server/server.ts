@@ -3,7 +3,8 @@
 //
 // - the math.js API v4, as api.mathjs.org serves it: GET /v4/?expr=&precision= answers with the result, as text/html,
 //   or status 400 and the error; POST /v4 with { expr, precision } answers with { result, error } as JSON, where expr
-//   is an expression or a list of them; without expr, with status 400 and the error as text/html; and with a body
+//   is an expression or a list of them, whose items it takes as text; an item that math.js's evaluate can't take, such as
+//   a number, gets status 400 and its type error; without expr, with status 400 and the error as text/html; and with a body
 //   that isn't a JSON object or list, with status 400 and Express's error page. Its errors are
 //   "Error: " and math.js's message, whatever the error's type. It evaluates them with the pinned mathjs package, within
 //   the limits of ./evaluator.ts, so that no expression can stop the server, and answers one that exceeds them with an
@@ -94,6 +95,23 @@ function jsonBodyOf(body: string, contentType: string): object | undefined {
     }
 }
 
+/** What math.js calls the type of a JSON value, in the message of its type error */
+function mathjsTypeOf(value: unknown): string {
+    return value === null ? 'null' : Array.isArray(value) ? 'Array' : typeof value === 'object' ? 'Object' : typeof value;
+}
+
+/**
+ * The error api.mathjs.org answers a list with, when one of its items is of a type that math.js's evaluate doesn't take:
+ * a number, null or an object. A string, an array or a boolean it takes. Its message gives the first such item's type,
+ * and its index among evaluate's arguments, which is always 0, since evaluate takes the items one at a time.
+ */
+function unsupportedItemIn(expressions: unknown[]): string | undefined {
+    const index = expressions.findIndex(item => typeof item !== 'string' && typeof item !== 'boolean' && ! Array.isArray(item));
+    return index === -1
+        ? undefined
+        : `Error: Unexpected type of argument in function evaluate (expected: string or Array or Matrix or boolean, actual: ${ mathjsTypeOf(expressions[index]) }, index: 0)`;
+}
+
 async function mathjsPost(body: string, contentType: string, response: ServerResponse, evaluator: Evaluating, wrongAnswers: WrongAnswers): Promise<AnsweredWrongly> {
     const json = (status: number, result: string | string[] | null, error: string | null) =>
         send(response, status, 'application/json; charset=utf-8', JSON.stringify({ result, error }));
@@ -112,6 +130,11 @@ async function mathjsPost(body: string, contentType: string, response: ServerRes
     const precision = precisionOf(request.precision);
     try {
         if (Array.isArray(request.expr)) {
+            const unsupported = unsupportedItemIn(request.expr);
+            if (unsupported !== undefined) {
+                json(400, null, unsupported);
+                return false;
+            }
             const { results, wrong } = wrongAnswers.mathjs(await evaluator.evaluate(request.expr.map(String), precision));
             json(200, results, null);
             return wrong;

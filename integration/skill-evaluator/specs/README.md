@@ -1,6 +1,6 @@
 # The framework's specs
 
-What should an agent do with the skills `@serenity-js/core` and `@serenity-js/mocha` ship? These specs say, in a
+What should an agent do with the skills `@serenity-js/core`, `@serenity-js/mocha` and `@serenity-js/rest` ship? These specs say, in a
 form the skill evaluator can run: each case is a request an agent gets in a project, and each rule is a convention the
 skills teach, with a pattern that checks it in the agent's change. The evaluator's
 [readme](../readme.md#specs-directories) describes the format in full.

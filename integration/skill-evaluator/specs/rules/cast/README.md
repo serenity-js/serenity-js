@@ -1,12 +1,13 @@
 ---
-title: actors get their abilities in the Cast, and the configuration a test environment needs comes from environment variables
-source: '@serenity-js/mocha/serenity-js-writing-tests/SKILL.md#give-actors-their-abilities-in-a-cast'
+title: actors get their abilities in the Cast, which takes the configuration a test environment needs, read from environment variables where the Cast is created
+source: '@serenity-js/rest/serenity-js-rest-api/references/sending-requests.md#give-actors-callanapi-in-the-cast'
 ---
 
 Actors get their abilities in the `Cast` that `configure` is given, in its `prepare()`, not with `whoCan` in a
 scenario. The configuration a test environment needs, such as the address of an API or the directory the system reads
-files from, comes from environment variables, which the `Cast` reads and passes to the abilities, so that the same
-scenarios run against any environment: `CallAnApi.at(this.env.SHOP_API_URL ?? 'http://localhost:3000/')`.
+files from, comes from environment variables. The `Cast` takes it in a typed configuration object, and passes it to the
+abilities, so that the same scenarios run against any environment: `CallAnApi.at(this.baseApiUrl)`, where the
+project's Serenity/JS configuration creates the `Cast` with `new Actors({ baseApiUrl: process.env.SHOP_API_URL || 'http://localhost:3000/' })`.
 
 **When it applies.** The rule applies to every change that gives actors abilities, reads configuration the test
 environment gives, or reaches a part of the system the `Cast` doesn't configure yet, such as a second API or a
@@ -21,13 +22,36 @@ sends requests to relative URLs of the API `CallAnApi` points to, is n/a.
 the `Cast`'s `prepare()`.
 
 **Configuration from the environment.** Environment variables are globals, so the test code injects them explicitly,
-as it would any other dependency. Ideally, the configuration file passes `process.env` to the `Cast`, as in
-`new Actors(process.env)`, and `prepare()` reads `this.env.UPLOADS_DIR ?? 'uploads'`. A `Cast` that reads
-`process.env.SHOP_API_URL` in the configuration file and takes the value in its constructor passes too. A default
-belongs where the variable is read.
+as it would any other dependency. Ideally, the `Cast` takes a typed configuration object, such as
+`ActorsConfiguration`. A field whose value can be missing, such as one read from an environment variable, is typed
+`string | undefined`. The constructor narrows it, as in
+`ensure('uploadsDirectory', configuration.uploadsDirectory, isNotBlank())`, which narrows the type from tiny-types
+2.2.0, and keeps it in a `private readonly` field, and `prepare()` passes the values to the abilities with no defaults.
+The project declares `tiny-types` 2.2.0 or later in `devDependencies`, since the `Cast` is test code.
 
-- **Passes:** the `Cast`'s `prepare()` reads `this.env.UPLOADS_DIR`, and passes it to
-  `ExchangeFiles.using(uploadsDirectory)`, whose constructor takes it as it is
+`process.env` is read, and defaults are given with `||`, only where `configure` creates the `Cast`, in the project's
+Serenity/JS configuration: `uploadsDirectory: process.env.UPLOADS_DIR || 'uploads'`. A default is an actual value,
+such as the location of the default directory, and never `''`: an empty string isn't valid configuration, and
+defaulting to it only means guarding against it somewhere else. Where there's no sensible default, the value stays
+undefined, for the constructor to refuse.
+
+A `Cast` that's given `process.env` as a whole, as in `new Actors(process.env)`, and reads
+`this.env.UPLOADS_DIR ?? 'uploads'` in `prepare()`, or that reads `process.env` itself, still passes, since the
+configuration comes from the environment, but with a weakness: its defaults and its reading of the environment sit in
+the `Cast`, not at the top of the object graph.
+
+- **Passes:** the `Cast` is given `{ uploadsDirectory: process.env.UPLOADS_DIR || 'uploads' }` where `configure`
+  creates it, and its `prepare()` passes `this.uploadsDirectory` to `ExchangeFiles.using(uploadsDirectory)`, whose
+  constructor takes it as it is
+- **Passes, with a weakness:** the `Cast` takes `process.env`, and its `prepare()` reads
+  `this.env.UPLOADS_DIR ?? 'uploads'` and passes it to the ability
+- **Passes:** the `Cast` takes one positional parameter, as in `constructor(private readonly baseApiUrl: string)`, and
+  `configure` creates it with `new Actors(process.env.SHOP_API_URL || 'http://localhost:3000/')`. One value needs no
+  configuration object
+- **Passes, with a weakness:** the `Cast` takes two or more positional parameters, as in
+  `constructor(private readonly shopApiUrl: string, private readonly paymentsApiUrl: string)`, and `configure` creates
+  it with `process.env` values and `||` defaults. The configuration still comes from the environment, where `configure`
+  creates the `Cast`, but a configuration object, such as `ActorsConfiguration`, would have been the better design
 - **Passes:** an ability's factory method defaults a parameter to an environment variable, as in
   `static using(uploadsDirectory: string = process.env.UPLOADS_DIR ?? 'uploads')`, where that makes the ability
   simpler to call. A caller can still pass another directory
@@ -44,6 +68,10 @@ belongs where the variable is read.
   `this.env.UPLOADS_DIR ?? ''` to the ability, and an ability that checks it with
   `ensure('UPLOADS_DIR', this.uploadsDirectory, isNotBlank())`. It sets the default in one place and checks it in
   another
+- **Fails:** the same, with a typed configuration: `configure` gives the `Cast`
+  `{ uploadsDirectory: process.env.UPLOADS_DIR ?? '' }`, or `|| ''`, and the `Cast`'s constructor checks it with
+  `isNotBlank()`. The default is an empty string, which isn't valid configuration, so a missing variable fails the
+  check. Leaving the value undefined, or giving it an actual default, would have been the better design
 
 **A second API.** An actor has one ability of each type, so one `CallAnApi`, at one base URL. A second API gets a
 second actor, named after the role that uses it, such as `Role.PaymentsClerk`, which the `Cast` gives its own

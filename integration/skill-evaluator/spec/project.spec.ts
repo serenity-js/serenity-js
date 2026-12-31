@@ -366,8 +366,9 @@ describe('shippedSkillDirectories', () => {
     it('are the skills/ directories of the packages that ship skills, in the clone, those it has', () => {
         mkdirSync(join(clone, 'packages', 'core', 'skills', 'serenity-js-screenplay'), { recursive: true });
         mkdirSync(join(clone, 'packages', 'rest', 'skills'), { recursive: true });
+        mkdirSync(join(clone, 'packages', 'web', 'skills'), { recursive: true });
 
-        expect(shippedSkillDirectories(clone)).toEqual([ join(clone, 'packages', 'core', 'skills') ]);
+        expect(shippedSkillDirectories(clone)).toEqual([ join(clone, 'packages', 'core', 'skills'), join(clone, 'packages', 'rest', 'skills') ]);
     });
 
     it('are none for a clone without any', () => {
@@ -576,10 +577,10 @@ describe('the packages the harness packs, from its own dependencies', { timeout:
     // the packages that ship skills, in this clone: the skills/ of each must be in its tarball, file for file, none left out
     const withSkills = PACKAGES_WITH_SKILLS.filter(name => existsSync(join(workspaceRoot, 'packages', name, 'skills')));
 
-    it("ship the skill files the specs' cases need of @serenity-js/core, as packages/core/skills has them, so the harness finds each in a project", () => {
+    it("ship the skills of every package that has them, file for file, and the skill files the specs' cases need of @serenity-js/core, so the harness finds each in a project", () => {
         const template = join(root, 'template');
         mkdirSync(template);
-        writeFileSync(join(template, 'package.json'), JSON.stringify({ name: 'template', dependencies: { '@serenity-js/core': '^3.49.0', '@serenity-js/mocha': '^3.49.0' } }));
+        writeFileSync(join(template, 'package.json'), JSON.stringify({ name: 'template', dependencies: { '@serenity-js/core': '^3.49.0', '@serenity-js/mocha': '^3.49.0', '@serenity-js/rest': '^3.49.0' } }));
         const git = (...args: string[]) => execFileSync('git', [ '-c', 'user.name=spec', '-c', 'user.email=spec@localhost', '-c', 'commit.gpgsign=false', ...args ], {
             cwd: template, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: root, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
         }).trim();
@@ -589,8 +590,8 @@ describe('the packages the harness packs, from its own dependencies', { timeout:
 
         const { tarballs } = packPackages({ directory: template, commit: git('rev-parse', 'HEAD') }, join(root, 'work'));
 
-        expect(Object.keys(tarballs)).toEqual([ '@serenity-js/core', '@serenity-js/mocha' ]);
-        expect(withSkills, 'a package that ships skills, in this clone').toContain('core');
+        expect(Object.keys(tarballs)).toEqual([ '@serenity-js/core', '@serenity-js/mocha', '@serenity-js/rest' ]);
+        expect(withSkills, 'a package that ships skills, in this clone').toEqual(expect.arrayContaining([ 'core', 'rest' ]));
         for (const name of withSkills) {
             const packed = execFileSync('tar', [ '-tzf', tarballs[`@serenity-js/${ name }`] ], { encoding: 'utf8' }).split('\n').filter(Boolean);
             const sources = join(workspaceRoot, 'packages', name, 'skills');
