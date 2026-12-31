@@ -494,7 +494,7 @@ describe('the run command', { timeout: 30_000 }, () => {
 
             await runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ log: message => logged.push(message) }));
 
-            const warning = "warning: 3 rules name a source the packages don't ship: @example/greetings/writing-greetings/SKILL.md isn't shipped (const-over-let, descriptive-names, strict-equality)";
+            const warning = "warning: 3 rules cite a skill file or section the packages don't ship: @example/greetings/writing-greetings/SKILL.md isn't shipped (const-over-let, descriptive-names, strict-equality)";
             expect(warnings(logged)).toEqual([ warning ]);
             expect(logged.indexOf(warning)).toBeLessThan(logged.findIndex(message => message.startsWith('1/1 ')));
             expect(resultsOf().result('aaaa0001')).toBeDefined();
@@ -505,7 +505,7 @@ describe('the run command', { timeout: 30_000 }, () => {
 
             await runCases({ ...args, agents: [ 'kiro' ], repeats: 1 }, dependencies({ prepare: shippingGreetings('# Declaring values\n\n# Comparing values\n'), log: message => logged.push(message) }));
 
-            expect(warnings(logged)).toEqual([ "warning: 1 rule names a source the packages don't ship: @example/greetings/writing-greetings/SKILL.md has no heading for #naming (descriptive-names)" ]);
+            expect(warnings(logged)).toEqual([ "warning: 1 rule cites a skill file or section the packages don't ship: @example/greetings/writing-greetings/SKILL.md has no heading for #naming (descriptive-names)" ]);
         });
 
         it('says nothing when the packages ship every file and section the rules cite', async () => {

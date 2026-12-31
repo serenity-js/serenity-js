@@ -569,7 +569,7 @@ describe('a specs directory', () => {
 
             expect(logged).toEqual([
                 expect.stringContaining(' is valid: '),
-                "warning: 1 rule names a source the packages don't ship: @example/greetings/writing-greetings/SKILL.md has no heading for #naming (descriptive-names)",
+                "warning: 1 rule cites a skill file or section the packages don't ship: @example/greetings/writing-greetings/SKILL.md has no heading for #naming (descriptive-names)",
             ]);
         });
 
@@ -579,7 +579,7 @@ describe('a specs directory', () => {
             validateSpecs(FIXTURE, message => logged.push(message), shipping({}));
 
             expect(logged.slice(1)).toEqual([
-                "warning: 3 rules name a source the packages don't ship: @example/greetings/writing-greetings/SKILL.md isn't shipped (const-over-let, descriptive-names, strict-equality)",
+                "warning: 3 rules cite a skill file or section the packages don't ship: @example/greetings/writing-greetings/SKILL.md isn't shipped (const-over-let, descriptive-names, strict-equality)",
             ]);
         });
 

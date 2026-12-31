@@ -30,15 +30,20 @@ export class InstalledSkills {
         });
     }
 
-    /** The contents of a skill file, as a case names it, or `undefined` when the project's packages don't ship it */
+    /** The contents of a skill file, as a case names it, or `undefined` when the project's packages don't ship it, or it can't be read, as a directory can't */
     contentsOf(file: string): string | undefined {
         const location = this.locate(file);
-        return location === undefined ? undefined : this.filesystem.readFile(location);
+        try {
+            return location === undefined ? undefined : this.filesystem.readFile(location);
+        }
+        catch {
+            return undefined;
+        }
     }
 
-    /** Where a skill file is in the project, or `undefined` when `file` isn't named as <package>/<skill>/<path> */
+    /** Where a skill file is in the project, or `undefined` when `file` isn't named as <package>/<skill>/<path>, or leads out of the package's skills/ with `..` */
     private locate(file: string): string | undefined {
         const [ , packageName, skill, path ] = SKILL_FILE.exec(file) ?? [];
-        return path === undefined ? undefined : join(this.project, 'node_modules', packageName, 'skills', skill, path);
+        return path === undefined || file.split('/').includes('..') ? undefined : join(this.project, 'node_modules', packageName, 'skills', skill, path);
     }
 }

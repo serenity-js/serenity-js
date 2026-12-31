@@ -37,7 +37,11 @@ export function validateCommand(cwd: string, handler: (args: ValidateArguments) 
  * ship: the harness's own node_modules hold the packages it packs, so those are the skills it can look in, without a
  * prepared project. Rules come before the skills that teach them, so that's a warning, as run's is.
  */
-export function validateSpecs(directory: string, logged: (message: string) => void = log, installed: InstalledSkills = new InstalledSkills(evalRoot, nodeFilesystem())): void {
+export function validateSpecs(
+    directory: string,
+    logged: (message: string) => void = log,
+    installed: InstalledSkills = new InstalledSkills(evalRoot, nodeFilesystem()),
+): void {
     const specs = validSpecs(directory);
     const examples = [ ...specs.rules.values() ].filter(rule => rule.patterns).reduce((sum, rule) => sum + rule.examples.length, 0);
     // a rule without a rule.yml is documented, and nothing scores it: it has no patterns to check

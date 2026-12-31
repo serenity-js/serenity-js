@@ -46,4 +46,13 @@ describe("the skills a prepared project's packages ship", () => {
         expect(installed.contentsOf('@serenity-js/core/serenity-js-screenplay/references/tasks.md')).toBeUndefined();
         expect(installed.contentsOf('not-a-skill-file')).toBeUndefined();
     });
+
+    it('name a file that leads out of the package with .. as one the project does not ship, whatever is there', () => {
+        const memory = filesystem('@serenity-js/core/skills/serenity-js-screenplay/SKILL.md');
+        memory.writeFile(`${ project }/node_modules/secret.md`, '# secret\n');
+        const installed = new InstalledSkills(project, memory);
+
+        expect(installed.missingOf([ '@serenity-js/core/serenity-js-screenplay/../../../secret.md' ])).toEqual([ '@serenity-js/core/serenity-js-screenplay/../../../secret.md' ]);
+        expect(installed.contentsOf('@serenity-js/core/serenity-js-screenplay/../../../secret.md')).toBeUndefined();
+    });
 });

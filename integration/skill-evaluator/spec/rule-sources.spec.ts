@@ -18,6 +18,31 @@ describe('the sources of rules, the sections of the skills that teach them', () 
     };
     const rule = (name: string, source: string) => ({ name, frontmatter: { source } });
 
+    describe("when a source can't be looked up as a shipped file", () => {
+
+        it('treats a section with a # in it as one no heading has, naming all of it', () => {
+            expect(unshippedSourcesOf([ rule('odd', '@example/greetings/writing-greetings/SKILL.md#a#b') ], installed())).toBe(
+                "1 rule cites a skill file or section the packages don't ship: @example/greetings/writing-greetings/SKILL.md has no heading for #a#b (odd)"
+            );
+        });
+
+        it("says the file isn't shipped, rather than fail, when it's a directory, which can't be read, or leads out of the package's skills/", () => {
+            const filesystem = new MemoryFilesystem();
+            filesystem.writeFile(`${ project }/node_modules/@example/greetings/skills/writing-greetings/SKILL.md`, GREETINGS);
+            filesystem.readFile = path => {
+                if (path.endsWith('/references')) {
+                    throw new Error('EISDIR: illegal operation on a directory, read');
+                }
+                return MemoryFilesystem.prototype.readFile.call(filesystem, path);
+            };
+            const rules = [ rule('dir', '@example/greetings/writing-greetings/references#x'), rule('out', '@example/greetings/writing-greetings/../../../../../x.md#x') ];
+
+            expect(unshippedSourcesOf(rules, new InstalledSkills(project, filesystem))).toBe(
+                "2 rules cite a skill file or section the packages don't ship: @example/greetings/writing-greetings/references isn't shipped (dir); @example/greetings/writing-greetings/../../../../../x.md isn't shipped (out)"
+            );
+        });
+    });
+
     describe('when every source is shipped', () => {
 
         it('gives no warning, whether the source names a section of the skill file as its heading is written, or as GitHub makes its anchor', () => {
@@ -45,7 +70,7 @@ describe('the sources of rules, the sections of the skills that teach them', () 
             ];
 
             expect(unshippedSourcesOf(rules, installed())).toBe(
-                "2 rules name a source the packages don't ship: @serenity-js/mocha/serenity-js-writing-tests/SKILL.md isn't shipped (cast, checks)"
+                "2 rules cite a skill file or section the packages don't ship: @serenity-js/mocha/serenity-js-writing-tests/SKILL.md isn't shipped (cast, checks)"
             );
         });
 
@@ -56,7 +81,7 @@ describe('the sources of rules, the sections of the skills that teach them', () 
             ];
 
             expect(unshippedSourcesOf(rules, installed())).toBe(
-                "2 rules name a source the packages don't ship: @example/greetings/other-skill/SKILL.md isn't shipped (one); @example/greetings/writing-greetings/references/tone.md isn't shipped (two)"
+                "2 rules cite a skill file or section the packages don't ship: @example/greetings/other-skill/SKILL.md isn't shipped (one); @example/greetings/writing-greetings/references/tone.md isn't shipped (two)"
             );
         });
     });
@@ -70,7 +95,7 @@ describe('the sources of rules, the sections of the skills that teach them', () 
             ];
 
             expect(unshippedSourcesOf(rules, installed())).toBe(
-                "1 rule names a source the packages don't ship: @example/greetings/writing-greetings/SKILL.md has no heading for #naming (naming)"
+                "1 rule cites a skill file or section the packages don't ship: @example/greetings/writing-greetings/SKILL.md has no heading for #naming (naming)"
             );
         });
 
@@ -81,7 +106,7 @@ describe('the sources of rules, the sections of the skills that teach them', () 
             ];
 
             expect(unshippedSourcesOf(rules, installed())).toBe(
-                "2 rules name a source the packages don't ship: @example/greetings/writing-greetings/SKILL.md has no heading for #naming (naming); @serenity-js/mocha/serenity-js-writing-tests/SKILL.md isn't shipped (cast)"
+                "2 rules cite a skill file or section the packages don't ship: @example/greetings/writing-greetings/SKILL.md has no heading for #naming (naming); @serenity-js/mocha/serenity-js-writing-tests/SKILL.md isn't shipped (cast)"
             );
         });
     });
@@ -107,6 +132,20 @@ describe('the sources of rules, the sections of the skills that teach them', () 
 
         it('number a heading that repeats, as GitHub does', () => {
             expect(anchorsOf('## Examples\n\n## Examples\n\n## Examples\n')).toEqual([ 'examples', 'examples-1', 'examples-2' ]);
+        });
+
+        it('close a fenced block only with a fence of the same character, at least as long, and nothing after it', () => {
+            const markdown = [ '````md', '```', '# inside', '```js', '# still inside', '````', '', '## After', '' ].join('\n');
+
+            expect(anchorsOf(markdown)).toEqual([ 'after' ]);
+        });
+
+        it('leave out the YAML frontmatter of a skill, where a line that starts with # is a comment', () => {
+            expect(anchorsOf([ '---', 'name: a-skill', '# a comment', '---', '', '# Title', '' ].join('\n'))).toEqual([ 'title' ]);
+        });
+
+        it('keep a heading that repeats unique, even when another heading has the number it would get', () => {
+            expect(anchorsOf('## Examples\n\n## Examples 1\n\n## Examples\n')).toEqual([ 'examples', 'examples-1', 'examples-2' ]);
         });
 
         it("leave out what's in a fenced block, where a line that starts with # is a comment", () => {
