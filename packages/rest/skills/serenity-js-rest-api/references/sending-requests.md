@@ -97,6 +97,7 @@ variable falls back to the default instead of failing `isNotBlank()`.
 A configuration field whose value can be missing, such as one read from an environment variable, is typed
 `string | undefined`, and the `Cast`'s constructor narrows it. Where the value has a sensible default, give it an
 actual value, such as the address of the API on the developer's machine, where `configure` creates the `Cast`, as above.
+That field is a `string`, since it can't be missing any more.
 Never default to `''`: an empty string isn't valid configuration, and defaulting to it only means guarding against it
 somewhere else. When there's no sensible default, leave the value undefined, and let the constructor refuse it with a
 message that names the field.

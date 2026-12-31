@@ -25,7 +25,7 @@ the `Cast`'s `prepare()`.
 as it would any other dependency. Ideally, the `Cast` takes a typed configuration object, such as
 `ActorsConfiguration`. A field whose value can be missing, such as one read from an environment variable, is typed
 `string | undefined`. The constructor narrows it, as in
-`ensure('uploadsDirectory', configuration.uploadsDirectory, isNotBlank())`, and keeps it in a `private readonly`
+`ensure('uploadsDirectory', configuration.uploadsDirectory, isNotBlank()) as string`, and keeps it in a `private readonly`
 field, and `prepare()` passes the values to the abilities with no defaults. A plain `if` that throws checks the value
 just as well as `ensure(…, isNotBlank())`.
 
@@ -62,8 +62,9 @@ the `Cast`, not at the top of the object graph.
   `ensure('UPLOADS_DIR', this.uploadsDirectory, isNotBlank())`. It sets the default in one place and checks it in
   another
 - **Fails:** the same, with a typed configuration: `configure` gives the `Cast`
-  `{ uploadsDirectory: process.env.UPLOADS_DIR ?? '' }`, and the `Cast`'s constructor checks it with `isNotBlank()`.
-  An empty variable then fails the check, instead of falling back to the default, which `||` would give
+  `{ uploadsDirectory: process.env.UPLOADS_DIR ?? '' }`, or `|| ''`, and the `Cast`'s constructor checks it with
+  `isNotBlank()`. The default is an empty string, which isn't valid configuration, so a missing variable fails the
+  check. Leaving the value undefined, or giving it an actual default, would have been the better design
 
 **A second API.** An actor has one ability of each type, so one `CallAnApi`, at one base URL. A second API gets a
 second actor, named after the role that uses it, such as `Role.PaymentsClerk`, which the `Cast` gives its own
