@@ -159,6 +159,10 @@ class Actors implements Cast {
 When the project already has a `Cast`, add to it rather than creating another one, and follow how its configuration
 is created and where it reads the environment.
 
+A `Cast` that needs one value may take it as a positional parameter, such as `constructor(private readonly baseApiUrl: string)`.
+When you add a second value to it, turn its parameters into a configuration object, such as `ActorsConfiguration`,
+rather than add a second positional parameter.
+
 An actor has one ability of each type, so one `CallAnApi`, at one base URL. **A second API gets a second actor**,
 named after the role that uses it, such as a payments clerk, whose `CallAnApi` points at an address the configuration
 gives it separately. The `Cast` tells the actors apart by name:

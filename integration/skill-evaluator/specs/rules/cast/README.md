@@ -46,6 +46,13 @@ the `Cast`, not at the top of the object graph.
   constructor takes it as it is
 - **Passes, with a weakness:** the `Cast` takes `process.env`, and its `prepare()` reads
   `this.env.UPLOADS_DIR ?? 'uploads'` and passes it to the ability
+- **Passes:** the `Cast` takes one positional parameter, as in `constructor(private readonly baseApiUrl: string)`, and
+  `configure` creates it with `new Actors(process.env.SHOP_API_URL || 'http://localhost:3000/')`. One value needs no
+  configuration object
+- **Passes, with a weakness:** the `Cast` takes two or more positional parameters, as in
+  `constructor(private readonly shopApiUrl: string, private readonly paymentsApiUrl: string)`, and `configure` creates
+  it with `process.env` values and `||` defaults. The configuration still comes from the environment, where `configure`
+  creates the `Cast`, but a configuration object, such as `ActorsConfiguration`, would have been the better design
 - **Passes:** an ability's factory method defaults a parameter to an environment variable, as in
   `static using(uploadsDirectory: string = process.env.UPLOADS_DIR ?? 'uploads')`, where that makes the ability
   simpler to call. A caller can still pass another directory
