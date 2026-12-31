@@ -6,10 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { run } from '../src/child-processes.ts';
 import { validateSpecs } from '../src/commands/validate.ts';
+import { InstalledSkills } from '../src/installed-skills.ts';
 import { gitDirectoryDiff } from '../src/rules.ts';
 import { Specs } from '../src/specs.ts';
 import { hashOf } from '../src/tree.ts';
 import { Verdict } from '../src/verdict.ts';
+import { MemoryFilesystem } from './memory-filesystem.ts';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'specs');
 const read = (directory: string) => Specs.read(directory, gitDirectoryDiff(run));
@@ -542,12 +544,43 @@ describe('a specs directory', () => {
 
     describe('validate', () => {
 
-        it('says what it checked, when the specs are valid', () => {
+        /** The skills of a harness whose packages ship `files`, by their path in its node_modules, each with `content` */
+        const shipping = (files: Record<string, string>) => {
+            const filesystem = new MemoryFilesystem();
+            for (const [ file, content ] of Object.entries(files)) {
+                filesystem.writeFile(`/harness/node_modules/${ file }`, content);
+            }
+            return new InstalledSkills('/harness', filesystem);
+        };
+        const GREETINGS = '@example/greetings/skills/writing-greetings/SKILL.md';
+
+        it('says what it checked, when the specs are valid, and the packages ship the skills their rules cite', () => {
             const logged: string[] = [];
 
-            validateSpecs(FIXTURE, message => logged.push(message));
+            validateSpecs(FIXTURE, message => logged.push(message), shipping({ [GREETINGS]: '# Declaring values\n\n# Naming\n\n# Comparing values\n' }));
 
             expect(logged).toEqual([ `${ FIXTURE } is valid: 1 case, 1 project and 3 rules, with the patterns' 8 examples checked; 1 rule without a rule.yml isn't scored: descriptive-names` ]);
+        });
+
+        it("warns, after it says the specs are valid, of the sources of rules that the harness's packages don't ship, which is no failure: rules come before the skills that teach them", () => {
+            const logged: string[] = [];
+
+            validateSpecs(FIXTURE, message => logged.push(message), shipping({ [GREETINGS]: '# Declaring values\n\n# Comparing values\n' }));
+
+            expect(logged).toEqual([
+                expect.stringContaining(' is valid: '),
+                "warning: 1 rule cites a skill file or section the packages don't ship: @example/greetings/writing-greetings/SKILL.md has no heading for #naming (descriptive-names)",
+            ]);
+        });
+
+        it('warns of every rule whose source names a file no package ships', () => {
+            const logged: string[] = [];
+
+            validateSpecs(FIXTURE, message => logged.push(message), shipping({}));
+
+            expect(logged.slice(1)).toEqual([
+                "warning: 3 rules cite a skill file or section the packages don't ship: @example/greetings/writing-greetings/SKILL.md isn't shipped (const-over-let, descriptive-names, strict-equality)",
+            ]);
         });
 
         it('fails with every problem, each with its file', () => {

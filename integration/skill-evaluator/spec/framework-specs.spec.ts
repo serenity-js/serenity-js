@@ -21,7 +21,9 @@ describe("the framework's specs", { timeout: 30_000 }, () => {
 
         validateSpecs(SPECS, message => logged.push(message));
 
-        expect(logged).toEqual([ expect.stringMatching(/ is valid: \d+ cases?, \d+ projects? and \d+ rules?, with the patterns' \d+ examples? checked; \d+ rules? without a rule\.yml aren't scored: .+$/) ]);
+        // and warns, which isn't failing, of the rules whose source names a skill that no package ships yet
+        expect(logged[0]).toMatch(/ is valid: \d+ cases?, \d+ projects? and \d+ rules?, with the patterns' \d+ examples? checked; \d+ rules? without a rule\.yml aren't scored: .+$/);
+        expect(logged.slice(1)).toEqual(logged.slice(1).filter(message => message.startsWith('warning: ')));
     });
 
     it('have the pattern rules they had, so a rule whose patterns are removed, and whose examples go unchecked, is noticed', () => {
