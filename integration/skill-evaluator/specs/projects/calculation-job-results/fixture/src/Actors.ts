@@ -22,10 +22,9 @@ export class Actors implements Cast {
     constructor(configuration: ActorsConfiguration) {
         this.baseApiUrl = ensure('baseApiUrl', configuration.baseApiUrl, isNotBlank());
 
-        // refuse a missing or empty directory when the Cast is created, rather than when a scenario first uses it
-        // (a plain check, since the template resolves a tiny-types older than 2.2.0, whose ensure() doesn't narrow the type)
-        const jobsDirectory = notBlank('jobsDirectory', configuration.jobsDirectory);
-        const resultsDirectory = notBlank('resultsDirectory', configuration.resultsDirectory);
+        // ensure() refuses a missing or empty directory when the Cast is created, rather than when a scenario first uses it
+        const jobsDirectory = ensure('jobsDirectory', configuration.jobsDirectory, isNotBlank());
+        const resultsDirectory = ensure('resultsDirectory', configuration.resultsDirectory, isNotBlank());
 
         this.jobs = new CalculationJobs(jobsDirectory, resultsDirectory);
     }
@@ -37,12 +36,4 @@ export class Actors implements Cast {
             TakeNotes.usingAnEmptyNotepad()
         );
     }
-}
-
-function notBlank(name: string, value: string | undefined): string {
-    if (! value) {
-        throw new Error(`${ name } should not be blank`);
-    }
-
-    return value;
 }
