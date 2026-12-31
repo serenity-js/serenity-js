@@ -27,8 +27,7 @@ as it would any other dependency. Ideally, the `Cast` takes a typed configuratio
 `string | undefined`. The constructor narrows it, as in
 `ensure('uploadsDirectory', configuration.uploadsDirectory, isNotBlank())`, which narrows the type from tiny-types
 2.2.0, and keeps it in a `private readonly` field, and `prepare()` passes the values to the abilities with no defaults.
-A plain `if` that throws checks the value just as well, and narrows the type on any version of tiny-types, so it's what
-a project on an older version uses.
+The project declares `tiny-types` 2.2.0 or later in `devDependencies`, since the `Cast` is test code.
 
 `process.env` is read, and defaults are given with `||`, only where `configure` creates the `Cast`, in the project's
 Serenity/JS configuration: `uploadsDirectory: process.env.UPLOADS_DIR || 'uploads'`. A default is an actual value,

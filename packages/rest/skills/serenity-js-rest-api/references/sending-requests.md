@@ -102,10 +102,14 @@ Never default to `''`: an empty string isn't valid configuration, and defaulting
 somewhere else. When there's no sensible default, leave the value undefined, and let the constructor refuse it with a
 message that names the field.
 
-`@serenity-js/core` doesn't re-export `ensure` or `isNotBlank`. Import them from `tiny-types` only when the project
-depends on it directly, and check which version it depends on. From tiny-types 2.2.0, `ensure` narrows the value it
-returns to what its first three predicates guarantee, so `ensure(…, isNotBlank())` turns a `string | undefined` into a `string`,
-with no cast:
+`@serenity-js/core` doesn't re-export `ensure` or `isNotBlank`, so a `Cast` that checks its configuration imports them
+from `tiny-types`. Before you write one, make sure the project declares `tiny-types` 2.2.0 or later in
+`devDependencies`, since the `Cast` is test code. When it doesn't, add it as `^2.2.0`, or raise its range to that, run the project's install command so its lockfile
+follows, and say so in your reply, since that changes the project's `package.json`. Under pnpm, a `tiny-types` the project doesn't declare doesn't
+resolve, though Serenity/JS installs it.
+
+From 2.2.0, `ensure` narrows the value it returns to what its first three predicates guarantee, so
+`ensure(…, isNotBlank())` turns a `string | undefined` into a `string`, with no cast:
 
 ```typescript
 import { Actor, Cast } from '@serenity-js/core'
@@ -121,33 +125,6 @@ class Actors implements Cast {
 
     constructor(configuration: ActorsConfiguration) {
         this.baseApiUrl = ensure('baseApiUrl', configuration.baseApiUrl, isNotBlank())
-    }
-
-    prepare(actor: Actor): Actor {
-        return actor.whoCan(CallAnApi.at(this.baseApiUrl))
-    }
-}
-```
-
-On an older version, `ensure` returns the type it was given, and without tiny-types there's no `ensure` at all. In both
-cases, check the value with a plain `if` that throws, which narrows the type on any version:
-
-```typescript
-import { Actor, Cast } from '@serenity-js/core'
-import { CallAnApi } from '@serenity-js/rest'
-
-interface ActorsConfiguration {
-    baseApiUrl: string | undefined
-}
-
-class Actors implements Cast {
-    private readonly baseApiUrl: string
-
-    constructor(configuration: ActorsConfiguration) {
-        if (! configuration.baseApiUrl) {
-            throw new Error('baseApiUrl should not be blank')
-        }
-        this.baseApiUrl = configuration.baseApiUrl
     }
 
     prepare(actor: Actor): Actor {
