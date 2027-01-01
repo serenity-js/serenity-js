@@ -206,11 +206,11 @@ describe('Serenity/JS with Playwright Test', () => {
 
 function arbitraryTagsFrom(events: DomainEvent[]): string[] {
     return events
-        .filter((e: SceneTagged) =>
+        .filter((e): e is SceneTagged =>
             e instanceof SceneTagged &&
             e.tag instanceof ArbitraryTag
         )
-        .map((e: SceneTagged) => e.tag.name)
+        .map(e => e.tag.name)
 }
 
 function jsonFrom(pathToFile: string): Record<string, any> {

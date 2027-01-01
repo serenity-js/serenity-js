@@ -30,6 +30,15 @@ describe('Serenity BDD report', function () {
 
     let scenarios: Map<string, ScenarioPage>;
 
+    /** The page of the scenario called `name`, which the report must have */
+    function scenarioCalled(name: string): ScenarioPage {
+        const scenario = scenarios.get(name);
+        if (! scenario) {
+            throw new Error(`The report has no scenario called "${ name }", only: ${ [ ...scenarios.keys() ].join(', ') }`);
+        }
+        return scenario;
+    }
+
     before(async () => {
         const examples = await runExamples();
 
@@ -74,14 +83,14 @@ describe('Serenity BDD report', function () {
     describe('reports a scenario that', () => {
 
         it('passes', () => {
-            const scenario = scenarios.get('handles refunds');
+            const scenario = scenarioCalled('handles refunds');
 
             expect(scenario.result()).to.equal('SUCCESS');
             expect(scenario.failureMessage()).to.equal(undefined);
         });
 
         it('fails an assertion, with the assertion error', () => {
-            const scenario = scenarios.get('rejects an incorrect total');
+            const scenario = scenarioCalled('rejects an incorrect total');
 
             expect(scenario.result()).to.equal('FAILURE');
             expect(scenario.failureMessage()).to.match(
@@ -90,14 +99,14 @@ describe('Serenity BDD report', function () {
         });
 
         it('fails with an error, with the error message', () => {
-            const scenario = scenarios.get('breaks when the till is offline');
+            const scenario = scenarioCalled('breaks when the till is offline');
 
             expect(scenario.result()).to.equal('ERROR');
             expect(scenario.failureMessage()).to.equal('Error: The till is offline');
         });
 
         it('is pending', () => {
-            const scenario = scenarios.get('applies a loyalty card');
+            const scenario = scenarioCalled('applies a loyalty card');
 
             expect(scenario.result()).to.equal('PENDING');
             expect(scenario.steps()).to.deep.equal([]);
@@ -107,7 +116,7 @@ describe('Serenity BDD report', function () {
     describe('lists the activities of a scenario', () => {
 
         it('in the order they were performed, with nested tasks and interactions', () => {
-            expect(scenarios.get('lets a customer buy groceries').steps()).to.deep.equal([
+            expect(scenarioCalled('lets a customer buy groceries').steps()).to.deep.equal([
                 { path: '0',     description: 'Alice buys groceries' },
                 { path: '0-0',   description: 'Alice prepares the basket' },
                 { path: '0-0-0', description: 'Alice adds milk to the basket' },
@@ -118,14 +127,14 @@ describe('Serenity BDD report', function () {
         });
 
         it('up to the activity that failed an assertion', () => {
-            expect(scenarios.get('rejects an incorrect total').steps()).to.deep.equal([
+            expect(scenarioCalled('rejects an incorrect total').steps()).to.deep.equal([
                 { path: '0', description: 'Bob adds milk to the basket' },
                 { path: '1', description: 'Bob ensures that 1 does equal 2' },
             ]);
         });
 
         it('up to the activity that threw an error', () => {
-            expect(scenarios.get('breaks when the till is offline').steps()).to.deep.equal([
+            expect(scenarioCalled('breaks when the till is offline').steps()).to.deep.equal([
                 { path: '0', description: 'Cathy adds milk to the basket' },
                 { path: '1', description: 'Cathy pays at the till' },
             ]);
@@ -135,14 +144,14 @@ describe('Serenity BDD report', function () {
     describe('shows the tags', () => {
 
         it('of a scenario', () => {
-            expect(scenarios.get('handles refunds').tags()).to.include.members([
+            expect(scenarioCalled('handles refunds').tags()).to.include.members([
                 'Refunds',
                 'SHOP-1 (issue)',
                 'SHOP-2 (issue)',
                 'Shopping Basket (feature)',
             ]);
 
-            expect(scenarios.get('can be photographed and logged').tags()).to.include.members([
+            expect(scenarioCalled('can be photographed and logged').tags()).to.include.members([
                 'Evidence',
             ]);
         });
@@ -157,11 +166,11 @@ describe('Serenity BDD report', function () {
     describe('places a scenario in the requirements hierarchy', () => {
 
         it('with the capability and the feature it belongs to', () => {
-            expect(scenarios.get('rejects an incorrect total').breadcrumbs()).to.deep.equal([
+            expect(scenarioCalled('rejects an incorrect total').breadcrumbs()).to.deep.equal([
                 'Home', 'Shopping', 'Shopping basket', 'Rejects an incorrect total',
             ]);
 
-            expect(scenarios.get('can be photographed and logged').breadcrumbs()).to.deep.equal([
+            expect(scenarioCalled('can be photographed and logged').breadcrumbs()).to.deep.equal([
                 'Home', 'Shopping', 'Receipts', 'Can be photographed and logged',
             ]);
         });
@@ -170,7 +179,7 @@ describe('Serenity BDD report', function () {
     describe('shows the artifacts', () => {
 
         it('such as a photo attached by an interaction', () => {
-            const scenario = scenarios.get('can be photographed and logged');
+            const scenario = scenarioCalled('can be photographed and logged');
 
             expect(scenario.steps().map(step => step.description)).to.deep.equal([
                 `Erin logs: 'milk', 'bread'`,

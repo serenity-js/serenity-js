@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.options.json",
+  "extends": "../tsconfig.options.json",
 
   "compilerOptions": {
     "lib": ["es2022", "dom"],
@@ -10,6 +10,7 @@
   },
 
   "include": [
-    "spec/electron/**/*.ts"
+    "spec/electron/**/*.ts",
+    "setup.ts"
   ]
 }

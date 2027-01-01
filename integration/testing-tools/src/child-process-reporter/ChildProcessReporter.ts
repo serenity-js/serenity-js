@@ -13,6 +13,10 @@ export class ChildProcessReporter implements StageCrewMember {
     }
 
     notifyOf(event: DomainEvent): void {
+        if (! process.send) {
+            throw new Error('ChildProcessReporter reports to the process that started this one, so it needs to run in a child process with an IPC channel');
+        }
+
         process.send(this.serialised(event));
     }
 

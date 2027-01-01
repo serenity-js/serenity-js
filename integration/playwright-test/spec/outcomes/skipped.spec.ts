@@ -144,7 +144,7 @@ describe('Serenity/JS with Playwright Test', () => {
                 .next(SceneFinished,       event => {
                     const outcome = event.outcome as ExecutionSkipped;
                     expect(outcome).to.be.instanceOf(ExecutionSkipped);
-                    expect(outcome?.error.message).to.equal('Test is skipped: ');
+                    expect(outcome?.error?.message).to.equal('Test is skipped: ');
                 })
             ;
         });
@@ -166,12 +166,12 @@ describe('Serenity/JS with Playwright Test', () => {
                 .next(InteractionFinished, event => {
                     const outcome = event.outcome as ExecutionSkipped;
                     expect(outcome).to.be.instanceOf(ExecutionSkipped);
-                    expect(outcome?.error.message).to.equal('Test is skipped: This test is skipped programmatically');
+                    expect(outcome?.error?.message).to.equal('Test is skipped: This test is skipped programmatically');
                 })
                 .next(SceneFinished,       event => {
                     const outcome = event.outcome as ExecutionSkipped;
                     expect(outcome).to.be.instanceOf(ExecutionSkipped);
-                    expect(outcome?.error.message).to.equal('Test is skipped: This test is skipped programmatically');
+                    expect(outcome?.error?.message).to.equal('Test is skipped: This test is skipped programmatically');
                 })
             ;
         });

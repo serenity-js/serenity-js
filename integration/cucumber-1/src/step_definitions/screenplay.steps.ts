@@ -1,4 +1,5 @@
 import { Interaction, serenity } from '@serenity-js/core';
+import type { SupportCode } from 'cucumber';
 
 const
     MakeAnArrow     = () => Interaction.where(`#actor makes an arrow`, actor => void 0),
@@ -7,7 +8,7 @@ const
     Loose           = () => Interaction.where(`#actor releases the bowstring`, actor => void 0),
     RetrieveArrow   = () => Interaction.where(`#actor retrieves the arrow from the target`, actor => void 0);
 
-export = function () {
+export = function (this: SupportCode) {
     this.Before(() =>
         serenity.theActorCalled('Lara').attemptsTo(
             MakeAnArrow(),

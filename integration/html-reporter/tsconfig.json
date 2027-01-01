@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.options.json",
+  "extends": "../tsconfig.options.json",
 
   "compilerOptions": {
     "lib": ["es2023", "dom"],
@@ -10,6 +10,8 @@
 
   "include": [
     "spec/**/*.ts",
+    "src/**/*.ts",
+    "examples/**/*.ts",
     "playwright.config.ts"
   ]
 }

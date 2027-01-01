@@ -22,7 +22,7 @@ const binaries = {
     chrome: computeExecutablePath({ browser: 'chrome' as Browser, ...defaults }),
 }
 
-function workers(env: Record<string, string>) {
+function workers(env: NodeJS.ProcessEnv) {
     if (env.WORKERS) {
         return Number.parseInt(env.WORKERS, 10);
     }

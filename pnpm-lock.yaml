@@ -2072,6 +2072,9 @@ importers:
       start-server-and-test:
         specifier: 3.0.13
         version: 3.0.13(supports-color@11.0.0)
+      tiny-types:
+        specifier: 2.2.1
+        version: 2.2.1
       ts-node:
         specifier: 10.9.2
         version: 10.9.2(@types/node@24.19.5)(typescript@5.9.3)
@@ -2473,6 +2476,9 @@ importers:
       '@serenity-js/web':
         specifier: workspace:*
         version: link:../../packages/web
+      '@types/express':
+        specifier: 5.0.6
+        version: 5.0.6
       '@types/mocha':
         specifier: 10.0.10
         version: 10.0.10
@@ -11913,6 +11919,10 @@ packages:
 
   tiny-types@2.1.0:
     resolution: {integrity: sha512-/cHphZifS96d4ajhV1ry8IBw+r2+FFXWynzPKGgG6BvFsiY8MG4Sz6GmQxpnPEubrINZM1mFqJGaQMF7o5MXaQ==}
+    engines: {node: ^22 || ^24 || ^26}
+
+  tiny-types@2.2.1:
+    resolution: {integrity: sha512-5McSFohs2CdINacPQIez+b+g0PVyhf0aB60ME5IArPJJppsE+0yqEUIEu+3uBMzxCt8UIkx14N+xqe2o1TfkwA==}
     engines: {node: ^22 || ^24 || ^26}
 
   tinybench@6.2.5:
@@ -22962,6 +22972,8 @@ snapshots:
   tiny-emitter@2.1.0: {}
 
   tiny-types@2.1.0: {}
+
+  tiny-types@2.2.1: {}
 
   tinybench@6.2.5: {}
 

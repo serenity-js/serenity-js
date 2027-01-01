@@ -17,7 +17,7 @@ export async function cucumber(pathToFeatureFile: string, stepDefinitionsFileNam
     if (! (global as any).cucumberRunner) {
         throw new LogicError('no Cucumber runner registered');
     }
-    return (global as any).cucumberRunner.run(pathToFeatureFile, [].concat(stepDefinitionsFileNames), scenarioArguments);
+    return (global as any).cucumberRunner.run(pathToFeatureFile, [ stepDefinitionsFileNames ].flat(), scenarioArguments);
 }
 
 export function cucumberVersion(): Version {

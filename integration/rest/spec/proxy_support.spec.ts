@@ -18,7 +18,7 @@ import * as http from 'http';
 import { afterEach, before, describe, it } from 'mocha';
 import { createProxy, ProxyServer } from 'proxy';
 
-function server(request, response) {
+function server(request: http.IncomingMessage, response: http.ServerResponse) {
 
     const headersReceived = [];
 
@@ -290,8 +290,8 @@ describe('Serenity/JS REST', function () {
             to.be.rejectedWith(TestCompromisedError, `The API call has failed: GET ${ serverUrl }`).
             then((error: TestCompromisedError) => {
                 expect(error.cause).to.have.property('isAxiosError', true);
-                expect(error.cause.name).to.equal('ConfigurationError');
-                expect(error.cause.message).to.equal(`Unsupported protocol for proxy URL: invalid://127.0.0.1`);
+                expect(error.cause?.name).to.equal('ConfigurationError');
+                expect(error.cause?.message).to.equal(`Unsupported protocol for proxy URL: invalid://127.0.0.1`);
             });
         });
     });

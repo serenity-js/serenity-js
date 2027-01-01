@@ -51,7 +51,8 @@ export const {
 
     interactionObjectOptions: async ({ page }, use) => {
         const viewport = page.viewportSize();
-        const isMobile = viewport.width <= 768;
+        // a page with no fixed viewport, which Playwright gives as null, isn't a mobile one
+        const isMobile = viewport !== null && viewport.width <= 768;
 
         await use({
             mobile: isMobile

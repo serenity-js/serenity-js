@@ -1,10 +1,10 @@
 import { isTinyType, TinyType } from 'tiny-types';
 
-export function equals(chai: any, utils: any) {
+export function equals(chai: Chai.ChaiStatic, utils: Chai.ChaiUtils): void {
     const Assertion = chai.Assertion;
 
-    function tinyTypeEquals(_super) {
-        return function assertTinyTypes(another: TinyType) {
+    function tinyTypeEquals(_super: (this: Chai.AssertionStatic, ...args: unknown[]) => void) {
+        return function assertTinyTypes(this: Chai.AssertionStatic, another: TinyType) {
 
             const object = this._obj;
             return object && isTinyType(object) ? this.assert(
