@@ -169,7 +169,8 @@ describe('Text', () => {
                             PageElements.located(By.css('#answers li')).describedAs('possible answers')
                         )
                         .map((answer: string) => answer.trim())
-                        .map((answer: string) => answer.replace('%', ''))
+                        // a mapped QuestionAdapter doesn't know the type of what the previous map returned
+                        .map((answer: unknown) => String(answer).replace('%', ''))
                         .map(Number),
                     equals([6.67, 3.34])
                 ),

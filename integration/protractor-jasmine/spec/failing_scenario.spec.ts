@@ -39,7 +39,7 @@ describe('Serenity/JS with Protractor and Jasmine', function () {
                         | Expected boolean: true
                         | Received boolean: false
                         |`);
-                    expect(error.cause.message).to.equal(`Expected false to be true.`);
+                    expect(error.cause?.message).to.equal(`Expected false to be true.`);
                 })
             ;
         }));

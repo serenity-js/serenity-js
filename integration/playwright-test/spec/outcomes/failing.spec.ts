@@ -375,7 +375,7 @@ describe('Serenity/JS with Playwright Test', () => {
                     expect(error.name).to.equal('Error');
                     expect(error.message).to.equal('ConfigurationError: Example configuration error; Example nested error');
 
-                    const stack = error.stack.split('\n');
+                    const stack = (error.stack ?? '').split('\n');
 
                     expect(stack).to.include.members([
                         'ConfigurationError: Example configuration error; Example nested error',

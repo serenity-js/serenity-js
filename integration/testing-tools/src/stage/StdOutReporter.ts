@@ -2,6 +2,8 @@ import { Stage, StageCrewMember } from '@serenity-js/core';
 import * as events from '@serenity-js/core/events';
 import { Writable } from 'stream';
 
+import { eventFrom } from '../eventFrom.js';
+
 export class StdOutReporter implements StageCrewMember {
 
     public static linePrefix = '[Serenity/JS]';
@@ -11,9 +13,13 @@ export class StdOutReporter implements StageCrewMember {
             .filter(line => !!~line.indexOf(StdOutReporter.linePrefix))
             .map(line => {
                 const matched = line.match(/.*?\[Serenity\/JS](.*)$/);
+                if (! matched) {
+                    throw new Error(`Couldn't find a serialised domain event in: ${ line }`);
+                }
+
                 const serialised = JSON.parse(matched[1]);
 
-                return events[serialised.type].fromJSON(serialised.event);
+                return eventFrom(serialised.type, serialised.event);
             });
     }
 

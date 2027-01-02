@@ -5,7 +5,7 @@ import { significantFieldsOf } from 'tiny-types/lib/objects/significantFields.js
 
 import { LogicError } from '../errors/index.js';
 import type { FileSystemLocation } from '../io/index.js';
-import { asyncMap, f, inspectedObject, ValueInspector } from '../io/index.js';
+import { asyncMap, f, type InspectContext, inspectedObject, ValueInspector } from '../io/index.js';
 import type { UsesAbilities } from './abilities/index.js';
 import type { Answerable } from './Answerable.js';
 import type { HasName } from './HasName.js';
@@ -805,7 +805,7 @@ class QuestionStatement<Answer_Type> extends Interaction implements Question<Pro
         await this.body(actor);
     }
 
-    [util.inspect.custom](depth: number, options: util.InspectOptionsStylized, inspect: typeof util.inspect): string {
+    [util.inspect.custom](depth: number, options: InspectContext, inspect: typeof util.inspect): string {
         return inspectedObject(this.answer)(depth, options, inspect);
     }
 

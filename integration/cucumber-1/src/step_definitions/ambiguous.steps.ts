@@ -1,5 +1,6 @@
+import type { SupportCode } from 'cucumber';
 
-export = function () {
+export = function (this: SupportCode) {
     this.Given(/^.*step .* passes$/, function () {
         return void 0;
     });

@@ -1,5 +1,6 @@
 import { ConfigurationError, Stage } from '@serenity-js/core';
-import * as events from '@serenity-js/core/events';
+
+import { eventFrom } from './eventFrom.js';
 
 export class EventStreamEmitter {
     constructor(private readonly stage: Stage) {
@@ -14,14 +15,14 @@ export class EventStreamEmitter {
                 try {
                     return JSON.parse(line.trim());
                 } catch (error) {
-                    throw new ConfigurationError(`Couldn't parse line ${ index + 1 }: ${line.trim()}`, error);
+                    throw new ConfigurationError(`Couldn't parse line ${ index + 1 }: ${line.trim()}`, error instanceof Error ? error : undefined);
                 }
             })
             .map((entry, index) => {
                 try {
-                    return events[ entry.type ].fromJSON(entry.event);
+                    return eventFrom(entry.type, entry.event);
                 } catch (error) {
-                    throw new ConfigurationError(`Couldn't parse line ${ index + 1 }: ${JSON.stringify(entry)}`, error);
+                    throw new ConfigurationError(`Couldn't parse line ${ index + 1 }: ${JSON.stringify(entry)}`, error instanceof Error ? error : undefined);
                 }
             });
 

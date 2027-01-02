@@ -2,7 +2,7 @@ import 'mocha';
 
 import { expect } from '@integration/testing-tools';
 import { contain, Ensure, equals, startsWith } from '@serenity-js/assertions';
-import { Actor, actorCalled, Answerable, AssertionError, Duration, Interaction, notes, QuestionAdapter, Timestamp, Wait } from '@serenity-js/core';
+import { actorCalled, Answerable, AssertionError, Duration, Interaction, notes, QuestionAdapter, Timestamp, Wait } from '@serenity-js/core';
 import { trimmed } from '@serenity-js/core/io';
 import { By, Click, CssClasses, Navigate, PageElement, PageElements, Text } from '@serenity-js/web';
 import { given } from 'mocha-testdata';
@@ -473,7 +473,7 @@ describe('PageElements', () => {
 
                 expect(elapsedWallClockTime.inMilliseconds()).to.be.greaterThanOrEqual(timeout.inMilliseconds());
                 expect(error).to.be.instanceOf(AssertionError);
-                expect(error.message).to.match(new RegExp(trimmed`
+                expect(error instanceof Error ? error.message : String(error)).to.match(new RegExp(trimmed`
                     | Timeout of 1s has expired while waiting for the text of the first of items of shopping list app to equal "coffee"
                     | \\s{4}at .*screenplay/models/PageElements.spec.ts:458:26`));
             }
@@ -482,10 +482,9 @@ describe('PageElements', () => {
 });
 
 const recordCurrentTimeAs = (label: string) =>
-    Interaction.where(`#actor records current time`, async (actor: Actor) => {
-        await actor.attemptsTo(
-            notes().set(label, new Timestamp())
-        )
+    Interaction.where(`#actor records current time`, async actor => {
+        // the time the interaction is performed, rather than the time it's defined
+        await notes().set(label, new Timestamp()).performAs(actor);
     });
 
 const timeRecordedAs = (label: string) =>

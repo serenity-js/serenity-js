@@ -24,7 +24,7 @@ export class CucumberRunner {
         const importFlag = useImport ? '--import' : '--require';
 
         const runnerSpecificRequires = stepDefinitionsFileNames
-            .reduce((acc, current) => acc.concat(importFlag, path.resolve(process.cwd(), `src/step_definitions/${ current }`)), []);
+            .flatMap(current => [ importFlag, path.resolve(process.cwd(), `src/step_definitions/${ current }`) ]);
 
         return cucumber(
             ...this.args,

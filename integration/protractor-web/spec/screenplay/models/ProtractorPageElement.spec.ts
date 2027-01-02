@@ -38,7 +38,7 @@ describe('ProtractorPageElement', () => {
             { description: 'xpath',                     locator: by.xpath('//input'),                           expected: new ByXPath('//input') },
         ]).
         it('preserves information about the original selector', async ({ locator, expected }) => {
-            const nativeElement = await protractor.element(locator);
+            const nativeElement = protractor.element(locator);
 
             const pageElement = PageElement.from(nativeElement);
             const selector = await actorCalled('Natalie').answer(pageElement.locator.selector);
@@ -47,7 +47,7 @@ describe('ProtractorPageElement', () => {
         });
 
         it(`lets the actor interact with the element`, async () => {
-            const nativeElement = await $('#checkbox');
+            const nativeElement = $('#checkbox');
 
             const pageElement = PageElement.from(nativeElement);
 
