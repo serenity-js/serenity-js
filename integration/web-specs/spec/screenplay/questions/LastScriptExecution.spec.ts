@@ -23,7 +23,7 @@ describe('LastScriptExecution', function () {
 
                 Enter.theValue(actorCalled('Joe').name).into(Sandbox.Input),
 
-                ExecuteScript.sync(function(field) {
+                ExecuteScript.sync(function(field: HTMLInputElement) {
                     return field.value;
                 }).withArguments(Sandbox.Input),
 

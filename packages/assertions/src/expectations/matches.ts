@@ -22,5 +22,6 @@ import { Expectation } from '@serenity-js/core';
 export const matches = Expectation.define(
     'matches', 'match',
     (actual: string, expected: RegExp) =>
-        expected.test(actual),
+        // Clone, so that lastIndex of a global or sticky RegExp is neither read nor changed
+        new RegExp(expected).test(actual),
 );

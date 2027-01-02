@@ -78,7 +78,7 @@ describe('Serenity/JS with Jasmine 5', function () {
                             | Expected boolean: true
                             | Received boolean: false
                             |`);
-                        expect(error.cause.message).to.equal(`Expected false to equal true.`);
+                        expect(error.cause?.message).to.equal(`Expected false to equal true.`);
                     })
                 ;
             }));
@@ -123,7 +123,7 @@ describe('Serenity/JS with Jasmine 5', function () {
                             |
                             | \\s{4}at .*/examples/failing/multiple-failures.spec.js:5:9
                         `));
-                        expect(error.cause.message).to.equal(`Expected false to equal true.`);
+                        expect(error.cause?.message).to.equal(`Expected false to equal true.`);
                     })
                     .next(SceneFinished,       event => {
                         const outcome = event.outcome as ProblemIndication;

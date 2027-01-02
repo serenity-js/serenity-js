@@ -19,7 +19,7 @@ import {
  */
 export class DotReporter implements StageCrewMember {
 
-    private stage: Stage;
+    private stage?: Stage;
 
     private n = -1;
     private readonly width: number;

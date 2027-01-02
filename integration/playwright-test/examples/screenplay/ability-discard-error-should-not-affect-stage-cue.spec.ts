@@ -1,8 +1,8 @@
-import { Ability, Interaction } from '@serenity-js/core';
+import { Ability, Actor, Cast, Interaction } from '@serenity-js/core';
 import { describe, it, test } from '@serenity-js/playwright-test';
 
-class Actors {
-    prepare(actor) {
+class Actors implements Cast {
+    prepare(actor: Actor): Actor {
         switch (actor.name) {
             case 'Donald':
                 return actor.whoCan(new CauseErrorWhenAbilityDiscarded());

@@ -1,8 +1,8 @@
 import { AssertionError } from '@serenity-js/core';
 import * as assert from 'assert';
-import { TableDefinition } from 'cucumber';
+import type { SupportCode, TableDefinition } from 'cucumber';
 
-export = function () {
+export = function (this: SupportCode) {
     this.Given(/^.*step .* passes$/, function () {
         return Promise.resolve();
     });

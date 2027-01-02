@@ -45,7 +45,7 @@ describe('Serenity/JS with WebdriverIO and Mocha', function () {
 
                 const hookInvocation = afterTestOutput.find(o => o.title === 'passes');
                 expect(hookInvocation).to.exist;
-                expect(hookInvocation.passed).to.equal(true);
+                expect(hookInvocation?.passed).to.equal(true);
 
                 // Verify the async operation in afterTest completed (hook was awaited)
                 const hookCompletion = afterTestOutput.find(o => o.event === 'completed' && o.title === 'passes');
@@ -76,7 +76,7 @@ describe('Serenity/JS with WebdriverIO and Mocha', function () {
 
                 const hookInvocation = afterTestOutput.find(o => o.title === 'fails');
                 expect(hookInvocation).to.exist;
-                expect(hookInvocation.passed).to.equal(false);
+                expect(hookInvocation?.passed).to.equal(false);
 
                 // Verify the async operation in afterTest completed (hook was awaited)
                 const hookCompletion = afterTestOutput.find(o => o.event === 'completed' && o.title === 'fails');

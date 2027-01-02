@@ -15,7 +15,7 @@ export function playwrightTest(...params: string[]): Promise<SpawnResult> {
         return parameter.split('=')[1].split(':') as [ string, string ];
     }
 
-    const [ reporters, parameters ] = params.reduce(
+    const [ reporters, parameters ] = params.reduce<[ Array<[ string, string ]>, string[] ]>(
         ([ reporters, parameters ], parameter: string) => {
             return isReporter(parameter)
                 ? [ [... reporters, reporterNameAndOutputPathFrom(parameter) ], parameters ]

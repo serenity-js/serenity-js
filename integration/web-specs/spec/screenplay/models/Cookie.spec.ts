@@ -19,7 +19,7 @@ describe('Cookie', () => {
                 domain:     request.query.domain,
                 httpOnly:   !! request.query.httpOnly,
                 secure:     !! request.query.secure,
-                expires:    request.query.expires && new Date(request.query.expires),
+                expires:    request.query.expires ? new Date(request.query.expires) : undefined,
                 // https://www.chromestatus.com/feature/5633521622188032
                 // sameSite:   !! request.query.secure ? 'None' : undefined,
             }).status(200).send();
