@@ -1,17 +1,17 @@
 {
   "$schema": "https://serenity-js.org/schemas/report-summary.json",
-  "generated": "2026-12-31T17:45:03.669Z",
+  "generated": "2027-01-02T17:17:57.395Z",
   "title": "Serenity/JS Integration Tests",
   "schemaVersion": 1,
   "reportUrl": "./index.html",
   "ci": {
-    "commit": "8e522e334f0091841412dccf7c6b62ac538b890c",
+    "commit": "2929ce15daa79c93a98b2b6e056c47590543270e",
     "branch": "main",
-    "jobUrl": "https://github.com/serenity-js/serenity-js/actions/runs/53008940883"
+    "jobUrl": "https://github.com/serenity-js/serenity-js/actions/runs/53327598646"
   },
   "latestRun": {
-    "timestamp": "2026-12-31T17:36:02.029Z",
-    "label": "9428",
+    "timestamp": "2027-01-02T16:56:58.286Z",
+    "label": "9452",
     "totals": {
       "passed": 3750,
       "failed": 0,
@@ -20,7 +20,7 @@
       "compromised": 0,
       "error": 0
     },
-    "duration": 333037
+    "duration": 910310
   },
   "runs": 5,
   "delta": {
@@ -48,27 +48,27 @@
     {
       "name": "produces data.js containing all scenarios from multiple workers",
       "source": "webdriverio-8-mocha/spec/html_reporter_parallel.spec.ts",
-      "duration": 17828
-    },
-    {
-      "name": "supports native cucumber formatters",
-      "source": "webdriverio-8-cucumber/spec/native_cucumber_formatters.spec.ts",
-      "duration": 17605
+      "duration": 17597
     },
     {
       "name": "recognises a passing scenario",
       "source": "webdriverio-8-cucumber/spec/passing_scenario.spec.ts",
-      "duration": 16946
+      "duration": 17480
     },
     {
-      "name": "afterTest hook is invoked with correct result for a failing scenario",
-      "source": "webdriverio-8-mocha/spec/afterTest_hook.spec.ts",
-      "duration": 16307
+      "name": "supports native cucumber formatters",
+      "source": "webdriverio-8-cucumber/spec/native_cucumber_formatters.spec.ts",
+      "duration": 17437
     },
     {
       "name": "afterTest hook is invoked with correct result for a passing scenario",
       "source": "webdriverio-8-mocha/spec/afterTest_hook.spec.ts",
-      "duration": 16274
+      "duration": 16614
+    },
+    {
+      "name": "afterTest hook is invoked with correct result for a failing scenario",
+      "source": "webdriverio-8-mocha/spec/afterTest_hook.spec.ts",
+      "duration": 16439
     }
   ],
   "modules": [
@@ -78,9 +78,9 @@
       "tests": 20,
       "passed": 20,
       "failed": 0,
-      "duration": 5260,
-      "startedAt": "2026-12-31T17:39:37.857Z",
-      "finishedAt": "2026-12-31T17:39:43.117Z"
+      "duration": 4480,
+      "startedAt": "2027-01-02T17:04:06.462Z",
+      "finishedAt": "2027-01-02T17:04:10.942Z"
     },
     {
       "id": "cucumber-2",
@@ -88,9 +88,9 @@
       "tests": 20,
       "passed": 20,
       "failed": 0,
-      "duration": 7714,
-      "startedAt": "2026-12-31T17:36:16.806Z",
-      "finishedAt": "2026-12-31T17:36:24.520Z"
+      "duration": 4989,
+      "startedAt": "2027-01-02T17:05:55.617Z",
+      "finishedAt": "2027-01-02T17:06:00.606Z"
     },
     {
       "id": "cucumber-3",
@@ -98,9 +98,9 @@
       "tests": 20,
       "passed": 20,
       "failed": 0,
-      "duration": 5459,
-      "startedAt": "2026-12-31T17:37:53.928Z",
-      "finishedAt": "2026-12-31T17:37:59.387Z"
+      "duration": 7113,
+      "startedAt": "2027-01-02T17:08:37.176Z",
+      "finishedAt": "2027-01-02T17:08:44.289Z"
     },
     {
       "id": "cucumber-4",
@@ -108,9 +108,9 @@
       "tests": 20,
       "passed": 20,
       "failed": 0,
-      "duration": 10257,
-      "startedAt": "2026-12-31T17:39:37.505Z",
-      "finishedAt": "2026-12-31T17:39:47.762Z"
+      "duration": 5802,
+      "startedAt": "2027-01-02T17:02:30.249Z",
+      "finishedAt": "2027-01-02T17:02:36.051Z"
     },
     {
       "id": "cucumber-5",
@@ -118,9 +118,9 @@
       "tests": 20,
       "passed": 20,
       "failed": 0,
-      "duration": 6738,
-      "startedAt": "2026-12-31T17:39:14.675Z",
-      "finishedAt": "2026-12-31T17:39:21.413Z"
+      "duration": 6196,
+      "startedAt": "2027-01-02T17:06:57.218Z",
+      "finishedAt": "2027-01-02T17:07:03.414Z"
     },
     {
       "id": "cucumber-6",
@@ -128,9 +128,9 @@
       "tests": 20,
       "passed": 20,
       "failed": 0,
-      "duration": 5983,
-      "startedAt": "2026-12-31T17:38:28.869Z",
-      "finishedAt": "2026-12-31T17:38:34.852Z"
+      "duration": 10164,
+      "startedAt": "2027-01-02T17:08:01.431Z",
+      "finishedAt": "2027-01-02T17:08:11.595Z"
     },
     {
       "id": "cucumber-7",
@@ -138,9 +138,9 @@
       "tests": 26,
       "passed": 26,
       "failed": 0,
-      "duration": 6501,
-      "startedAt": "2026-12-31T17:38:55.718Z",
-      "finishedAt": "2026-12-31T17:39:02.219Z"
+      "duration": 8148,
+      "startedAt": "2027-01-02T17:09:49.926Z",
+      "finishedAt": "2027-01-02T17:09:58.074Z"
     },
     {
       "id": "cucumber-8-javascript-api",
@@ -148,9 +148,9 @@
       "tests": 27,
       "passed": 27,
       "failed": 0,
-      "duration": 11466,
-      "startedAt": "2026-12-31T17:39:54.182Z",
-      "finishedAt": "2026-12-31T17:40:05.648Z"
+      "duration": 10244,
+      "startedAt": "2027-01-02T17:02:50.265Z",
+      "finishedAt": "2027-01-02T17:03:00.509Z"
     },
     {
       "id": "cucumber-8-legacy-api",
@@ -158,9 +158,9 @@
       "tests": 27,
       "passed": 27,
       "failed": 0,
-      "duration": 12129,
-      "startedAt": "2026-12-31T17:40:10.400Z",
-      "finishedAt": "2026-12-31T17:40:22.529Z"
+      "duration": 9722,
+      "startedAt": "2027-01-02T17:03:04.769Z",
+      "finishedAt": "2027-01-02T17:03:14.491Z"
     },
     {
       "id": "cucumber-9",
@@ -168,9 +168,9 @@
       "tests": 27,
       "passed": 27,
       "failed": 0,
-      "duration": 15599,
-      "startedAt": "2026-12-31T17:40:20.437Z",
-      "finishedAt": "2026-12-31T17:40:36.036Z"
+      "duration": 8807,
+      "startedAt": "2027-01-02T17:05:41.745Z",
+      "finishedAt": "2027-01-02T17:05:50.552Z"
     },
     {
       "id": "cucumber-10",
@@ -178,9 +178,9 @@
       "tests": 27,
       "passed": 27,
       "failed": 0,
-      "duration": 17715,
-      "startedAt": "2026-12-31T17:39:28.693Z",
-      "finishedAt": "2026-12-31T17:39:46.408Z"
+      "duration": 10284,
+      "startedAt": "2027-01-02T17:02:08.113Z",
+      "finishedAt": "2027-01-02T17:02:18.397Z"
     },
     {
       "id": "cucumber-11",
@@ -188,9 +188,9 @@
       "tests": 27,
       "passed": 27,
       "failed": 0,
-      "duration": 16288,
-      "startedAt": "2026-12-31T17:39:05.012Z",
-      "finishedAt": "2026-12-31T17:39:21.300Z"
+      "duration": 12039,
+      "startedAt": "2027-01-02T17:10:39.420Z",
+      "finishedAt": "2027-01-02T17:10:51.459Z"
     },
     {
       "id": "cucumber-12",
@@ -198,9 +198,9 @@
       "tests": 27,
       "passed": 27,
       "failed": 0,
-      "duration": 13110,
-      "startedAt": "2026-12-31T17:39:54.400Z",
-      "finishedAt": "2026-12-31T17:40:07.510Z"
+      "duration": 19507,
+      "startedAt": "2027-01-02T17:06:47.010Z",
+      "finishedAt": "2027-01-02T17:07:06.517Z"
     },
     {
       "id": "cucumber-13",
@@ -208,9 +208,9 @@
       "tests": 27,
       "passed": 27,
       "failed": 0,
-      "duration": 19561,
-      "startedAt": "2026-12-31T17:37:49.511Z",
-      "finishedAt": "2026-12-31T17:38:09.072Z"
+      "duration": 19970,
+      "startedAt": "2027-01-02T17:10:31.494Z",
+      "finishedAt": "2027-01-02T17:10:51.464Z"
     },
     {
       "id": "html-reporter",
@@ -218,9 +218,9 @@
       "tests": 276,
       "passed": 276,
       "failed": 0,
-      "duration": 179059,
-      "startedAt": "2026-12-31T17:36:23.585Z",
-      "finishedAt": "2026-12-31T17:39:22.644Z"
+      "duration": 205117,
+      "startedAt": "2027-01-02T16:57:12.477Z",
+      "finishedAt": "2027-01-02T17:00:37.594Z"
     },
     {
       "id": "jasmine",
@@ -228,9 +228,9 @@
       "tests": 20,
       "passed": 20,
       "failed": 0,
-      "duration": 6675,
-      "startedAt": "2026-12-31T17:37:19.202Z",
-      "finishedAt": "2026-12-31T17:37:25.877Z"
+      "duration": 8705,
+      "startedAt": "2027-01-02T17:10:17.556Z",
+      "finishedAt": "2027-01-02T17:10:26.261Z"
     },
     {
       "id": "jasmine-5",
@@ -238,9 +238,9 @@
       "tests": 20,
       "passed": 20,
       "failed": 0,
-      "duration": 5481,
-      "startedAt": "2026-12-31T17:39:10.872Z",
-      "finishedAt": "2026-12-31T17:39:16.353Z"
+      "duration": 5451,
+      "startedAt": "2027-01-02T17:02:18.761Z",
+      "finishedAt": "2027-01-02T17:02:24.212Z"
     },
     {
       "id": "mocha",
@@ -248,9 +248,9 @@
       "tests": 21,
       "passed": 21,
       "failed": 0,
-      "duration": 5079,
-      "startedAt": "2026-12-31T17:37:59.764Z",
-      "finishedAt": "2026-12-31T17:38:04.843Z"
+      "duration": 6643,
+      "startedAt": "2027-01-02T17:02:14.919Z",
+      "finishedAt": "2027-01-02T17:02:21.562Z"
     },
     {
       "id": "playwright-electron",
@@ -258,9 +258,9 @@
       "tests": 24,
       "passed": 24,
       "failed": 0,
-      "duration": 2446,
-      "startedAt": "2026-12-31T17:36:21.824Z",
-      "finishedAt": "2026-12-31T17:36:24.270Z"
+      "duration": 2977,
+      "startedAt": "2027-01-02T16:57:13.978Z",
+      "finishedAt": "2027-01-02T16:57:16.955Z"
     },
     {
       "id": "playwright-test",
@@ -268,9 +268,9 @@
       "tests": 68,
       "passed": 68,
       "failed": 0,
-      "duration": 101080,
-      "startedAt": "2026-12-31T17:36:02.029Z",
-      "finishedAt": "2026-12-31T17:37:43.109Z"
+      "duration": 118181,
+      "startedAt": "2027-01-02T16:56:58.286Z",
+      "finishedAt": "2027-01-02T16:58:56.467Z"
     },
     {
       "id": "playwright-test-ct",
@@ -278,9 +278,9 @@
       "tests": 12,
       "passed": 12,
       "failed": 0,
-      "duration": 1811,
-      "startedAt": "2026-12-31T17:36:11.103Z",
-      "finishedAt": "2026-12-31T17:36:12.914Z"
+      "duration": 1729,
+      "startedAt": "2027-01-02T17:00:31.513Z",
+      "finishedAt": "2027-01-02T17:00:33.242Z"
     },
     {
       "id": "playwright-web",
@@ -288,9 +288,9 @@
       "tests": 587,
       "passed": 587,
       "failed": 0,
-      "duration": 68745,
-      "startedAt": "2026-12-31T17:36:30.473Z",
-      "finishedAt": "2026-12-31T17:37:39.218Z"
+      "duration": 72758,
+      "startedAt": "2027-01-02T16:57:41.265Z",
+      "finishedAt": "2027-01-02T16:58:54.023Z"
     },
     {
       "id": "protractor-cucumber",
@@ -298,9 +298,9 @@
       "tests": 3,
       "passed": 3,
       "failed": 0,
-      "duration": 3166,
-      "startedAt": "2026-12-31T17:36:04.299Z",
-      "finishedAt": "2026-12-31T17:36:07.465Z"
+      "duration": 4820,
+      "startedAt": "2027-01-02T17:11:35.672Z",
+      "finishedAt": "2027-01-02T17:11:40.492Z"
     },
     {
       "id": "protractor-jasmine",
@@ -308,9 +308,9 @@
       "tests": 7,
       "passed": 7,
       "failed": 0,
-      "duration": 7126,
-      "startedAt": "2026-12-31T17:36:11.188Z",
-      "finishedAt": "2026-12-31T17:36:18.314Z"
+      "duration": 8344,
+      "startedAt": "2027-01-02T17:11:45.868Z",
+      "finishedAt": "2027-01-02T17:11:54.212Z"
     },
     {
       "id": "protractor-mocha",
@@ -318,9 +318,9 @@
       "tests": 8,
       "passed": 8,
       "failed": 0,
-      "duration": 7275,
-      "startedAt": "2026-12-31T17:36:22.011Z",
-      "finishedAt": "2026-12-31T17:36:29.286Z"
+      "duration": 9097,
+      "startedAt": "2027-01-02T17:11:59.499Z",
+      "finishedAt": "2027-01-02T17:12:08.596Z"
     },
     {
       "id": "protractor-web",
@@ -328,9 +328,9 @@
       "tests": 568,
       "passed": 568,
       "failed": 0,
-      "duration": 61387,
-      "startedAt": "2026-12-31T17:36:29.742Z",
-      "finishedAt": "2026-12-31T17:37:31.129Z"
+      "duration": 62590,
+      "startedAt": "2027-01-02T16:59:48.909Z",
+      "finishedAt": "2027-01-02T17:00:51.499Z"
     },
     {
       "id": "rest",
@@ -338,9 +338,9 @@
       "tests": 34,
       "passed": 34,
       "failed": 0,
-      "duration": 689,
-      "startedAt": "2026-12-31T17:39:21.274Z",
-      "finishedAt": "2026-12-31T17:39:21.963Z"
+      "duration": 1067,
+      "startedAt": "2027-01-02T17:04:10.588Z",
+      "finishedAt": "2027-01-02T17:04:11.655Z"
     },
     {
       "id": "serenity-bdd",
@@ -348,9 +348,9 @@
       "tests": 13,
       "passed": 13,
       "failed": 0,
-      "duration": 24,
-      "startedAt": "2026-12-31T17:36:05.102Z",
-      "finishedAt": "2026-12-31T17:36:05.126Z"
+      "duration": 22,
+      "startedAt": "2027-01-02T16:57:15.248Z",
+      "finishedAt": "2027-01-02T16:57:15.270Z"
     },
     {
       "id": "webdriverio-8-cucumber",
@@ -358,9 +358,9 @@
       "tests": 2,
       "passed": 2,
       "failed": 0,
-      "duration": 34553,
-      "startedAt": "2026-12-31T17:36:16.248Z",
-      "finishedAt": "2026-12-31T17:36:50.801Z"
+      "duration": 34919,
+      "startedAt": "2027-01-02T16:57:19.787Z",
+      "finishedAt": "2027-01-02T16:57:54.706Z"
     },
     {
       "id": "webdriverio-8-jasmine",
@@ -368,9 +368,9 @@
       "tests": 6,
       "passed": 6,
       "failed": 0,
-      "duration": 96094,
-      "startedAt": "2026-12-31T17:36:57.772Z",
-      "finishedAt": "2026-12-31T17:38:33.866Z"
+      "duration": 96557,
+      "startedAt": "2027-01-02T16:58:01.797Z",
+      "finishedAt": "2027-01-02T16:59:38.354Z"
     },
     {
       "id": "webdriverio-8-mocha",
@@ -378,9 +378,9 @@
       "tests": 8,
       "passed": 8,
       "failed": 0,
-      "duration": 130352,
-      "startedAt": "2026-12-31T17:38:37.427Z",
-      "finishedAt": "2026-12-31T17:40:47.779Z"
+      "duration": 130708,
+      "startedAt": "2027-01-02T16:59:42.089Z",
+      "finishedAt": "2027-01-02T17:01:52.797Z"
     },
     {
       "id": "webdriverio-8-web-devtools",
@@ -388,9 +388,9 @@
       "tests": 574,
       "passed": 574,
       "failed": 0,
-      "duration": 229098,
-      "startedAt": "2026-12-31T17:36:36.834Z",
-      "finishedAt": "2026-12-31T17:40:25.932Z"
+      "duration": 193616,
+      "startedAt": "2027-01-02T16:57:29.015Z",
+      "finishedAt": "2027-01-02T17:00:42.631Z"
     },
     {
       "id": "webdriverio-8-web-webdriver",
@@ -398,9 +398,9 @@
       "tests": 574,
       "passed": 574,
       "failed": 0,
-      "duration": 227361,
-      "startedAt": "2026-12-31T17:36:35.256Z",
-      "finishedAt": "2026-12-31T17:40:22.617Z"
+      "duration": 292782,
+      "startedAt": "2027-01-02T16:57:35.875Z",
+      "finishedAt": "2027-01-02T17:02:28.657Z"
     },
     {
       "id": "webdriverio-cucumber",
@@ -408,9 +408,9 @@
       "tests": 2,
       "passed": 2,
       "failed": 0,
-      "duration": 9491,
-      "startedAt": "2026-12-31T17:40:22.889Z",
-      "finishedAt": "2026-12-31T17:40:32.380Z"
+      "duration": 7706,
+      "startedAt": "2027-01-02T16:57:18.096Z",
+      "finishedAt": "2027-01-02T16:57:25.802Z"
     },
     {
       "id": "webdriverio-jasmine",
@@ -418,9 +418,9 @@
       "tests": 7,
       "passed": 7,
       "failed": 0,
-      "duration": 26576,
-      "startedAt": "2026-12-31T17:40:37.701Z",
-      "finishedAt": "2026-12-31T17:41:04.277Z"
+      "duration": 22594,
+      "startedAt": "2027-01-02T16:57:29.754Z",
+      "finishedAt": "2027-01-02T16:57:52.348Z"
     },
     {
       "id": "webdriverio-mocha",
@@ -428,9 +428,9 @@
       "tests": 8,
       "passed": 8,
       "failed": 0,
-      "duration": 28238,
-      "startedAt": "2026-12-31T17:41:06.828Z",
-      "finishedAt": "2026-12-31T17:41:35.066Z"
+      "duration": 23818,
+      "startedAt": "2027-01-02T16:57:54.392Z",
+      "finishedAt": "2027-01-02T16:58:18.210Z"
     },
     {
       "id": "webdriverio-web",
@@ -438,9 +438,9 @@
       "tests": 573,
       "passed": 573,
       "failed": 0,
-      "duration": 101053,
-      "startedAt": "2026-12-31T17:36:37.232Z",
-      "finishedAt": "2026-12-31T17:38:18.285Z"
+      "duration": 113211,
+      "startedAt": "2027-01-02T16:58:59.430Z",
+      "finishedAt": "2027-01-02T17:00:52.641Z"
     }
   ]
 }
