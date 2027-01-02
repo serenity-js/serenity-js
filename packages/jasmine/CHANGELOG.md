@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.50.2](https://github.com/serenity-js/serenity-js/compare/v3.50.1...v3.50.2) (2027-01-02)
+
+**Note:** Version bump only for package @serenity-js/jasmine
+
+
+
+
+
 ## [3.50.1](https://github.com/serenity-js/serenity-js/compare/v3.50.0...v3.50.1) (2026-12-24)
 
 **Note:** Version bump only for package @serenity-js/jasmine

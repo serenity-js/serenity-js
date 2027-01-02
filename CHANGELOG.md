@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.50.2](https://github.com/serenity-js/serenity-js/compare/v3.50.1...v3.50.2) (2027-01-02)
+
+### Bug Fixes
+
+* **assertions:** check every value from its start in matches() ([df31b9f](https://github.com/serenity-js/serenity-js/commit/df31b9f1406322f289f78ab386b25420dc69a989)), closes [#3714](https://github.com/serenity-js/serenity-js/issues/3714)
+* **assertions:** run matches() on a copy of the RegExp ([b52cbc2](https://github.com/serenity-js/serenity-js/commit/b52cbc20cf6741196a88e6ddd4b0a5e006a18ea8))
+* **core:** declare the options of a custom inspect function to compile with @types/node 24 and 26 ([9ad2de0](https://github.com/serenity-js/serenity-js/commit/9ad2de0962098bcdcc04a63b3f028114a298980f))
+* **deps:** update cucumber ([e3dd655](https://github.com/serenity-js/serenity-js/commit/e3dd65536cf8c4ff8a8b2e5d4b53b932bf29d0a2))
+* **deps:** update dependency @hapi/hapi to v21.4.15 ([a2a15be](https://github.com/serenity-js/serenity-js/commit/a2a15be1c25214d57a202bf3744d4568dba34278))
+* **deps:** update dependency proxy to v4.2.0 ([af42633](https://github.com/serenity-js/serenity-js/commit/af42633e307a2e82caf297e8502fd6ae62069b9e))
+* **deps:** update html reporter dependencies ([815ce8b](https://github.com/serenity-js/serenity-js/commit/815ce8bfa3a93804d5ef18625a246c9447837579))
+* **deps:** update rest dependencies ([0fd5135](https://github.com/serenity-js/serenity-js/commit/0fd5135e764f0f3b3243009203da221f5d46c7fb))
+* **deps:** update tiny-types to 2.2.1 ([d27d694](https://github.com/serenity-js/serenity-js/commit/d27d69487e7f1885af9cb15f32c56faf6f1a5c97))
+
+
 ## [3.50.1](https://github.com/serenity-js/serenity-js/compare/v3.50.0...v3.50.1) (2026-12-24)
 
 ### Bug Fixes

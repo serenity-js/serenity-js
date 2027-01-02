@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.50.2](https://github.com/serenity-js/serenity-js/compare/v3.50.1...v3.50.2) (2027-01-02)
+
+### Bug Fixes
+
+* **deps:** update dependency @hapi/hapi to v21.4.15 ([a2a15be](https://github.com/serenity-js/serenity-js/commit/a2a15be1c25214d57a202bf3744d4568dba34278))
+* **deps:** update rest dependencies ([0fd5135](https://github.com/serenity-js/serenity-js/commit/0fd5135e764f0f3b3243009203da221f5d46c7fb))
+
+
 ## [3.50.1](https://github.com/serenity-js/serenity-js/compare/v3.50.0...v3.50.1) (2026-12-24)
 
 **Note:** Version bump only for package @serenity-js/local-server

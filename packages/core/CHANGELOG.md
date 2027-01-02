@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.50.2](https://github.com/serenity-js/serenity-js/compare/v3.50.1...v3.50.2) (2027-01-02)
+
+### Bug Fixes
+
+* **core:** declare the options of a custom inspect function to compile with @types/node 24 and 26 ([9ad2de0](https://github.com/serenity-js/serenity-js/commit/9ad2de0962098bcdcc04a63b3f028114a298980f))
+* **deps:** update tiny-types to 2.2.1 ([d27d694](https://github.com/serenity-js/serenity-js/commit/d27d69487e7f1885af9cb15f32c56faf6f1a5c97))
+
+
 ## [3.50.1](https://github.com/serenity-js/serenity-js/compare/v3.50.0...v3.50.1) (2026-12-24)
 
 **Note:** Version bump only for package @serenity-js/core

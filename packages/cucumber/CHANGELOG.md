@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.50.2](https://github.com/serenity-js/serenity-js/compare/v3.50.1...v3.50.2) (2027-01-02)
+
+### Bug Fixes
+
+* **deps:** update cucumber ([e3dd655](https://github.com/serenity-js/serenity-js/commit/e3dd65536cf8c4ff8a8b2e5d4b53b932bf29d0a2))
+* **deps:** update tiny-types to 2.2.1 ([d27d694](https://github.com/serenity-js/serenity-js/commit/d27d69487e7f1885af9cb15f32c56faf6f1a5c97))
+
+
 ## [3.50.1](https://github.com/serenity-js/serenity-js/compare/v3.50.0...v3.50.1) (2026-12-24)
 
 **Note:** Version bump only for package @serenity-js/cucumber
