@@ -25,7 +25,7 @@ export class ConfigurationError extends RuntimeError {
      * @param message - Human-readable description of the error
      * @param [cause] - The root cause of this [`RuntimeError`](https://serenity-js.org/api/core/class/RuntimeError/), if any
      */
-    constructor(message: string, cause?: Error) {
+    constructor(message: string, cause?: unknown) {
         super(ConfigurationError, message, cause);
     }
 }

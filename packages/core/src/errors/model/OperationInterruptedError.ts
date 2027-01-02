@@ -31,7 +31,7 @@ export class OperationInterruptedError extends RuntimeError {
      */
     constructor(
         message: string,
-        cause?: Error
+        cause?: unknown
     ) {
         super(OperationInterruptedError, message, cause);
     }

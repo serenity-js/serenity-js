@@ -11,7 +11,7 @@ import { RuntimeError } from '@serenity-js/core';
  * @group Errors
  */
 export class CookieMissingError extends RuntimeError {
-    constructor(message: string, cause?: Error) {
+    constructor(message: string, cause?: unknown) {
         super(CookieMissingError, message, cause);
     }
 }

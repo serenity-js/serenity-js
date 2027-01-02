@@ -5,7 +5,7 @@ import { RuntimeError } from '@serenity-js/core/errors';
  * a Cucumber step.
  */
 export class AmbiguousStepDefinitionError extends RuntimeError {
-    constructor(message: string, cause?: Error) {
+    constructor(message: string, cause?: unknown) {
         super(AmbiguousStepDefinitionError, message, cause);
     }
 }

@@ -31,7 +31,7 @@ export class TimeoutExpiredError extends RuntimeError {
      */
     constructor(
         message: string,
-        cause?: Error
+        cause?: unknown
     ) {
         super(TimeoutExpiredError, message, cause);
     }

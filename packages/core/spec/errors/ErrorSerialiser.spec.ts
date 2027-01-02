@@ -1,9 +1,20 @@
 import { strictEqual } from 'assert';
 import { format } from 'assertion-error-formatter';
 import { describe, it } from 'mocha';
+import { given } from 'mocha-testdata';
 
-import { AssertionError, TimeoutExpiredError } from '../../src/errors/index.js';
-import { ErrorSerialiser } from '../../src/errors/index.js';
+import type { RuntimeError } from '../../src/errors/index.js';
+import {
+    AssertionError,
+    ConfigurationError,
+    ErrorSerialiser,
+    ImplementationPendingError,
+    LogicError,
+    OperationInterruptedError,
+    TestCompromisedError,
+    TimeoutExpiredError,
+    UnknownError,
+} from '../../src/errors/index.js';
 import { expect } from '../expect.js';
 
 describe ('ErrorSerialiser', () => {
@@ -112,6 +123,76 @@ describe ('ErrorSerialiser', () => {
             expect(deserialised.cause.name).to.equal(cause.name);
             expect(deserialised.cause.message).to.equal(cause.message);
             expect(deserialised.cause.stack).to.equal(cause.stack);
+        });
+
+        describe('when the cause is not an Error', () => {
+
+            // error types registered with ErrorSerialiser by default
+            const errorTypes = [
+                AssertionError,
+                ConfigurationError,
+                ImplementationPendingError,
+                LogicError,
+                OperationInterruptedError,
+                TestCompromisedError,
+                TimeoutExpiredError,
+                UnknownError,
+            ].map(errorType => ({ description: errorType.name, errorType }));
+
+            given(errorTypes).
+            it('keeps a string cause', ({ errorType }) => {
+                const error = thrown(new errorType('Interaction failed', 'ECONNRESET'));
+
+                const deserialised = ErrorSerialiser.deserialise(ErrorSerialiser.serialise(error)) as RuntimeError;
+
+                expect(deserialised).to.be.instanceOf(errorType);
+                expect(deserialised.message).to.equal("Interaction failed; 'ECONNRESET'");
+                expect(deserialised.stack).to.equal(error.stack);
+                expect(deserialised.cause.message).to.equal("'ECONNRESET'");
+                expect(deserialised.cause.cause).to.equal('ECONNRESET');
+            });
+
+            given(errorTypes).
+            it('keeps an object cause', ({ errorType }) => {
+                const cause = { code: 'ECONNRESET', retries: [ 1, 2 ] };
+                const error = thrown(new errorType('Interaction failed', cause));
+
+                const deserialised = ErrorSerialiser.deserialise(ErrorSerialiser.serialise(error)) as RuntimeError;
+
+                expect(deserialised).to.be.instanceOf(errorType);
+                expect(deserialised.stack).to.equal(error.stack);
+                expect(deserialised.cause.cause).to.deep.equal(cause);
+            });
+
+            it('describes a cause that JSON cannot represent', () => {
+                const circular: Record<string, unknown> = { code: 'ECONNRESET' };
+                circular.self = circular;
+
+                const error = thrown(new LogicError('Interaction failed', circular));
+
+                const deserialised = ErrorSerialiser.deserialise(ErrorSerialiser.serialise(error)) as RuntimeError;
+
+                expect(deserialised.cause.message).to.equal("<ref *1> { code: 'ECONNRESET', self: [Circular *1] }");
+                expect(deserialised.cause.cause).to.equal(deserialised.cause.message);
+            });
+
+            it('describes a bigint cause', () => {
+                const error = thrown(new LogicError('Interaction failed', 42n));
+
+                const deserialised = ErrorSerialiser.deserialise(ErrorSerialiser.serialise(error)) as RuntimeError;
+
+                expect(deserialised.message).to.equal('Interaction failed; 42n');
+                expect(deserialised.cause.cause).to.equal('42n');
+            });
+
+            it('describes a Symbol cause', () => {
+                const error = thrown(new LogicError('Interaction failed', Symbol('ECONNRESET')));
+
+                const deserialised = ErrorSerialiser.deserialise(ErrorSerialiser.serialise(error)) as RuntimeError;
+
+                expect(deserialised.message).to.equal('Interaction failed; Symbol(ECONNRESET)');
+                expect(deserialised.cause.cause).to.equal('Symbol(ECONNRESET)');
+            });
         });
 
         it('deserialises Node.js AssertionError as Serenity/JS AssertionError', () => {
