@@ -11,7 +11,7 @@ import { LogicError } from '@serenity-js/core';
  * @group Errors
  */
 export class ModalDialogObstructsScreenshotError extends LogicError {
-    constructor(message: string, cause?: Error) {
+    constructor(message: string, cause?: unknown) {
         super(message, cause);
     }
 }

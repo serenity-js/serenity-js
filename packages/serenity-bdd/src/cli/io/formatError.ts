@@ -46,8 +46,8 @@ export function formatError(error: RuntimeError | Error): string {
 }
 
 function messages(error: RuntimeError | Error, acc: string[] = []): string[] {
-    return error.message && (error as RuntimeError).cause
-        ? messages((error as RuntimeError).cause, acc.concat(error.message))
+    return error.message && error.cause instanceof Error
+        ? messages(error.cause, acc.concat(error.message))
         : acc.concat(error.message || `${ error }`);
 }
 

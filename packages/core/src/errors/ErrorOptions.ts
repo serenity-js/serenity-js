@@ -12,5 +12,5 @@ export interface ErrorOptions {
         expected: unknown;
         actual: unknown;
     };
-    cause?: Error;
+    cause?: unknown;
 }

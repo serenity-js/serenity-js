@@ -29,7 +29,7 @@ export class ListItemNotFoundError extends RuntimeError {
      * @param message - Human-readable description of the error
      * @param [cause] - The root cause of this [`ListItemNotFoundError`](https://serenity-js.org/api/core/class/ListItemNotFoundError/), if any
      */
-    constructor(message: string, cause?: Error) {
+    constructor(message: string, cause?: unknown) {
         super(ListItemNotFoundError, message, cause);
     }
 }

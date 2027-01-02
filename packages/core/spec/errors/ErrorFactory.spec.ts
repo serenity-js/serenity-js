@@ -85,6 +85,16 @@ describe('ErrorFactory', () => {
         expect(error.stack).to.include(`Caused by: Error: ${ causeMessage }`);
     });
 
+    it('attaches a cause that is not an Error', () => {
+        const cause: unknown = { code: 'ECONNRESET' };
+
+        const error = errors.create(LogicError, { message: 'Something went wrong', cause });
+
+        expect(error.message).to.equal("Something went wrong; { code: 'ECONNRESET' }");
+        expect(error.cause.cause).to.equal(cause);
+        expect(error.stack).to.include("Caused by: Error: { code: 'ECONNRESET' }");
+    });
+
     describe('when generating a diff', () => {
 
         describe('for primitive types', () => {

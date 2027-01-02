@@ -44,9 +44,9 @@ export class ImplementationPendingError extends RuntimeError {
 
     /**
      * @param {string} message - Human-readable description of the error
-     * @param {Error} [cause] - The root cause of this [`RuntimeError`](https://serenity-js.org/api/core/class/RuntimeError/), if any
+     * @param [cause] - The root cause of this [`RuntimeError`](https://serenity-js.org/api/core/class/RuntimeError/), if any
      */
-    constructor(message: string, cause?: Error) {
+    constructor(message: string, cause?: unknown) {
         super(ImplementationPendingError, message, cause);
     }
 }

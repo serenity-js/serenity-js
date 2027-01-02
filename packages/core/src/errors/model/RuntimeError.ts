@@ -1,4 +1,8 @@
+import { types } from 'node:util';
+
 import { TinyType } from 'tiny-types';
+
+import { inspected } from '../../io/inspected.js';
 
 /**
  * Base class for custom errors that may occur during execution of a test scenario.
@@ -9,7 +13,7 @@ import { TinyType } from 'tiny-types';
  * import { RuntimeError } from '@serenity-js/core'
  *
  * export class CustomError extends RuntimeError {
- *   constructor(message: string, cause?: Error) {
+ *   constructor(message: string, cause?: unknown) {
  *       super(CustomError, message, cause);
  *   }
  * }
@@ -20,8 +24,8 @@ import { TinyType } from 'tiny-types';
  * ```ts
  * try {
  *     operationThatMightThrowAnError();
- * } catch(error) {
- *     // catch and re-throw
+ * } catch(error: unknown) {
+ *     // catch and re-throw, with a cause of any type
  *     throw new CustomError('operationThatMightThrowAnError has failed', error);
  * }
  * ```
@@ -30,8 +34,8 @@ import { TinyType } from 'tiny-types';
  *
  * ```ts
  * operationThatMightRejectAPromise()
- *   .catch(error => {
- *     // catch and re-throw
+ *   .catch((error: unknown) => {
+ *     // catch and re-throw, with a cause of any type
  *     throw new CustomError('operationThatMightThrowAnError has failed', error)
  *   })
  * ```
@@ -55,7 +59,7 @@ import { TinyType } from 'tiny-types';
  *         return error;
  *     }
  *
- *   constructor(message: string, cause?: Error) {
+ *   constructor(message: string, cause?: unknown) {
  *       super(CustomError, message, cause);
  *   }
  * }
@@ -111,35 +115,130 @@ export abstract class RuntimeError extends Error {
     }
 
     /**
+     * The root cause of this [`RuntimeError`](https://serenity-js.org/api/core/class/RuntimeError/), if any.
+     *
+     * When the cause given to the constructor isn't an [`Error`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error),
+     * such as a string or an object thrown or rejected with, it's wrapped in an `Error` that describes it,
+     * and whose own `cause` is the original value.
+     */
+    public readonly cause?: Error;
+
+    /**
      * @param type - Constructor function used to instantiate a subclass of a RuntimeError
      * @param message - Human-readable description of the error
-     * @param [cause] - The root cause of this [`RuntimeError`](https://serenity-js.org/api/core/class/RuntimeError/), if any
+     * @param [cause] - The root cause of this [`RuntimeError`](https://serenity-js.org/api/core/class/RuntimeError/), if any.
+     *  Can be a value of any type, such as the `unknown` value of a `catch` clause.
      */
     protected constructor(
         type: new (...args: any[]) => RuntimeError,
         message: string,
-        public readonly cause?: Error,
+        cause?: unknown,
     ) {
+        const rootCause = RuntimeError.asError(cause);
+
         const errorMessage = message || '';
         const isMultiline = errorMessage.includes('\n');
-        const causeAlreadyIncluded = cause?.message && errorMessage.includes(cause.message);
+        const causeAlreadyIncluded = rootCause?.message && errorMessage.includes(rootCause.message);
 
         super(
             isMultiline || causeAlreadyIncluded
                 ? errorMessage
-                : errorMessage + (cause && cause?.message ? `; ${ cause.message }` : '')
+                : errorMessage + (rootCause?.message ? `; ${ rootCause.message }` : '')
         );
 
         Object.setPrototypeOf(this, type.prototype);
         this.name = this.constructor.name;
+        this.cause = rootCause;
 
         // Brand the instance for cross-module instanceof checks
         (this as any)[RuntimeError.TYPE_BRAND] = true;
 
         Error.captureStackTrace(this, type);
 
-        if (cause) {
-            this.stack = `${ this.stack }\nCaused by: ${ cause.stack }`;
+        if (rootCause) {
+            this.stack = `${ this.stack }\nCaused by: ${ rootCause.stack }`;
+        }
+    }
+
+    /**
+     * Returns the cause as it is when it's an `Error`, including one created in another realm,
+     * and otherwise wraps it in an `Error` that describes it and keeps it as its own `cause`.
+     */
+    private static asError(cause: unknown): Error | undefined {
+        if (cause === undefined || cause === null) {
+            return undefined;
+        }
+
+        if (RuntimeError.isError(cause)) {
+            return cause;
+        }
+
+        const description = RuntimeError.describe(cause);
+        const wrapper = new Error(description, { cause });
+
+        // A stack trace of the wrapper would only point to this constructor
+        wrapper.stack = `${ wrapper.name }: ${ wrapper.message }`;
+
+        // The original value can only be serialised when JSON can represent it; its description can always be
+        Object.defineProperty(wrapper, 'toJSON', {
+            value: () => ({
+                name:    wrapper.name,
+                message: wrapper.message,
+                stack:   wrapper.stack,
+                cause:   RuntimeError.jsonFrom(cause, description),
+            }),
+        });
+
+        return wrapper;
+    }
+
+    private static isError(value: unknown): value is Error {
+        try {
+            // an Error whose message or stack can't be read as a string is wrapped, like any other value
+            return (value instanceof Error || types.isNativeError(value))
+                && typeof value.message === 'string'
+                && (value.stack === undefined || typeof value.stack === 'string');
+        }
+        catch {
+            // a revoked Proxy throws when its prototype is read, and a getter might throw too
+            return false;
+        }
+    }
+
+    private static describe(value: unknown): string {
+        const maxLength = 1000;
+
+        const description = RuntimeError.firstOf(
+            () => inspected(value, { compact: true, depth: 2 }),
+            // when the value's custom inspection throws
+            () => Object.prototype.toString.call(value),
+        ) ?? `[${ typeof value }]`;
+
+        return description.length > maxLength
+            ? description.slice(0, maxLength - 1) + '…'
+            : description;
+    }
+
+    private static firstOf(...describers: Array<() => string>): string | undefined {
+        for (const describe of describers) {
+            try {
+                return describe();
+            }
+            catch {
+                // try the next one
+            }
+        }
+
+        return undefined;
+    }
+
+    private static jsonFrom(value: unknown, fallback: string): unknown {
+        try {
+            // JSON.stringify returns undefined for a Symbol, which JSON.parse rejects
+            return JSON.parse(JSON.stringify(value));
+        }
+        catch {
+            return fallback;
         }
     }
 
